@@ -61,11 +61,11 @@ The check that lets a local **Backend**'s **Family** become a **Candidate** only
 _Avoid_: gating, eligibility, capacity check
 
 **Failure kind**:
-A named category of failed request, such as auth, quota or rate-limit, with a fixed effect: how long the **Backend** stays **Down** and whether to **Failover**.
+A named category of failed request, such as auth, quota, rate-limit or unreachable, with a fixed effect: how long the **Backend** stays **Down** and whether to **Failover**.
 _Avoid_: error type, error class
 
 **Probe**:
-A cheap declared request, such as listing models, that a local **Backend** answers so its health is known without an LLM request.
+A cheap request, such as listing models, that a local **Backend** answers so its health is known without an LLM request; declared in config or derived from the Backend's address.
 _Avoid_: ping, health check
 
 **Bias**:
