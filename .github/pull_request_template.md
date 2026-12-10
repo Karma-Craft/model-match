@@ -1,28 +1,42 @@
-<!-- Adapted from Matt Pocock's pr skill (bbadaa63):
-https://github.com/mattpocock/skills/blob/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/engineering/pr/SKILL.md
-Keep prose lean; use GLOSSARY.md terms. Remove guidance and unused placeholders. -->
-<!-- PR title must use Conventional Commits format, e.g. docs(onboarding): clarify shell setup. -->
-## Summary
+<!--
+Thanks for contributing. Delete any section that does not apply.
+Title: use Conventional Commits, for example `fix(core): clamp effort to a supported level`.
+The release notes are generated from titles, so use `!` or a `BREAKING CHANGE:` footer for breaking changes.
+-->
 
-Linear: <!-- MIT-… and issue link -->
+## What and why
 
-<!-- Smallest useful visual: diff-sketch, tree, diagram, or screenshot. -->
+<!-- What changes, and why. For anything non-trivial, open an issue first. -->
 
-## Evidence
+Closes #
 
-- **Before:** <!-- Concrete observed behavior or failing output. -->
-- **After:** <!-- Concrete observed behavior or passing output. -->
-- **Checks:** <!-- Exact commands and results; use disposable data. -->
-- **Documentation impact:** <!-- For each: domain terms / GLOSSARY.md, durable decisions / ADRs, workflows or Checks / docs: changed paths or a reasoned no-change; include unresolved decisions and review findings. -->
-- **Not run / gaps:** <!-- Explicit omissions, platforms, and remaining uncertainty; “None” if none. -->
+## How it was tested
 
-<!-- Redact secrets and real personal data. Live Operations are not Checks;
-record any explicitly authorized Operation separately, never as a Check dependency. -->
+<!-- Exact commands and what they showed. For a bug fix or behavior change, give the before and after. -->
 
-## Merge Danger
+- **Commands:**
+- **Before / after:**
 
-**Door:** <!-- One-way or two-way; why? -->
+## Breaking changes
 
-**Blast radius:** <!-- Affected apps, libraries, data, or workflows. -->
+<!-- "None", or what breaks and how to migrate. -->
 
-**Rollback:** <!-- Concrete reversal, or irreversible consequences and recovery. -->
+None
+
+## Docs and decisions
+
+<!-- Use the terms in GLOSSARY.md, and update it when you add or change a term.
+Record a lasting decision as an ADR in docs/adr/. Write "None" if nothing changes. -->
+
+## Risk and rollback
+
+<!-- Only for changes to the config schema, published output, or release workflows.
+Is it easy to undo (revert) or not? What is affected, and how do users recover? -->
+
+## Checklist
+
+- [ ] The title follows Conventional Commits
+- [ ] Tests are added or updated, and pass locally
+- [ ] Docs, `GLOSSARY.md` and ADRs are updated where needed
+- [ ] Breaking changes are described above
+- [ ] No secrets, tokens or personal data in code, logs or screenshots
