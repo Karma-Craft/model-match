@@ -68,6 +68,10 @@ _Avoid_: error type, error class
 A cheap declared request, such as listing models, that a local **Backend** answers so its health is known without an LLM request.
 _Avoid_: ping, health check
 
+**Bias**:
+The user's global setting for how the **Classifier** trades local against cloud: `prefer-local`, `balanced` (default) or `best`.
+_Avoid_: preference, mode, routing policy
+
 **Backing model**:
 The model the **Router alias** stands in for when no **Route** is classified, taken from its preferred **Family**.
 _Avoid_: default model, base model
