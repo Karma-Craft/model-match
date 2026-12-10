@@ -13,12 +13,12 @@ The agent-neutral part of **model-match** that holds **Backends**, admission and
 _Avoid_: engine, library, SDK
 
 **Agent adapter**:
-The layer that binds the **Router core** to one coding agent, starting with OpenCode.
+The layer that binds the **Router core** to one coding agent: OpenCode first, plus the read-only `modelmatch` CLI.
 _Avoid_: integration, connector, plugin (alone)
 
 **Router alias**:
-The single `model-router/auto` model a user selects to let **model-match** choose a **Route**.
-_Avoid_: auto model, Model Router provider
+The single `model-match/auto` model a user selects to let **model-match** choose a **Route**.
+_Avoid_: auto model, Model Router provider, `model-router/auto`
 
 **Backend**:
 One LLM source **model-match** can route to, local or cloud, named generically (such as `claude` or `mlx`) and mapped by each **Agent adapter** to that agent's own provider.
@@ -41,8 +41,32 @@ A named line of models within one **Backend**, such as Opus or Sonnet, whose new
 _Avoid_: model line, series
 
 **Tier**:
-A **Family**'s position in its **Backend**'s ordering; equal tiers across **Backends** are interchangeable for **Failover**.
+A **Family**'s capability level on one shared scale from 1 to 5 (5 most capable), declared by the user in config, so **Backends** are comparable for **Failover**.
 _Avoid_: rank, level, class
+
+**Resource**:
+A measurable host capacity, such as RAM, VRAM, unified memory, disk or CPU, read through the **Router core**'s Resources port and named by an open id.
+_Avoid_: hardware, metric, memory (alone)
+
+**Requires**:
+What a **Family** needs from each **Resource** to run locally, declared in config; cloud **Families** declare none.
+_Avoid_: memoryGiB, footprint, requirements
+
+**Reserve**:
+The amount of a **Resource** a host holds back from **Admission**, set per host.
+_Avoid_: budget, headroom, buffer
+
+**Admission**:
+The check that lets a local **Backend**'s **Family** become a **Candidate** only while the host's current **Resources**, minus each **Reserve**, cover its **Requires**.
+_Avoid_: gating, eligibility, capacity check
+
+**Failure kind**:
+A named category of failed request, such as auth, quota or rate-limit, with a fixed effect: how long the **Backend** stays **Down** and whether to **Failover**.
+_Avoid_: error type, error class
+
+**Probe**:
+A cheap declared request, such as listing models, that a local **Backend** answers so its health is known without an LLM request.
+_Avoid_: ping, health check
 
 **Backing model**:
 The model the **Router alias** stands in for when no **Route** is classified, taken from its preferred **Family**.
@@ -57,7 +81,7 @@ A **Route** to the **Backing model** taken because the **Classifier** failed or 
 _Avoid_: default route, degrade
 
 **Failover**:
-Moving a session's **Route** to another healthy **Backend** at the same **Tier** after a failed request, at most once per turn.
+Moving a session's **Route** to another healthy **Backend** at the same **Tier**, else one **Tier** away (preferring the higher), after a failed request, at most once per turn.
 _Avoid_: retry, switch, fallback
 
 **Divert**:
@@ -65,7 +89,7 @@ A **Failover** made before a new session's first request because its **Backend**
 _Avoid_: pre-emptive failover, skip
 
 **Down**:
-The health state of a **Backend** after a failover-worthy failure, lasting until its **Cooldown** ends or its login is fixed.
+The health state of a **Backend** after a failure whose **Failure kind** takes it down, lasting until its **Cooldown** ends or its login is fixed.
 _Avoid_: unhealthy, offline, unavailable
 
 **Cooldown**:
