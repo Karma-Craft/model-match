@@ -1,0 +1,512 @@
+{
+  "mode": "norepin",
+  "virtualRoute": "fake",
+  "sessionModel": "model-match/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_2671583d7001inTLeVQ9ex2mbu\",\"sessionID\":\"ses_d98ea7c55ffe4631MohMKB6fSC\",\"time\":{\"created\":1797025793131},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:53.152Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "absent",
+          "status": 404
+        },
+        {
+          "t": "2026-12-11T21:49:53.152Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:53.078Z",
+          "mode": "norepin",
+          "event": "setup",
+          "providerID": "model-match",
+          "settingsKeys": [
+            "baseURL"
+          ]
+        },
+        {
+          "t": "2026-12-11T21:49:53.138Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea7c55ffe4631MohMKB6fSC",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:53.138Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7c55ffe4631MohMKB6fSC",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:53.147Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea7c55ffe4631MohMKB6fSC",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:53.151Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7c55ffe4631MohMKB6fSC",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671583d7001inTLeVQ9ex2mbu\",\"time\":{\"created\":1797025793137},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_26715847c001OMztZnoHL1TPbw\",\"time\":{\"created\":1797025793150,\"completed\":1797025793231},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_2671584d1001CXCEipQ47jiAyD\",\"time\":{\"created\":1797025793233},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158ab8001YwENOOJjULt7to\",\"sessionID\":\"ses_d98ea754affewr3yAnXl3GbgYI\",\"time\":{\"created\":1797025794744},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:54.754Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "absent",
+          "status": 404
+        },
+        {
+          "t": "2026-12-11T21:49:54.754Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:54.749Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.749Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.751Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.753Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158ab8001YwENOOJjULt7to\",\"time\":{\"created\":1797025794748},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_267158ac0001UEuDI5vtgLjxmq\",\"time\":{\"created\":1797025794753,\"completed\":1797025794778},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_267158adb0016HvI4jbWyyvTjn\",\"time\":{\"created\":1797025794779},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_2671590bf001XhBwzLt4Tuv9ij\",\"sessionID\":\"ses_d98ea754affewr3yAnXl3GbgYI\",\"time\":{\"created\":1797025796287},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:56.294Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 3,
+          "guess": "compaction?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:56.291Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:56.293Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea754affewr3yAnXl3GbgYI",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158ab8001YwENOOJjULt7to\",\"time\":{\"created\":1797025794748},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_267158ac0001UEuDI5vtgLjxmq\",\"time\":{\"created\":1797025794753,\"completed\":1797025794778},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_267158adb0016HvI4jbWyyvTjn\",\"time\":{\"created\":1797025794779},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"type\":\"compaction\",\"id\":\"msg_2671590bf001XhBwzLt4Tuv9ij\",\"time\":{\"created\":1797025796289},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_2671590c7002u23RhNDwK3Vk8I\",\"time\":{\"created\":1797025796295},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_267159726001nqyadVTmBmAF0r\",\"sessionID\":\"ses_d98ea6952ffeviiS1XAz6i1vAc\",\"time\":{\"created\":1797025797926},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_2671596b1001JGlzLw5uqvpLhd\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_267159722002mzbjkT6rte0VRG\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797922,\"completed\":1797025797925},\"type\":\"shell\",\"shellID\":\"sh_2671596b1001JGlzLw5uqvpLhd\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159d0d001h61jXiSsBWzwnC\",\"sessionID\":\"ses_d98ea6952ffeviiS1XAz6i1vAc\",\"time\":{\"created\":1797025799437},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:59.448Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:59.442Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea6952ffeviiS1XAz6i1vAc",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.446Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6952ffeviiS1XAz6i1vAc",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.448Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6952ffeviiS1XAz6i1vAc",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267159722002mzbjkT6rte0VRG\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797922,\"completed\":1797025797925},\"type\":\"shell\",\"shellID\":\"sh_2671596b1001JGlzLw5uqvpLhd\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159d0d001h61jXiSsBWzwnC\",\"time\":{\"created\":1797025799440},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.unavailable\",\"message\":\"Nothing to compact yet\"}},{\"id\":\"msg_267159726001nqyadVTmBmAF0r\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_2671596b1001JGlzLw5uqvpLhd\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025799445},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_2671596b1001JGlzLw5uqvpLhd\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159d16001baV5b71jFghYFH\",\"time\":{\"created\":1797025799447,\"completed\":1797025799471},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_267159d300010O7GWZA71T5c01\",\"time\":{\"created\":1797025799472},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a321001bsN7wncDwqC6wJ\",\"sessionID\":\"ses_d98ea5cecffeP0a58txRTRHkN6\",\"time\":{\"created\":1797025800993},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a317001lOa2owj4hI7quS\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a31c0029ytjWDH7uxYpVw\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800988,\"completed\":1797025800992},\"type\":\"shell\",\"shellID\":\"sh_26715a317001lOa2owj4hI7quS\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a909001BMneOa7Rb5IAwg\",\"sessionID\":\"ses_d98ea56faffeifnxftcOcjYWMm\",\"time\":{\"created\":1797025802505},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:02.512Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:02.509Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea56faffeifnxftcOcjYWMm",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:02.511Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea56faffeifnxftcOcjYWMm",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a909001BMneOa7Rb5IAwg\",\"time\":{\"created\":1797025802508},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a90e001iOFkH9iPQc5Qwr\",\"time\":{\"created\":1797025802511,\"completed\":1797025802534},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_26715a927001N8zZtUwYxmsD0V\",\"time\":{\"created\":1797025802535},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 503,
+      "actionBody": "{\"_tag\":\"ServiceUnavailableError\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"service\":\"session generation\"}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:04.047Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:04.044Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "generate",
+          "sessionID": "ses_d98ea50f8ffeLmC0tuMMaZUrhZ",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:04.046Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "generate",
+          "sessionID": "ses_d98ea50f8ffeLmC0tuMMaZUrhZ",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}

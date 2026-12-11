@@ -1,0 +1,10 @@
+{"t":"2026-12-11T21:49:53.152Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":0,"messages":2,"guess":"title?","auth":"absent","status":404}
+{"t":"2026-12-11T21:49:53.152Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}
+{"t":"2026-12-11T21:49:54.754Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":0,"messages":2,"guess":"title?","auth":"absent","status":404}
+{"t":"2026-12-11T21:49:54.754Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}
+{"t":"2026-12-11T21:49:56.294Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":3,"guess":"compaction?","auth":"absent","status":404}
+{"t":"2026-12-11T21:49:59.448Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}
+{"t":"2026-12-11T21:50:02.512Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}
+{"t":"2026-12-11T21:50:04.047Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}
+{"t":"2026-12-11T21:50:06.029Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":0,"messages":2,"guess":"title?","auth":"absent","status":404}
+{"t":"2026-12-11T21:50:06.029Z","route":"fake","method":"POST","path":"/fake/v1/chat/completions","model":"auto","stream":true,"tools":12,"messages":2,"guess":"agent-loop?","auth":"absent","status":404}

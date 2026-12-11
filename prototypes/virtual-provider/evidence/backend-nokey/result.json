@@ -1,0 +1,512 @@
+{
+  "mode": "norepin",
+  "virtualRoute": "backend",
+  "sessionModel": "model-match/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_2671581380017bvtWh55vhP4hT\",\"sessionID\":\"ses_d98ea7f26ffePIVTvxjuwhtJbi\",\"time\":{\"created\":1797025792704},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:52.729Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "absent",
+          "status": 401
+        },
+        {
+          "t": "2026-12-11T21:49:52.729Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:52.596Z",
+          "mode": "norepin",
+          "event": "setup",
+          "providerID": "model-match",
+          "settingsKeys": [
+            "baseURL"
+          ]
+        },
+        {
+          "t": "2026-12-11T21:49:52.716Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f26ffePIVTvxjuwhtJbi",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.717Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f26ffePIVTvxjuwhtJbi",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.722Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f26ffePIVTvxjuwhtJbi",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.727Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f26ffePIVTvxjuwhtJbi",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671581380017bvtWh55vhP4hT\",\"time\":{\"created\":1797025792714},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_2671582d40015GyoSRgg6wbSm2\",\"time\":{\"created\":1797025792726,\"completed\":1797025792849},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_267158353001x1X3o0KbS8Lmw7\",\"time\":{\"created\":1797025792851},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715893b001CCveqr6l19M8FR\",\"sessionID\":\"ses_d98ea76c8fferz3kbn1Wqa7iG3\",\"time\":{\"created\":1797025794364},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:54.380Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "absent",
+          "status": 401
+        },
+        {
+          "t": "2026-12-11T21:49:54.380Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:54.372Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.372Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.375Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.379Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715893b001CCveqr6l19M8FR\",\"time\":{\"created\":1797025794369},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671589480015UN11w0VbK0WEg\",\"time\":{\"created\":1797025794378,\"completed\":1797025794408},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_267158969001kotxyCLbmi3gJp\",\"time\":{\"created\":1797025794409},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158f4d001CcS4krUwRZqwa7\",\"sessionID\":\"ses_d98ea76c8fferz3kbn1Wqa7iG3\",\"time\":{\"created\":1797025795918},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:55.926Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 3,
+          "guess": "compaction?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:55.922Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:55.926Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76c8fferz3kbn1Wqa7iG3",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715893b001CCveqr6l19M8FR\",\"time\":{\"created\":1797025794369},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671589480015UN11w0VbK0WEg\",\"time\":{\"created\":1797025794378,\"completed\":1797025794408},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_267158969001kotxyCLbmi3gJp\",\"time\":{\"created\":1797025794409},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"type\":\"compaction\",\"id\":\"msg_267158f4d001CcS4krUwRZqwa7\",\"time\":{\"created\":1797025795920},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_267158f580012WNE0zigT8rn5V\",\"time\":{\"created\":1797025795928},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_2671595b0001XjO4Mv5QM9mEuR\",\"sessionID\":\"ses_d98ea6ac5ffeMpImhDUvtEnvyK\",\"time\":{\"created\":1797025797552},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953d001r0zAEfLjQSc9hh\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_2671595ab002rTB7YBpHt9XS6v\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797547,\"completed\":1797025797551},\"type\":\"shell\",\"shellID\":\"sh_26715953d001r0zAEfLjQSc9hh\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159b93001Q7pqVXvV8pNK76\",\"sessionID\":\"ses_d98ea6ac5ffeMpImhDUvtEnvyK\",\"time\":{\"created\":1797025799060},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:59.073Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:59.065Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea6ac5ffeMpImhDUvtEnvyK",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.070Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffeMpImhDUvtEnvyK",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.073Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffeMpImhDUvtEnvyK",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671595ab002rTB7YBpHt9XS6v\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797547,\"completed\":1797025797551},\"type\":\"shell\",\"shellID\":\"sh_26715953d001r0zAEfLjQSc9hh\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159b93001Q7pqVXvV8pNK76\",\"time\":{\"created\":1797025799063},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.unavailable\",\"message\":\"Nothing to compact yet\"}},{\"id\":\"msg_2671595b0001XjO4Mv5QM9mEuR\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_26715953d001r0zAEfLjQSc9hh\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025799069},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953d001r0zAEfLjQSc9hh\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159b9e001eVwwK8rByVplbO\",\"time\":{\"created\":1797025799072,\"completed\":1797025799101},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_267159bbe001222l7WgPOpdimn\",\"time\":{\"created\":1797025799102},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a1b6002weTnpEzCwWVS9j\",\"sessionID\":\"ses_d98ea5e59ffeU3X6yU6D5QQSav\",\"time\":{\"created\":1797025800630},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a1ad0019MILYxcEWwZ9p2\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a1b1002KlERFbNNzTCPzm\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800625,\"completed\":1797025800630},\"type\":\"shell\",\"shellID\":\"sh_26715a1ad0019MILYxcEWwZ9p2\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a79b001IKjiDbYcXpEA9S\",\"sessionID\":\"ses_d98ea5868ffey4p4F6FBGoFcXw\",\"time\":{\"created\":1797025802139},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:02.148Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:02.145Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5868ffey4p4F6FBGoFcXw",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:02.148Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5868ffey4p4F6FBGoFcXw",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a79b001IKjiDbYcXpEA9S\",\"time\":{\"created\":1797025802143},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a7a2001s2mCe6LIhT1Z4F\",\"time\":{\"created\":1797025802147,\"completed\":1797025802181},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}},{\"id\":\"msg_26715a7c6001YRKgOP7ifJGuhC\",\"time\":{\"created\":1797025802182},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.auth\",\"message\":\"missing API key\",\"status\":401,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"missing API key\\\",\\\"type\\\":\\\"authentication_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 503,
+      "actionBody": "{\"_tag\":\"ServiceUnavailableError\",\"message\":\"missing API key\",\"service\":\"session generation\"}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:03.697Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 401
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:03.694Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5256ffesA0ySTlLO8ZXKN",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:03.697Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5256ffesA0ySTlLO8ZXKN",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}

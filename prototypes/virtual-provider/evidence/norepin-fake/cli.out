@@ -1,0 +1,4 @@
+[0m
+> build · auto
+[91m[1mError: [0mmodel-match has no endpoint behind it (model "auto" is not routable)
+cli exit=1

@@ -1,0 +1,298 @@
+{
+  "mode": "norepin",
+  "virtualRoute": "backend",
+  "sessionModel": "stub-backend/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158137001Ll5hUEpSwpaxFS\",\"sessionID\":\"ses_d98ea7f27ffeOUY8J2Km6oEqJ1\",\"time\":{\"created\":1797025792684},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:52.700Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:52.705Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158137001Ll5hUEpSwpaxFS\",\"time\":{\"created\":1797025792693},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_2671582bd001JBuJbWQ74gLKmg\",\"time\":{\"created\":1797025792703,\"firstToken\":1797025792822,\"streamed\":1797025792825,\"completed\":1797025792840},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_26715834b001ZK3BPOpOfZuheG\",\"time\":{\"created\":1797025792843},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158931001kTBcYXA0PD4hyB\",\"sessionID\":\"ses_d98ea76d1ffeeh0JvSnaOBhktQ\",\"time\":{\"created\":1797025794354},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:54.362Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:54.365Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158931001kTBcYXA0PD4hyB\",\"time\":{\"created\":1797025794359},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_26715893b001v5hFf2NJ3t3OC0\",\"time\":{\"created\":1797025794364,\"firstToken\":1797025794385,\"streamed\":1797025794388,\"completed\":1797025794402},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158964001wzQZUqLNXyhr86\",\"time\":{\"created\":1797025794404},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158f500016Jo2AxQhBOSI0k\",\"sessionID\":\"ses_d98ea76d1ffeeh0JvSnaOBhktQ\",\"time\":{\"created\":1797025795920},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:55.929Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 4,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:55.931Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 5,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158931001kTBcYXA0PD4hyB\",\"time\":{\"created\":1797025794359},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_26715893b001v5hFf2NJ3t3OC0\",\"time\":{\"created\":1797025794364,\"firstToken\":1797025794385,\"streamed\":1797025794388,\"completed\":1797025794402},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158964001wzQZUqLNXyhr86\",\"time\":{\"created\":1797025794404},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"type\":\"compaction\",\"id\":\"msg_267158f500016Jo2AxQhBOSI0k\",\"time\":{\"created\":1797025795922},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"},\"cost\":0,\"tokens\":{\"input\":10,\"output\":6,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158f5c003hG0JpNj4ywv1zu\",\"time\":{\"created\":1797025795932},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_2671595b4002yd5aGbdLiUa3Rk\",\"sessionID\":\"ses_d98ea6ac1ffepvoU37FgqCed3S\",\"time\":{\"created\":1797025797557},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_2671595420019Gf9XYDUwCUkU5\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_2671595b1002nk6KbJz185gS8S\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797553,\"completed\":1797025797556},\"type\":\"shell\",\"shellID\":\"sh_2671595420019Gf9XYDUwCUkU5\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159b97001bB9wSc5eZlqhbP\",\"sessionID\":\"ses_d98ea6ac1ffepvoU37FgqCed3S\",\"time\":{\"created\":1797025799064},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:59.076Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671595b1002nk6KbJz185gS8S\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797553,\"completed\":1797025797556},\"type\":\"shell\",\"shellID\":\"sh_2671595420019Gf9XYDUwCUkU5\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159b97001bB9wSc5eZlqhbP\",\"time\":{\"created\":1797025799067},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.unavailable\",\"message\":\"Nothing to compact yet\"}},{\"id\":\"msg_2671595b4002yd5aGbdLiUa3Rk\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_2671595420019Gf9XYDUwCUkU5\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025799072},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_2671595420019Gf9XYDUwCUkU5\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159ba2001uWxcVZr1dA3FHv\",\"time\":{\"created\":1797025799075,\"firstToken\":1797025799090,\"streamed\":1797025799091,\"completed\":1797025799104},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267159bc2001vqSFT6mPAEkgkT\",\"time\":{\"created\":1797025799106},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a1b8001A35p6AG8pEPzWc\",\"sessionID\":\"ses_d98ea5e57ffeeprrj430vm2USW\",\"time\":{\"created\":1797025800632},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a1af0014RJKQ3ADM0gYjz\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a1b3002VRZkii8qZD1ELm\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800627,\"completed\":1797025800631},\"type\":\"shell\",\"shellID\":\"sh_26715a1af0014RJKQ3ADM0gYjz\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a79e001uaJ0soXHOVaX20\",\"sessionID\":\"ses_d98ea5865ffefUwdS8P46EpM8p\",\"time\":{\"created\":1797025802142},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:02.152Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a79e001uaJ0soXHOVaX20\",\"time\":{\"created\":1797025802146},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a7a50016AVN09sYot9szh\",\"time\":{\"created\":1797025802151,\"firstToken\":1797025802170,\"streamed\":1797025802171,\"completed\":1797025802186},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_26715a7cc0017VXAvu1qNWoZzM\",\"time\":{\"created\":1797025802188},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"text\":\"stub backend reply\",\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"cost\":0}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:03.702Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}

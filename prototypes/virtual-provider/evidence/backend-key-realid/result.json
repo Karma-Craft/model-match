@@ -1,0 +1,539 @@
+{
+  "mode": "norepin",
+  "virtualRoute": "backend",
+  "sessionModel": "model-match/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158138001b4SgCXhEARBAi6\",\"sessionID\":\"ses_d98ea7f27ffe0pTeANDxb4Oyh0\",\"time\":{\"created\":1797025792687},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:52.711Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:52.711Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:52.564Z",
+          "mode": "norepin",
+          "event": "setup",
+          "providerID": "model-match",
+          "settingsKeys": [
+            "baseURL",
+            "apiKey"
+          ]
+        },
+        {
+          "t": "2026-12-11T21:49:52.698Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f27ffe0pTeANDxb4Oyh0",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.699Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f27ffe0pTeANDxb4Oyh0",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.704Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f27ffe0pTeANDxb4Oyh0",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.709Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f27ffe0pTeANDxb4Oyh0",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158138001b4SgCXhEARBAi6\",\"time\":{\"created\":1797025792696},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_2671582c200172yDDgbujuHZZt\",\"time\":{\"created\":1797025792708,\"firstToken\":1797025792823,\"streamed\":1797025792826,\"completed\":1797025792849},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158353001WSbtOb7Va35RN5\",\"time\":{\"created\":1797025792851},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715893a001q6YgrQXYRL7VpH\",\"sessionID\":\"ses_d98ea76c9ffeZCbQj68uDAPR5T\",\"time\":{\"created\":1797025794363},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:54.375Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:54.375Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:54.367Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.368Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.371Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "agent": "title",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.374Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715893a001q6YgrQXYRL7VpH\",\"time\":{\"created\":1797025794366},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671589440018ZrsMa4eqnxF6G\",\"time\":{\"created\":1797025794373,\"firstToken\":1797025794391,\"streamed\":1797025794393,\"completed\":1797025794405},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158967001hzKbRByexrwmoJ\",\"time\":{\"created\":1797025794407},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158f4a0016S46v3Q1W8VXEd\",\"sessionID\":\"ses_d98ea76c9ffeZCbQj68uDAPR5T\",\"time\":{\"created\":1797025795914},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:55.924Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 4,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:55.927Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 5,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:55.920Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:55.924Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:55.927Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76c9ffeZCbQj68uDAPR5T",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715893a001q6YgrQXYRL7VpH\",\"time\":{\"created\":1797025794366},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671589440018ZrsMa4eqnxF6G\",\"time\":{\"created\":1797025794373,\"firstToken\":1797025794391,\"streamed\":1797025794393,\"completed\":1797025794405},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158967001hzKbRByexrwmoJ\",\"time\":{\"created\":1797025794407},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"type\":\"compaction\",\"id\":\"msg_267158f4a0016S46v3Q1W8VXEd\",\"time\":{\"created\":1797025795917},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"},\"cost\":0,\"tokens\":{\"input\":10,\"output\":6,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158f59001Ue6GahjpMRGCV6\",\"time\":{\"created\":1797025795929},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_2671595b0002ZWZOVy85S2kA5w\",\"sessionID\":\"ses_d98ea6ac5ffe7I2h7WcMDWNHWt\",\"time\":{\"created\":1797025797552},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953e001pAfEVM1M5WEHqq\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_2671595ac002TraGG7wncXwkO9\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797548,\"completed\":1797025797552},\"type\":\"shell\",\"shellID\":\"sh_26715953e001pAfEVM1M5WEHqq\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159b93001d7d5Q0WJd8Uuhh\",\"sessionID\":\"ses_d98ea6ac5ffe7I2h7WcMDWNHWt\",\"time\":{\"created\":1797025799059},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:59.073Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:59.065Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea6ac5ffe7I2h7WcMDWNHWt",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.069Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffe7I2h7WcMDWNHWt",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.072Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffe7I2h7WcMDWNHWt",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671595ac002TraGG7wncXwkO9\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797548,\"completed\":1797025797552},\"type\":\"shell\",\"shellID\":\"sh_26715953e001pAfEVM1M5WEHqq\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159b93001d7d5Q0WJd8Uuhh\",\"time\":{\"created\":1797025799062},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.unavailable\",\"message\":\"Nothing to compact yet\"}},{\"id\":\"msg_2671595b0002ZWZOVy85S2kA5w\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_26715953e001pAfEVM1M5WEHqq\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025799068},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953e001pAfEVM1M5WEHqq\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159b9e001R5xF46G4dLIdJp\",\"time\":{\"created\":1797025799071,\"firstToken\":1797025799087,\"streamed\":1797025799088,\"completed\":1797025799101},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267159bc0001GKmVcnSayPplRd\",\"time\":{\"created\":1797025799104},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a1b8001wt0t4UnaCPG2dT\",\"sessionID\":\"ses_d98ea5e56ffeVCGUveFXnvtygW\",\"time\":{\"created\":1797025800632},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a1b000137AFiqf4RTPPKW\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a1b40024xReZbl6YF60Fb\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800628,\"completed\":1797025800631},\"type\":\"shell\",\"shellID\":\"sh_26715a1b000137AFiqf4RTPPKW\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a79e0015fOqdgL070zE0d\",\"sessionID\":\"ses_d98ea5865ffeiBVmCQFOO8wGlZ\",\"time\":{\"created\":1797025802142},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:02.153Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:02.148Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5865ffeiBVmCQFOO8wGlZ",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:02.153Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5865ffeiBVmCQFOO8wGlZ",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a79e0015fOqdgL070zE0d\",\"time\":{\"created\":1797025802147},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a7a6001RkWcOp8nmIq8a3\",\"time\":{\"created\":1797025802152,\"firstToken\":1797025802170,\"streamed\":1797025802172,\"completed\":1797025802186},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_26715a7cb002lvyMmoXjmxRJUb\",\"time\":{\"created\":1797025802187},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"text\":\"stub backend reply\",\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"cost\":0}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:03.701Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:03.698Z",
+          "mode": "norepin",
+          "hook": "experimental.model.resolve",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5252ffetSK2Ov587hVbrc",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:03.701Z",
+          "mode": "norepin",
+          "hook": "http.request",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5252ffetSK2Ov587hVbrc",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}

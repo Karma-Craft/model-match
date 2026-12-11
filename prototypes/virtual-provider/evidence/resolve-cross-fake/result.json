@@ -1,0 +1,388 @@
+{
+  "mode": "resolve-cross",
+  "virtualRoute": "fake",
+  "sessionModel": "model-match/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_2671581370015ZMspa3rvpKNu4\",\"sessionID\":\"ses_d98ea7f22ffeZG4NyOqBbQ8BZf\",\"time\":{\"created\":1797025792688},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:52.584Z",
+          "mode": "resolve-cross",
+          "event": "setup",
+          "providerID": "model-match",
+          "settingsKeys": [
+            "baseURL"
+          ]
+        },
+        {
+          "t": "2026-12-11T21:49:52.699Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f22ffeZG4NyOqBbQ8BZf",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.699Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.699Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f22ffeZG4NyOqBbQ8BZf",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.699Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671581370015ZMspa3rvpKNu4\",\"time\":{\"created\":1797025792697},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_2671582bc001HtG1jKYR3wZ5PA\",\"time\":{\"created\":1797025792700},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_2671588b0001wZplZCULtw5VqA\",\"sessionID\":\"ses_d98ea7753ffe3OKUE8106az55u\",\"time\":{\"created\":1797025794224},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:54.229Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "title",
+          "sessionID": "ses_d98ea7753ffe3OKUE8106az55u",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.230Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.230Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7753ffe3OKUE8106az55u",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.230Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671588b0001wZplZCULtw5VqA\",\"time\":{\"created\":1797025794228},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671588b6001466qBDSq1Y2A1B\",\"time\":{\"created\":1797025794230},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158e9a001n0i28vNw6cPPka\",\"sessionID\":\"ses_d98ea7753ffe3OKUE8106az55u\",\"time\":{\"created\":1797025795738},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:55.742Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea7753ffe3OKUE8106az55u",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:55.742Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671588b0001wZplZCULtw5VqA\",\"time\":{\"created\":1797025794228},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_2671588b6001466qBDSq1Y2A1B\",\"time\":{\"created\":1797025794230},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}},{\"type\":\"compaction\",\"id\":\"msg_267158e9a001n0i28vNw6cPPka\",\"time\":{\"created\":1797025795740},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}},{\"id\":\"msg_267158e9f001bbgBGTvqSS6j3I\",\"time\":{\"created\":1797025795743},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715952e001NQU74UP7pL69SJ\",\"sessionID\":\"ses_d98ea6b7dffeMSUKzrvf5GpXMx\",\"time\":{\"created\":1797025797422},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_267159487001XKU5EekB7SD7QV\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_267159529002VdaE41Zi2OePCL\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797417,\"completed\":1797025797421},\"type\":\"shell\",\"shellID\":\"sh_267159487001XKU5EekB7SD7QV\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159b14001MRab2hdMWfpQeq\",\"sessionID\":\"ses_d98ea6b7dffeMSUKzrvf5GpXMx\",\"time\":{\"created\":1797025798932},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:58.937Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea6b7dffeMSUKzrvf5GpXMx",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:58.938Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:58.941Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6b7dffeMSUKzrvf5GpXMx",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:58.941Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267159529002VdaE41Zi2OePCL\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797417,\"completed\":1797025797421},\"type\":\"shell\",\"shellID\":\"sh_267159487001XKU5EekB7SD7QV\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159b14001MRab2hdMWfpQeq\",\"time\":{\"created\":1797025798935},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}},{\"id\":\"msg_26715952e001NQU74UP7pL69SJ\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_267159487001XKU5EekB7SD7QV\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025798940},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_267159487001XKU5EekB7SD7QV\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159b1d001kJZwdc02ZE8oC6\",\"time\":{\"created\":1797025798941},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a114001JyDysPCQ2zS2lb\",\"sessionID\":\"ses_d98ea5ef6ffeWlrCwb7paEH5F4\",\"time\":{\"created\":1797025800468},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a10d0014MT1gjmUCVSDvl\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a110002HDgNCBlCv0AE5k\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800464,\"completed\":1797025800467},\"type\":\"shell\",\"shellID\":\"sh_26715a10d0014MT1gjmUCVSDvl\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a6fb001uLxnRkHgdsmloX\",\"sessionID\":\"ses_d98ea5907ffeA5B1LQRzIa8gfU\",\"time\":{\"created\":1797025801979},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:01.984Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5907ffeA5B1LQRzIa8gfU",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:01.984Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a6fb001uLxnRkHgdsmloX\",\"time\":{\"created\":1797025801983},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a7000015eDOdepGC4ub8L\",\"time\":{\"created\":1797025801984},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: stub-backend/stub-model\"}}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 503,
+      "actionBody": "{\"_tag\":\"ServiceUnavailableError\",\"message\":\"Model unavailable: stub-backend/stub-model\",\"service\":\"session generation\"}",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:03.500Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5319ffejbc4eBB1HIxEIx",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:03.500Z",
+          "mode": "resolve-cross",
+          "hook": "experimental.model.resolve",
+          "action": "returned-cross-provider",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}

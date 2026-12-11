@@ -1,0 +1,520 @@
+{
+  "mode": "repin",
+  "virtualRoute": "fake",
+  "sessionModel": "model-match/auto",
+  "steps": [
+    {
+      "step": "prompt",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "stub-model",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158137001MiOd7U7mFNZF2S\",\"sessionID\":\"ses_d98ea7f20ffefw3AQFn4LkYQ1e\",\"time\":{\"created\":1797025792690},\"type\":\"user\",\"payload\":{\"text\":\"hello\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:52.714Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:52.715Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:52.588Z",
+          "mode": "repin",
+          "event": "setup",
+          "providerID": "model-match",
+          "settingsKeys": [
+            "baseURL"
+          ]
+        },
+        {
+          "t": "2026-12-11T21:49:52.687Z",
+          "mode": "repin",
+          "hook": "prompt",
+          "sessionID": "ses_d98ea7f20ffefw3AQFn4LkYQ1e",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.689Z",
+          "mode": "repin",
+          "hook": "prompt",
+          "action": "switchModel",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.707Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea7f20ffefw3AQFn4LkYQ1e",
+          "agent": "title",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:52.713Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea7f20ffefw3AQFn4LkYQ1e",
+          "agent": "build",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671582b00014QJaBvxnfvawA0\",\"time\":{\"created\":1797025792688},\"type\":\"model-switched\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\"},\"previous\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"}},{\"id\":\"msg_267158137001MiOd7U7mFNZF2S\",\"time\":{\"created\":1797025792699},\"text\":\"hello\",\"type\":\"user\"},{\"id\":\"msg_2671582c5001fZQtZl9m7gGO4H\",\"time\":{\"created\":1797025792711,\"firstToken\":1797025792823,\"streamed\":1797025792826,\"completed\":1797025792842},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_26715834d001TVbOf2FrHw8UIv\",\"time\":{\"created\":1797025792845},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "prompt-for-history",
+      "requestKind": "primary(+title)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "stub-model",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158935001uZ4rVm6K9MuK6T\",\"sessionID\":\"ses_d98ea76cfffevPtE5RD7dHynx3\",\"time\":{\"created\":1797025794358},\"type\":\"user\",\"payload\":{\"text\":\"hello again\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:54.370Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 0,
+          "messages": 2,
+          "guess": "title?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:54.370Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:54.357Z",
+          "mode": "repin",
+          "hook": "prompt",
+          "sessionID": "ses_d98ea76cfffevPtE5RD7dHynx3",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.358Z",
+          "mode": "repin",
+          "hook": "prompt",
+          "action": "switchModel",
+          "to": {
+            "providerID": "stub-backend",
+            "id": "stub-model"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.366Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "title",
+          "sessionID": "ses_d98ea76cfffevPtE5RD7dHynx3",
+          "agent": "title",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:54.369Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea76cfffevPtE5RD7dHynx3",
+          "agent": "build",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158935002H6HYG55Tc5Ww39\",\"time\":{\"created\":1797025794357},\"type\":\"model-switched\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\"},\"previous\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"}},{\"id\":\"msg_267158935001uZ4rVm6K9MuK6T\",\"time\":{\"created\":1797025794362},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_26715893f001WMMfs2r4sz5jww\",\"time\":{\"created\":1797025794369,\"firstToken\":1797025794389,\"streamed\":1797025794391,\"completed\":1797025794405},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158967001sYgUUYh0D3uSmL\",\"time\":{\"created\":1797025794407},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "compact",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "stub-model",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "stub-model",
+        "providerID": "stub-backend",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267158f4a0017lEnBO5Q5hodi9\",\"sessionID\":\"ses_d98ea76cfffevPtE5RD7dHynx3\",\"time\":{\"created\":1797025795914},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:55.924Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 4,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        },
+        {
+          "t": "2026-12-11T21:49:55.927Z",
+          "route": "backend",
+          "method": "POST",
+          "path": "/backend/v1/chat/completions",
+          "model": "stub-model",
+          "stream": true,
+          "tools": 12,
+          "messages": 5,
+          "guess": "compaction?",
+          "auth": "valid-stub-key",
+          "status": 200
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:55.924Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76cfffevPtE5RD7dHynx3",
+          "agent": "build",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:55.927Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea76cfffevPtE5RD7dHynx3",
+          "agent": "build",
+          "model": {
+            "id": "stub-model",
+            "providerID": "stub-backend",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_267158935002H6HYG55Tc5Ww39\",\"time\":{\"created\":1797025794357},\"type\":\"model-switched\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\"},\"previous\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"}},{\"id\":\"msg_267158935001uZ4rVm6K9MuK6T\",\"time\":{\"created\":1797025794362},\"text\":\"hello again\",\"type\":\"user\"},{\"id\":\"msg_26715893f001WMMfs2r4sz5jww\",\"time\":{\"created\":1797025794369,\"firstToken\":1797025794389,\"streamed\":1797025794391,\"completed\":1797025794405},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"stub-model\",\"providerID\":\"stub-backend\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"stub backend reply\"}],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":5,\"output\":3,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158967001sYgUUYh0D3uSmL\",\"time\":{\"created\":1797025794407},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"type\":\"compaction\",\"id\":\"msg_267158f4a0017lEnBO5Q5hodi9\",\"time\":{\"created\":1797025795918},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"},\"cost\":0,\"tokens\":{\"input\":10,\"output\":6,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}},{\"id\":\"msg_267158f59001voBo1lKrcXvM6q\",\"time\":{\"created\":1797025795929},\"type\":\"idle\",\"outcome\":\"succeeded\"}]"
+    },
+    {
+      "step": "shell-only-history",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_2671595b1001hOImyx6Y2P1tw8\",\"sessionID\":\"ses_d98ea6ac5ffeCuU5pZFOr2Y5yI\",\"time\":{\"created\":1797025797553},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953e00177H5c4XnQbo8QV\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_2671595ae002pXK1lXwTL1S7n4\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797550,\"completed\":1797025797552},\"type\":\"shell\",\"shellID\":\"sh_26715953e00177H5c4XnQbo8QV\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}}]"
+    },
+    {
+      "step": "compact-after-shell",
+      "requestKind": "compaction",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_267159b95001u8fgutx8OJ8NaV\",\"sessionID\":\"ses_d98ea6ac5ffeCuU5pZFOr2Y5yI\",\"time\":{\"created\":1797025799061},\"type\":\"compaction\",\"payload\":{},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:49:59.077Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:49:59.067Z",
+          "mode": "repin",
+          "hook": "experimental.model.resolve",
+          "kind": "compaction",
+          "sessionID": "ses_d98ea6ac5ffeCuU5pZFOr2Y5yI",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.073Z",
+          "mode": "repin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffeCuU5pZFOr2Y5yI",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:49:59.076Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea6ac5ffeCuU5pZFOr2Y5yI",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_2671595ae002pXK1lXwTL1S7n4\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025797550,\"completed\":1797025797552},\"type\":\"shell\",\"shellID\":\"sh_26715953e00177H5c4XnQbo8QV\",\"command\":\"echo hi\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"hi\\n\",\"cursor\":3,\"size\":3,\"truncated\":false}},{\"type\":\"compaction\",\"id\":\"msg_267159b95001u8fgutx8OJ8NaV\",\"time\":{\"created\":1797025799063},\"status\":\"failed\",\"reason\":\"manual\",\"error\":{\"type\":\"compaction.unavailable\",\"message\":\"Nothing to compact yet\"}},{\"id\":\"msg_2671595b1001hOImyx6Y2P1tw8\",\"metadata\":{\"source\":\"shell\",\"shellID\":\"sh_26715953e00177H5c4XnQbo8QV\",\"state\":\"completed\",\"truncated\":false,\"exit\":0},\"time\":{\"created\":1797025799071},\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715953e00177H5c4XnQbo8QV\\\" state=\\\"completed\\\" command=\\\"echo hi\\\">\\nhi\\n\\n</background-result>\",\"type\":\"synthetic\"},{\"id\":\"msg_267159ba2001XQUyG0SyHCqSkR\",\"time\":{\"created\":1797025799076,\"completed\":1797025799104},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_267159bc2001TrpQnbUFu572uu\",\"time\":{\"created\":1797025799106},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "shell",
+      "requestKind": "shell",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 204,
+      "actionBody": "\"\"",
+      "waitStatus": 204,
+      "stubRequests": [],
+      "traceEvents": [],
+      "inboxLeft": "[{\"id\":\"msg_26715a1b7001G3F2jIHa5YmyFZ\",\"sessionID\":\"ses_d98ea5e59ffekfnfzHcNUh2rk9\",\"time\":{\"created\":1797025800631},\"type\":\"synthetic\",\"payload\":{\"text\":\"The following shell command was executed by the user:\\n<background-result kind=\\\"shell\\\" id=\\\"sh_26715a1ad001FNzCzBXv4lJWVT\\\" state=\\\"completed\\",
+      "messages": "[{\"id\":\"msg_26715a1b1002pDf1dCAqyIxxZV\",\"metadata\":{\"background\":true},\"time\":{\"created\":1797025800625,\"completed\":1797025800630},\"type\":\"shell\",\"shellID\":\"sh_26715a1ad001FNzCzBXv4lJWVT\",\"command\":\"echo shell-only\",\"status\":\"exited\",\"exit\":0,\"output\":{\"output\":\"shell-only\\n\",\"cursor\":11,\"size\":11,\"truncated\":false}}]"
+    },
+    {
+      "step": "synthetic",
+      "requestKind": "synthetic(primary)",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 200,
+      "actionBody": "{\"data\":{\"id\":\"msg_26715a79c001TQT3H91IN9FZOu\",\"sessionID\":\"ses_d98ea5866ffeXLkYYaPUZ97pkB\",\"time\":{\"created\":1797025802140},\"type\":\"synthetic\",\"payload\":{\"text\":\"Deployment completed\"},\"delivery\":\"steer\"}}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:02.150Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:02.146Z",
+          "mode": "repin",
+          "hook": "experimental.model.resolve",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5866ffeXLkYYaPUZ97pkB",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:02.150Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "primary",
+          "sessionID": "ses_d98ea5866ffeXLkYYaPUZ97pkB",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[{\"id\":\"msg_26715a79c001TQT3H91IN9FZOu\",\"time\":{\"created\":1797025802144},\"text\":\"Deployment completed\",\"type\":\"synthetic\"},{\"id\":\"msg_26715a7a3001C5tAFM3qSxUiab\",\"time\":{\"created\":1797025802149,\"completed\":1797025802182},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"auto\",\"providerID\":\"model-match\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"f13947d16389023891821c8d605adf6163426119\",\"end\":\"f13947d16389023891821c8d605adf6163426119\",\"files\":[]},\"finish\":\"error\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}},{\"id\":\"msg_26715a7c7001o4B7KOnulmbM6J\",\"time\":{\"created\":1797025802184},\"type\":\"idle\",\"outcome\":\"failed\",\"error\":{\"type\":\"provider.invalid-request\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"status\":404,\"response\":{\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"model-match has no endpoint behind it (model \\\\\\\"auto\\\\\\\" is not routable)\\\",\\\"type\\\":\\\"invalid_request_error\\\"}}\"}}}]"
+    },
+    {
+      "step": "generate",
+      "requestKind": "generate",
+      "sessionModelBefore": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "sessionModelAfter": {
+        "id": "auto",
+        "providerID": "model-match",
+        "variant": "default"
+      },
+      "actionStatus": 503,
+      "actionBody": "{\"_tag\":\"ServiceUnavailableError\",\"message\":\"model-match has no endpoint behind it (model \\\"auto\\\" is not routable)\",\"service\":\"session generation\"}",
+      "waitStatus": 204,
+      "stubRequests": [
+        {
+          "t": "2026-12-11T21:50:03.700Z",
+          "route": "fake",
+          "method": "POST",
+          "path": "/fake/v1/chat/completions",
+          "model": "auto",
+          "stream": true,
+          "tools": 12,
+          "messages": 2,
+          "guess": "agent-loop?",
+          "auth": "absent",
+          "status": 404
+        }
+      ],
+      "traceEvents": [
+        {
+          "t": "2026-12-11T21:50:03.697Z",
+          "mode": "repin",
+          "hook": "experimental.model.resolve",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5256ffeMYtFQK9Re1SSIP",
+          "before": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        },
+        {
+          "t": "2026-12-11T21:50:03.699Z",
+          "mode": "repin",
+          "hook": "http.request",
+          "kind": "generate",
+          "sessionID": "ses_d98ea5256ffeMYtFQK9Re1SSIP",
+          "agent": "build",
+          "model": {
+            "id": "auto",
+            "providerID": "model-match",
+            "variant": "default"
+          }
+        }
+      ],
+      "inboxLeft": "[]",
+      "messages": "[]"
+    }
+  ]
+}
