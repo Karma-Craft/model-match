@@ -6,7 +6,7 @@ Capitalised domain terms (Backend, Family, Tier, Route, …) are defined in [`GL
 
 ## Problem
 
-A coding agent such as OpenCode lets a user pick one model per session. A user with both cloud subscriptions and local model servers has to choose by hand every time. They have to know which local model fits in memory right now, and which cloud Backend is logged in, rate-limited or over quota. Existing routers either run as gateways that ignore the host's memory, or manage local server lifecycles themselves (MIT-121).
+A coding agent such as OpenCode lets a user pick one model per session. A user with both cloud subscriptions and local model servers has to choose by hand every time. They have to know which local model fits in memory right now, and which cloud Backend is logged in, rate-limited or over quota. Existing routers either run as gateways that ignore the machine's memory, or manage local server lifecycles themselves (MIT-121).
 
 ## Destination
 
@@ -15,7 +15,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 ## Goals
 
 - One picker entry, "Model Router", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
-- Hardware-aware Admission of local models from live Resources minus a per-host Reserve, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
+- Hardware-aware Admission of local models from live Resources minus a per-machine Reserve, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
 - Per-session pinning with auth-aware Failover across Backends (MIT-113, MIT-115, MIT-121).
 - An offline Classifier that makes no cloud LLM call (MIT-140).
 - Backends declared as pure data, so a new local or cloud LLM needs config only, no code change (MIT-112).
@@ -164,11 +164,11 @@ Decided 2026-12-24, replacing open item 3:
   - macOS (`unified`): capacity from `hw.memsize`, available from `vm_stat` pages (free + inactive + speculative + purgeable) or `kern.memorystatus_level`. The GPU cap is `iogpu.wired_limit_mb`, else about 0.75 × RAM. Never `os.freemem()`.
   - Linux with amdgpu (`vram`, `ram`): `mem_info_vram_total` and `mem_info_vram_used` in sysfs, plus `MemAvailable` for CPU offload. No `rocm-smi` or `vulkaninfo` spawns.
   - Linux, CPU-only (`ram`): `min(MemAvailable, cgroup v2 memory.max − (memory.current − inactive_file))`.
-  - `cpu` on every platform (decided 2026-12-24): total is the logical core count, available is that count minus the 1-minute load average, floored at 0.
+  - `cpu` on every platform (decided 2026-12-24): total is the usable core count, available is that count minus the 1-minute load average, floored at 0. The usable count is `min(online logical cores, cgroup CPU quota)` when a cgroup CPU limit is set (cgroup v2 `cpu.max` quota ÷ period), else the online logical cores. On Linux the load average also counts tasks blocked on I/O, so `cpu` can read lower than true CPU idle on an I/O-heavy machine.
   - `disk` has no live reader in v1 (it needs a model directory path). `config validate` warns when a Family requires it.
 - **Rule.** A local Family is admitted only while `available − reserve ≥ need` for every Resource id it requires. Each Family is checked alone; requires never add up. A model that is already loaded shows as lower free memory (MIT-120, decisions 1 and 4).
-- **Resident rule** (decided 2026-12-24, answering the open question on MIT-120 decision 4). A loaded model would otherwise fail its own check: its memory is already counted as used, so `available − reserve` can drop below its own need, and a large model would never be admitted again while it is loaded. So a Family is admitted without the resource check while it is **resident**: the core saw a `request.completed` for that Family's Candidate on that Backend within the last 10 minutes. The check is skipped only for that Family. `resolve` and `doctor` show the verdict as `resident`. If the server has meanwhile unloaded the model, a real failure goes through Failover as usual. Detecting loaded models from server-specific APIs (such as Ollama's `/api/ps`) may be added after v1 as a non-breaking change.
-- **Reserve** is declared per host, per Resource, in the Resource's unit. It is a flat subtraction, never a percentage. A Resource with no Reserve counts as 0, and `doctor` warns about it (MIT-120, decision 2).
+- **Resident rule** (decided 2026-12-24, answering the open question on MIT-120 decision 4). A loaded model would otherwise fail its own check: its memory is already counted as used, so `available − reserve` can drop below its own need, and a large model would never be admitted again while it is loaded. So a Family is admitted without the resource check while it is **resident**: the core saw a `request.completed` for that Family's Candidate on that Backend within the last 10 minutes. The check is skipped only for that Family. Only the plugin applies it, because only the plugin sees `request.completed`; the CLI never reports `resident` (see [Live state](#live-state)). If the server has meanwhile unloaded the model, a real failure goes through Failover as usual. Detecting loaded models from server-specific APIs (such as Ollama's `/api/ps`) may be added after v1 as a non-breaking change.
+- **Reserve** is declared per machine, per Resource, in the Resource's unit. It is a flat subtraction, never a percentage. A Resource with no Reserve counts as 0, and `doctor` warns about it (MIT-120, decision 2).
 - **When.** Admission is checked only at routing time: the first prompt, and each Failover or Divert. A running session keeps its Route when free memory drops. A real failure goes through Failover, not a memory re-check (MIT-120, decision 3).
 - **Unreadable Resource:** Families that require it are not admitted, and the reason is reported. Other Families are unaffected (MIT-120, decision 5).
 - **Where needs come from.** Needs are declared in config, because servers report memory only after load. They are estimated from Hugging Face file sizes, plus KV cache, plus about 1.5 GiB overhead. MoE models need memory for their total parameters. For example, Qwen4-35B-A3B needs about 33 GiB of weights, about 35 GiB at 32k context (MIT-119). The in-tree `memoryGiB` and wired-memory budget are replaced by `requires` and `reserve` (MIT-116, resolution 3).
@@ -203,7 +203,7 @@ See [ADR 0002](../adr/0002-classifier-answers-task-questions.md).
 3. **Output per question:** a choice, and optionally per-option shares and a confidence. The core works out `{Backend, model, Effort}`.
 4. **Band → Tier.** `routing.bands` maps each Band to a target Tier. The default is `routine: 2`, `ordinary: 4`, `hard: 5` (MIT-116, decision 5).
 5. **Bias.** The core applies `bias` by rule over the Candidate pool. See [Selection rule](#selection-rule).
-6. **What runs it.** d3 runs on every host as a separate local service, never a cloud LLM. Hosts too small for the 5 s budget use d3-lite (MIT-140, decision 2). The Classifier is not a Backend and never enters the routing pool (MIT-116, resolution 8).
+6. **What runs it.** d3 runs on every machine as a separate local service, never a cloud LLM. Machines too small for the 5 s budget use d3-lite (MIT-140, decision 2). The Classifier is not a Backend and never enters the routing pool (MIT-116, resolution 8).
 7. **Rejection rules** are frozen from the in-tree implementation (MIT-140, decision 3). They are listed in [Wire protocol](#wire-protocol).
 8. **Fallback.** If the Classifier is unavailable, times out after `budgetMs` (default 5000), or returns an invalid answer, the session uses the alias's Backing model (MIT-140, decision 2).
 9. **Confidence cutoff.** None in v1. One is added only if MIT-178 shows the confidence numbers are trustworthy (MIT-180).
@@ -233,8 +233,9 @@ Copy the instructions and option text exactly. Options are sent in this order, a
 
 The Deliverable question has three options, not a code-or-prose pair: asked as a pair, lookups and commit messages answered "prose", because their output really is prose.
 
-**When questions are skipped** (carried from current behaviour):
+**When questions are skipped** (carried from current behaviour, except the first rule):
 
+- The Classifier is not called at all when the pool is empty. The decision is `Fallback` with cause `NoCandidates` and an empty `questions` list (decided 2026-12-24).
 - No question is asked when the pool has exactly one Candidate and the Effort is already settled (an explicit Effort on the alias, or a Family whose only level is `none`). The decision is `Routed` with an empty `questions` list.
 - The Deliverable question is asked only after the Band question, and only when a Prose Family Candidate exists and the prose pick differs from the Band pick. A failed Deliverable question keeps the Band's pick, records no reading for it, and the decision is still `Routed`.
 
@@ -305,12 +306,14 @@ The core turns a Band, a Deliverable and a `bias` into a Candidate (MIT-140). Th
 | `bias` | Picks |
 | --- | --- |
 | `balanced` (default) | The lowest Tier at or above the target. If there is none, the highest Tier below the target. |
-| `prefer-local` | A local Candidate at Tier `target − 1` or higher, the lowest such Tier, if one exists. Otherwise as `balanced`. So a local Candidate one Tier below the target wins over a cloud one at the target. This is the same "one Tier away" reach as Failover (MIT-113). |
+| `prefer-local` | Let `T_bal` be the Tier `balanced` would pick. The lowest-Tier local Candidate whose Tier is in `[target − 1, T_bal]`, if one exists. Otherwise exactly what `balanced` picks. So a local Candidate one Tier below the target wins over a cloud one at the target, which is the same "one Tier away" reach as Failover (MIT-113), but a local Candidate never wins by being above `balanced`'s Tier: a local Tier-5 never beats a cloud Tier-2 on a routine task (decided 2026-12-24). |
 | `best` | The highest Tier in the pool. This equals MIT-114's "highest Tier at or above the target" whenever any Candidate reaches the target, and otherwise falls back to the closest Tier below it. |
+
+`balanced` (and so `prefer-local`'s fallback) may fall to any Tier below the target when nothing at or above it is in the pool, so a hard task can land on a Tier-1 model. This is intended (decided 2026-12-24): MIT-113's one-Tier limit applies to Failover only, and a low-Tier Route beats no Route.
 
 **Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control.
 
-**Empty pool.** If the pool is empty, the session takes a `Fallback` to the Backing model with cause `NoCandidates`, and `modelmatch resolve` exits 3. A non-empty pool always yields a Candidate, because every rule falls back to a lower Tier.
+**Empty pool.** If the pool is empty, the Classifier isn't called (see [Questions](#questions)), and the session takes a `Fallback` to the Backing model with cause `NoCandidates`, and `modelmatch resolve` exits 3. A non-empty pool always yields a Candidate, because every rule falls back to a lower Tier.
 
 ### Band → Effort
 
@@ -327,10 +330,10 @@ Decided 2026-12-24, replacing open item 1. The core maps each Band to a requeste
 See [ADR 0003](../adr/0003-router-alias-placement.md).
 
 - The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
-- **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone. The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
-- The alias routes across the whole admitted pool of local and cloud Backends, not only its host's models.
+- **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone, so in v1 no declared Backend can be kept from hosting the alias (an `alias.exclude` may be added later, non-breaking; see [Decision conflicts resolved](#decision-conflicts-resolved)). The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
+- The alias routes across the whole admitted pool of local and cloud Backends, not only the alias host's models.
 - The adapter chooses the alias host again each time OpenCode rebuilds the model catalog. If the alias host disconnects, the alias moves to the next one in order.
-- **No connected host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Router" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after a host connects.
+- **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Router" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
 - Un-pinned requests (titles, compaction, synthetic, generate) run on the alias host's Backing model, which is a real, working copy.
 - On a session's first real prompt, `switchModel` moves the session to the chosen Route, across providers if needed (MIT-110).
 - No virtual `model-match` provider: un-pinned requests to it fail, and `experimental.model.resolve` cannot cross providers (MIT-142).
@@ -417,7 +420,7 @@ Example:
 - **Top level:** `$schema`, `routing`, `reserve`, `classifier`, `backends.<name>`, `adapters.<agent>` (decision 5).
   - `routing`: `bias` (default `balanced`), `bands` (default `{ routine: 2, ordinary: 4, hard: 5 }`), `disabledEfforts` (default `[]`).
   - `reserve`: Resource id → amount in that Resource's unit.
-  - `classifier` (optional): `url` (origin only, default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3-lite`), `key` (SecretRef, required when `classifier` is present), `budgetMs` (default 5000). Without `classifier`, every first prompt takes a `Fallback`.
+  - `classifier` (optional): `url` (origin only, default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3-lite`), `key` (SecretRef, default `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }`, resolved to an absolute path at load, default `~/.local/state/model-match/classifier-key`; decided 2026-12-24), `budgetMs` (default 5000). An absent `classifier` section means all defaults: the loopback origin on the default port, the default classifier model and the key at its default SecretRef (MIT-116, resolution 8; decided 2026-12-24). A section that is present but invalid is a config error. If the key at the default location is missing or empty, the Classifier is unavailable and first prompts take a `Fallback` (`ClassifierUnavailable`), as in [Wire protocol](#wire-protocol).
   - `adapters.<agent>`: `enable`, `providers: { <backend>: <providerID> }` (default: the Backend name), optional `efforts: { <backend>: { <coreEffort>: <variantName> } }`. The core never reads `adapters`. Each adapter package exports its own sub-schema, and the CLI build composes the published JSON Schema (decision 6).
   - `adapters.opencode.alias.hosts`: an ordered priority list of Backend names (MIT-117). MIT-116 left alias settings to be added under `adapters.opencode`, so the field lives there.
   - `adapters.opencode.decisionLog`: `{ enable, promptText }`, see [Decision log](#writing).
@@ -551,8 +554,8 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 
 | Command | Purpose |
 | --- | --- |
-| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this host" line when `total − reserve < need` (MIT-120, decision 6). |
-| `modelmatch backends` | Declared Backends, their Families, resolved Candidates, health, and each Backend's Backing model. |
+| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this machine" line when `total − reserve < need` (MIT-120, decision 6). It states that live routing state is visible only in the agent. |
+| `modelmatch backends` | Declared Backends, their Families, resolved Candidates, each local Backend's Probe result, and each Backend's Backing model. |
 | `modelmatch resolve` | Shows the Route the core would pick, with `route`, `candidates[]` and `rejected[]` (each with numbers and a reason code). Inputs: `--band`, `--deliverable`, `--bias` (to try a bias), `--tier`, `--effort`, `--models`. The exact flag set is finalised in implementation (MIT-116, resolution 2). |
 | `modelmatch schema` | Prints the command tree and the output JSON Schemas generated from the core's schemas, plus the agent detection rule. |
 | `modelmatch config validate [--file P]` | Offline config validation (MIT-116, decision 7). |
@@ -572,7 +575,18 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
   | `no-admissible-backend` | 3 | true | `resolve` found an empty pool. |
   | `internal` | 1 | false | An unexpected failure. |
 
-- **Rejection reason codes** in `resolve`'s `rejected[]` and in `doctor` (decided 2026-12-24): `disabled`, `not-in-agent-catalog`, `catalog-unavailable`, `backend-down` (with the Failure kind and when it ends), `insufficient-resource` (with Resource id, need, available and Reserve), `resource-unreadable` (with Resource id). `prose` marks a Prose Family left out of Band routing.
+- **Rejection reason codes** in `resolve`'s `rejected[]` and in `doctor` (decided 2026-12-24): `disabled`, `not-in-agent-catalog`, `catalog-unavailable`, `backend-down` (plugin only: with the Failure kind and when the Down ends), `probe-failed`, `insufficient-resource` (with Resource id, need, available and Reserve), `resource-unreadable` (with Resource id). `prose` marks a Prose Family left out of Band routing.
+- **`probe-failed`** (decided 2026-12-24): the local Backend's Probe did not pass (no 2xx within `timeoutMs`), with the Probe URL and the status or error. It is the only health reason the CLI reports; the CLI never emits `backend-down`. A local Backend with `probe: false`, and every cloud Backend, counts as healthy in the CLI.
+
+### Live state
+
+Decided 2026-12-24. In v1 the plugin and the CLI share no state. The CLI is a separate process that sees none of the plugin's request events, so:
+
+- It computes health from Probes only, which covers local Backends only. It never reports a Failure-kind Down, a Cooldown or a Failover.
+- It never reports a `resident` verdict. Admission in the CLI is the plain resource check, so a large model that is loaded right now may show `insufficient-resource` there while the plugin still admits it.
+- `doctor` says plainly that live routing state (Down Backends, resident Families, Failovers) is visible only in the agent, through its Notices and the [decision log](#decision-log-mit-124-decision-9).
+
+A state file that the plugin writes and the CLI reads may be added after v1 as a non-breaking change: new verdicts and fields would be additive under the envelope's `schemaVersion` rule.
 - **Streams:** in JSON mode stdout is always valid JSON, also on failure, and diagnostics go to stderr. No ANSI codes or spinners without a TTY or with `NO_COLOR`. The CLI never prompts and uses long flag names.
 - **Exit codes:** `0` ok, `1` doctor found a failure (or an internal error), `2` usage or config error, `3` resolve found no admissible Backend.
 - **Output mode** comes from one pure `resolveMode`, in this order: `--output` > `--json`/`--no-json` > environment markers > whether stdout is a TTY. The markers are `AGENT`, `CLAUDECODE`, `CI` and `AI_AGENT`. "Set" means non-empty and not `0`, `false`, `no` or `off`. A human with `CI=true` gets JSON; `--output text` overrides it (MIT-112, MIT-128).
@@ -651,9 +665,9 @@ This section describes how a Nix Home Manager consumer moves from an in-tree rou
 ### Pinning and import
 
 - **Pin** model-match as a flake input that tracks the default branch, with `inputs.nixpkgs.follows = "nixpkgs"` so there is only one nixpkgs evaluation. The consumer's normal input update brings in new releases. To hold back a bad release, freeze the input at a known-good revision. To test a local branch, point the input at a local checkout temporarily, and never commit that (MIT-124, decision 1).
-- **Import** `inputs.model-match.homeModules.default` from one portable Home Manager module. Per-host settings go in platform layers (MIT-124, decision 2).
+- **Import** `inputs.model-match.homeModules.default` from one portable Home Manager module. Per-machine settings go in platform layers (MIT-124, decision 2).
   - **Common settings:** `enable`, `routing` (the defaults), `classifier.key.file` (a string under the user's state directory, never a Nix path), `classifier.model` (see [What stays with the consumer](#what-stays-with-the-consumer)), `backends.claude = presets.claude`, and `adapters.opencode = { enable = true; providers.claude = "claude-agent"; alias.hosts = [ "claude" ]; }`.
-  - **Per-host settings** are only Reserves and local Backends. Example Reserves: `reserve = { vram = 2; ram = 8; }` on a host with a discrete GPU, and `reserve.unified = 16` on a host with unified memory. These numbers are illustrations, not recommendations.
+  - **Per-machine settings** are only Reserves and local Backends. Example Reserves: `reserve = { vram = 2; ram = 8; }` on a machine with a discrete GPU, and `reserve.unified = 16` on a machine with unified memory. These numbers are illustrations, not recommendations.
 - **Plugin wiring** (MIT-124, decision 3): the module installs the OpenCode server plugin as a file in OpenCode's auto-loaded plugins directory. The file points at a store path from the pinned package, so nothing is fetched from npm at runtime, and the flake pin (not an npm version range) sets the version. The module also exposes the TUI plugin's path as a read-only option, which the consumer adds to its TUI plugin list. This works with consumers that manage `opencode.json` themselves, and with non-Nix setups. The TUI plugin, which shows Notices and the current Route, lives in `packages/opencode`.
 
 ### One-commit cutover
@@ -661,16 +675,16 @@ This section describes how a Nix Home Manager consumer moves from an in-tree rou
 - Everything stays in the consumer's tree until model-match **v1.0.0** is tagged (MIT-124, decision 4).
 - The cutover is one commit: it adds the module and deletes the in-tree router install, so two routers are never active at once. Two plugins would both inject the same `<provider>/auto` alias.
 - The consumer adds a check that fails if any old in-tree router plugin file is still managed. It also removes the old TUI plugin entry from its managed config.
-- **Gate:** v1 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the host, the alias moves" test.
+- **Gate:** v1 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the alias host, the alias moves" test.
 - **No compatibility shim** (MIT-124, decision 5). The in-tree router code, its private options and its restrictions file are deleted. Disabled models become `backends.<b>.families.<f>.enable = false`, and disabled efforts become `routing.disabledEfforts` (MIT-116, resolution 5).
 - The upstream Classifier measurement (d3-lite versus d3.1-nano, MIT-170) finishes before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8).
-- Local Backends are added in a separate, later commit, after Claude-only parity is confirmed. Each comes with per-host `requires` (`vram` on the discrete-GPU host, `unified` on the unified-memory host), and the follow-up verifies Admission and Failover.
+- Local Backends are added in a separate, later commit, after Claude-only parity is confirmed. Each comes with per-machine `requires` (`vram` on the discrete-GPU machine, `unified` on the unified-memory machine), and the follow-up verifies Admission and Failover.
 
 ### What stays with the consumer
 
-- **The d3 classifier service** stays with the consumer (MIT-124, decision 6). The router never starts servers (MIT-109), and the service carries host-specific choices: CPU or GPU, and pinned model snapshots. The consumer keeps one binding for the classifier name. That binding feeds both `programs.model-match.settings.classifier.model` and the service, so the two can't drift.
+- **The d3 classifier service** stays with the consumer (MIT-124, decision 6). The router never starts servers (MIT-109), and the service carries machine-specific choices: CPU or GPU, and pinned model snapshots. The consumer keeps one binding for the classifier name. That binding feeds both `programs.model-match.settings.classifier.model` and the service, so the two can't drift.
 - Upstreaming the classifier service as an optional separate flake output is a follow-up after MIT-178. It doesn't block the cutover.
-- **Private data** never enters this repo: real prompts, labels, decision logs and the fingerprint salt. On the consumer's machines, the private prompt and label directory is renamed from `$XDG_DATA_HOME/model-router/` to `$XDG_DATA_HOME/model-match/`, by hand, once per host (MIT-124, decision 7).
+- **Private data** never enters this repo: real prompts, labels, decision logs and the fingerprint salt. On the consumer's machines, the private prompt and label directory is renamed from `$XDG_DATA_HOME/model-router/` to `$XDG_DATA_HOME/model-match/`, by hand, once per machine (MIT-124, decision 7).
 
 ### What moves into model-match
 
@@ -689,7 +703,7 @@ They live under `tools/`. Whether they stay in Python behind a flake check or ar
 
 The model-match plugin writes the decision log to `$XDG_STATE_HOME/model-match/decisions.jsonl` (MIT-124, decision 9). The old `$XDG_STATE_HOME/model-router/decisions.jsonl` and `fingerprint-salt` are moved there once. The salt is kept, so old and new fingerprints stay joinable.
 
-The move is a temporary activation step in the consumer. It runs only if the target is missing, and it is removed after every host has switched. It is not part of the public module.
+The move is a temporary activation step in the consumer. It runs only if the target is missing, and it is removed after every machine has switched. It is not part of the public module.
 
 ### Alias continuity (MIT-117)
 
@@ -698,7 +712,7 @@ The move is a temporary activation step in the consumer. It runs only if the tar
 ### Validation and rollback (MIT-124, decision 11)
 
 - **Build:** the module's `modelmatch config validate` derivation fails `switch` on a bad config. `nix flake check` evaluates every home configuration.
-- **After switching, on each host:**
+- **After switching, on each machine:**
   1. `modelmatch doctor` passes.
   2. The picker shows exactly one "Model Router" at `claude-agent/auto`.
   3. A first prompt routes and appends one decision-log line.
@@ -715,7 +729,7 @@ Each conflict is resolved in favour of the newer decision.
 | MIT-109 Destination and MIT-117 (2026-12-09): a single virtual `model-match/auto`. | MIT-142, then MIT-117 (2026-12-24) | One `<host>/auto` alias inside a real provider, hosted by the first connected Backend in alias host order. |
 | MIT-109 Notes: CLI `route`. | MIT-112, MIT-116 resolution 2 | The command is `resolve`. It gains `--band`, `--deliverable` and `--bias`. |
 | MIT-112: CLI has `doctor`, `backends`, `resolve`, `schema`. | MIT-116 decision 7 | Adds `config validate`. |
-| MIT-112 decision 3 and MIT-119: `memoryGiB` and a wired-memory budget. | MIT-112 amendment, MIT-120, MIT-116 | `requires` per Family and `reserve` per host. |
+| MIT-112 decision 3 and MIT-119: `memoryGiB` and a wired-memory budget. | MIT-112 amendment, MIT-120, MIT-116 | `requires` per Family and `reserve` per machine. |
 | MIT-112 decision 4: effort name map on the Family. | MIT-116 resolution 4 | The map lives in `adapters.<agent>.efforts`. |
 | MIT-112 decision 2: default kinds without `unreachable`. | MIT-115 | `unreachable` is a default kind. |
 | MIT-112: CLI agent auto-detection "leaning no". | MIT-112 (later comment), MIT-128 | Auto-detect, with the `AI_AGENT` marker and a single `resolveMode`. |
@@ -727,6 +741,8 @@ Each conflict is resolved in favour of the newer decision.
 | Map: "the `omlx` provider" is removed by the migration. | MIT-124 decision 5 | Already removed from the first consumer. Nothing to do. |
 | In-tree code: tier index 0 is strongest; `difficultyFamilies`, `proseFamily`, `disabledModels`. | MIT-113, MIT-116 resolutions 5-6 | 5 is top, `routing.bands`, Family `prose`, Family `enable`. |
 | In-tree code: an overloaded Failover waits for three failed requests. | MIT-112 decision 2 (decided 2026-12-24) | Dropped: a threshold isn't a building block. `overloaded` fails over at once by default. |
+| MIT-120 decisions 1 and 4: the live check alone decides Admission, with no separate static gate, and a loaded model simply shows as lower free memory. | The [resident rule](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24) | Amends both: a Family that served a request in the last 10 minutes is admitted without the resource check, so a loaded model doesn't fail its own check. Accepted risk: if the server swaps models, an evicted Family can be admitted without the memory to load it again; that session recovers only through Failover. |
+| MIT-117: `alias.hosts` is an ordered list that defaults to declaration order. | [Alias host order](#router-alias-mit-117) (decided 2026-12-24) | Reinterpreted as a priority list, followed by every other Backend in declaration order. Consequence: in v1 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change. |
 
 ## Open items
 
@@ -734,4 +750,4 @@ Items 1-6 of the earlier draft are decided above (decided 2026-12-24): Band → 
 
 One item remains open:
 
-7. **d3 speed** on small CPU-only hosts and on Apple silicon (MIT-140 caveat, pending MIT-178). It decides which hosts need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.
+7. **d3 speed** on small CPU-only machines and on Apple silicon (MIT-140 caveat, pending MIT-178). It decides which machines need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.

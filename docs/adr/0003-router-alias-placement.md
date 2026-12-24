@@ -32,6 +32,7 @@ Rejected options:
 ## Consequences
 
 - The picker shows one "Model Router" entry whenever any Backend is connected.
-- While a host failover is active, the alias ID changes, for example from `claude-agent/auto` to `<local>/auto`. Sessions pin on their first prompt, so the cost is small.
+- While an Alias host failover is active, the alias ID changes, for example from `claude-agent/auto` to `<local>/auto`. Sessions pin on their first prompt, so the cost is small.
 - The first consumer, migrating from an in-tree router whose alias already lived in its Claude provider, lists Claude first and so keeps the `claude-agent/auto` ID. Its configs and sessions need no migration.
-- The implementation must find a reliable "connected" signal inside the model transform. An acceptance test disconnects the host and checks that the alias moves.
+- This reinterprets MIT-117's ordered list, which defaulted to declaration order, as a priority list followed by every other Backend. In v1 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change.
+- The implementation must find a reliable "connected" signal inside the model transform. An acceptance test disconnects the Alias host and checks that the alias moves.

@@ -27,7 +27,7 @@ The Classifier is d3, a local choice model. It can only see Candidate facts as l
   - The spec's selection rule fixes the cases this leaves open: no Candidate at the target, ties, and the target for a Prose Family.
 - A document Deliverable routes to the **Prose Family**.
 - The core works out the full **Route**: Backend, model and **Effort**.
-- d3 runs as a local service on every host, never as a cloud LLM. Hosts too small for the 5 s budget use d3-lite.
+- d3 runs as a local service on every machine, never as a cloud LLM. Machines too small for the 5 s budget use d3-lite.
 - If the Classifier is down, times out or gives an invalid answer, the session takes a **Fallback** to the alias's **Backing model**.
 - Today's rejection rules are frozen. A confidence cutoff is added only if a measurement shows confidence is reliable (MIT-178, MIT-180).
 - The `bias` values, their meanings and the `balanced` default are unchanged.
@@ -38,4 +38,4 @@ The Classifier is d3, a local choice model. It can only see Candidate facts as l
 - The Classifier's prompt doesn't change when Backends change, so adding a Backend needs no new measurement.
 - The question wording is a measured artifact. Change it only together with a new benchmark run.
 - Sufficiency is no longer the Classifier's judgment. A Family's capability is only its user-declared Tier.
-- Open: d3's speed on small CPU-only hosts and on Apple silicon has not been measured.
+- Open: d3's speed on small CPU-only machines and on Apple silicon has not been measured.

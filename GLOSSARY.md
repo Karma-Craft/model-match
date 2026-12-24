@@ -1,6 +1,6 @@
 # Glossary
 
-Domain terms for **model-match**, a router for coding agents (OpenCode first). It routes sessions across local and cloud LLM **Backends**, and admits a local **Backend** only when the host can run its model.
+Domain terms for **model-match**, a router for coding agents (OpenCode first). It routes sessions across local and cloud LLM **Backends**, and admits a local **Backend** only when the machine can run its model.
 
 ## Model Match
 
@@ -61,7 +61,7 @@ A **Family**'s capability level on one shared scale from 1 to 5 (5 most capable)
 _Avoid_: rank, level, class
 
 **Resource**:
-A measurable host capacity, read through the **Router core**'s Resources port and named by an open id; well-known ids are `ram`, `vram`, `unified`, `disk` and `cpu`.
+A measurable machine capacity, read through the **Router core**'s Resources port and named by an open id; well-known ids are `ram`, `vram`, `unified`, `disk` and `cpu`.
 _Avoid_: hardware, metric, memory (alone)
 
 **Requires**:
@@ -85,7 +85,7 @@ A cheap reachability request, by default `GET {baseURL}/models`, that a local **
 _Avoid_: ping, health check
 
 **Bias**:
-The user's global setting for how the **Router core** trades local against cloud when picking a **Candidate** for a target **Tier**: `prefer-local`, `balanced` (default) or `best`.
+The user's global setting for how the **Router core** trades local against cloud when picking a **Candidate** for a target **Tier**: `prefer-local`, `balanced` (default) or `best`. `prefer-local` may pick a local **Candidate** one **Tier** below the target, but never one above the Tier `balanced` would pick.
 _Avoid_: preference, mode, routing policy
 
 **Backing model**:

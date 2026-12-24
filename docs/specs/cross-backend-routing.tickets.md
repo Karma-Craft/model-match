@@ -108,10 +108,11 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 - **Goal:** hardware-aware Admission, visible in `resolve`.
 - **Acceptance:**
   - `Resources.read()` returns open ids with `{ available, total, unit, scope? }`, in the units the spec defines (GiB, and logical cores for `cpu`).
-  - Live readers exist for macOS (vm_stat or memorystatus, GPU wired cap), Linux amdgpu sysfs, Linux cgroup v2, and `cpu` on every platform. None needs root, and each caches for 1-2 s.
+  - Live readers exist for macOS (vm_stat or memorystatus, GPU wired cap), Linux amdgpu sysfs, Linux cgroup v2, and `cpu` on every platform (honouring a cgroup CPU quota when set). None needs root, and each caches for 1-2 s.
   - Admission enforces `available − reserve ≥ need` per required id, checked only at routing time, plus the resident rule.
   - An unreadable Resource blocks only the Families that require it, and the reason is reported.
-  - `resolve` reports `insufficient-resource` (with need, available and Reserve), `resource-unreadable`, and a `resident` verdict.
+  - `resolve` reports `insufficient-resource` (with need, available and Reserve) and `resource-unreadable`. It never reports `resident`, per the spec's [Live state](cross-backend-routing.md#live-state).
+  - The resident rule is covered by core unit tests with a fake Clock and `request.completed` events: a resident Family is admitted despite failing the resource check, and stops being resident 10 minutes after its last completed request.
   - Readers are tested against fixture files, and Admission has property tests.
 - **Blocked by:** T7.
 
@@ -130,10 +131,10 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T11: Alias host failover (`alias.hosts`)
 
-- **Goal:** the single alias moves when its host disconnects (ADR 0003).
+- **Goal:** the single alias moves when its alias host disconnects (ADR 0003).
 - **Acceptance:**
   - The alias host follows the spec's alias host order (listed Backends first, then declaration order), and is re-chosen on every catalog rebuild. The "connected" signal is decided and documented.
-  - With no connected host, no alias is added and one Notice is shown.
+  - With no connected alias host, no alias is added and one Notice is shown.
   - [Acceptance scenario](cross-backend-routing.md#acceptance-scenarios) 8 passes, both away and back.
 - **Blocked by:** T8, T10.
 
@@ -160,7 +161,8 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 - **Goal:** live diagnostics.
 - **Acceptance:**
   - `doctor` checks Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, `not-in-agent-catalog` Families, and SecretRef files that are missing or under `/nix/store`.
-  - Per local Family it shows need, free, Reserve and verdict, plus a "never fits this host" line. Each failed check is a `check-failed` error, and the command exits 1.
+  - Per local Family it shows need, free, Reserve and verdict, plus a "never fits this machine" line. Each failed check is a `check-failed` error, and the command exits 1.
+  - A failing Probe is reported as `probe-failed`; `doctor` never reports `backend-down` or `resident`, and its output states that live routing state is visible only in the agent ([Live state](cross-backend-routing.md#live-state)).
   - It has golden tests.
 - **Blocked by:** T7, T10.
 
@@ -221,7 +223,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
   - The upstream Classifier measurement's results are applied as defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one.
   - `v1.0.0` is released through T17.
   - An issue is opened with vimtor/opencode-plugins (MIT-121).
-- **Blocked by:** T11, T14, T15, T17, T18, T19, T22, and the upstream Classifier measurement (d3-lite versus d3.1-nano) having picked `classifier.model` (MIT-170; MIT-124, decision 8).
+- **Blocked by:** T11, T12, T14, T15, T17, T18, T19, T22, and the upstream Classifier measurement (d3-lite versus d3.1-nano) having picked `classifier.model` (MIT-170; MIT-124, decision 8).
 
 ### T21: Package build: the `model-match` bundle and flake package
 
@@ -254,9 +256,9 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 - **Goal:** the rest of the [Selection rule](cross-backend-routing.md#selection-rule), after the T6 slice.
 - **Acceptance:**
-  - `prefer-local` and `best` follow the spec table, including a local Candidate one Tier below beating a cloud one at the target.
+  - `prefer-local` and `best` follow the spec table, including a local Candidate one Tier below beating a cloud one at the target, and a cloud Tier-2 beating a local Tier-5 on a routine task.
   - Prose routing uses the Band's target over Prose Family Candidates, with the fall-through to Band routing. The plugin asks the Deliverable question under the skip rules in [Questions](cross-backend-routing.md#questions), and a failed Deliverable question keeps the Band's pick.
-  - fast-check property tests: the result is never below the target Tier when a Candidate reaches it, except for `prefer-local`'s one-Tier local exception; ties always resolve local, then Backend order, then Family order; a non-empty pool always yields a Candidate.
+  - fast-check property tests: the result is never below the target Tier when a Candidate reaches it, except for `prefer-local`'s one-Tier local exception; `prefer-local` never picks above the Tier `balanced` picks for the same pool; ties always resolve local, then Backend order, then Family order; a non-empty pool always yields a Candidate.
 - **Blocked by:** T4, T6.
 
 ### T25: First consumer cutover (MIT-124)
@@ -266,17 +268,17 @@ These steps happen in the consumer's repository, not here. They are listed so th
 - **T25a: Pin and parity cutover (one commit).**
   - **Acceptance:**
     - A flake input `model-match` (following nixpkgs) is pinned.
-    - One commit adds the portable and per-host module settings at Claude-only parity, and points the classifier service at a single classifier-name binding.
+    - One commit adds the portable and per-machine module settings at Claude-only parity, and points the classifier service at a single classifier-name binding.
     - The same commit deletes the in-tree router, its TUI, its private options, restrictions file, router checks and moved tools. It adds a "no in-tree router" check and the one-shot state move to `$XDG_STATE_HOME/model-match/`.
     - `nix flake check` passes.
-    - After switching, on every host: `modelmatch doctor` passes, the picker shows one "Model Router" at `claude-agent/auto`, and a first prompt routes and logs one line.
+    - After switching, on every machine: `modelmatch doctor` passes, the picker shows one "Model Router" at `claude-agent/auto`, and a first prompt routes and logs one line.
     - The private prompt and label directory is renamed to `model-match` by hand.
   - **Blocked by:** T20.
 - **T25b: Add local Backends.**
-  - **Acceptance:** a separate commit adds the local Backend on each host with per-host `requires` and Reserves. Admission, Divert and alias failover are verified on every host.
+  - **Acceptance:** a separate commit adds the local Backend on each machine with per-machine `requires` and Reserves. Admission, Divert and alias failover are verified on every machine.
   - **Blocked by:** T25a.
 - **T25c: Clean up.**
-  - **Acceptance:** after every host is confirmed, the one-shot state move is removed, and the consumer's glossary and README references are updated.
+  - **Acceptance:** after every machine is confirmed, the one-shot state move is removed, and the consumer's glossary and README references are updated.
   - **Blocked by:** T25b.
 
 ## Summary
@@ -302,7 +304,7 @@ These steps happen in the consumer's repository, not here. They are listed so th
 | T17 | Release pipeline | T21 |
 | T18 | Docs site | T13, T15 |
 | T19 | Decision log in the plugin | T6, T16 |
-| T20 | v1.0.0 acceptance and tag | T11, T14, T15, T17, T18, T19, T22, upstream Classifier measurement (MIT-170) |
+| T20 | v1.0.0 acceptance and tag | T11, T12, T14, T15, T17, T18, T19, T22, upstream Classifier measurement (MIT-170) |
 | T21 | Package build: `model-match` bundle and flake package | T7, T13, T22 |
 | T22 | OpenCode TUI plugin | T6 |
 | T23 | Config schema completion and JSON Schema generation | T3 |
