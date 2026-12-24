@@ -24,6 +24,7 @@ The Classifier is d3, a local choice model. It can only see Candidate facts as l
   - `balanced`: the lowest Tier at or above the target, local first at equal Tier;
   - `prefer-local`: a local Candidate may be one Tier below the target;
   - `best`: the highest Tier at or above the target.
+  - The spec's selection rule fixes the cases this leaves open: no Candidate at the target, ties, and the target for a Prose Family.
 - A document Deliverable routes to the **Prose Family**.
 - The core works out the full **Route**: Backend, model and **Effort**.
 - d3 runs as a local service on every host, never as a cloud LLM. Hosts too small for the 5 s budget use d3-lite.

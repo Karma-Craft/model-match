@@ -17,8 +17,12 @@ The layer that binds the **Router core** to one coding agent: the OpenCode plugi
 _Avoid_: integration, connector, plugin (alone)
 
 **Router alias**:
-The one `<host-provider>/auto` model, named "Model Router", that a user selects to let **model-match** choose a **Route**. It is hosted by the first connected **Backend** in `alias.hosts`, and routes across all admitted **Backends**.
+The one `<host-provider>/auto` model, named "Model Router", that a user selects to let **model-match** choose a **Route**. It lives in the **Alias host**'s provider, and routes across every admitted **Family** of every healthy **Backend**.
 _Avoid_: auto model, Model Router provider, `model-router/auto`, `model-match/auto`
+
+**Alias host**:
+The **Backend** whose agent provider holds the **Router alias**: the first connected one with a **Backing model**, taking the Backends listed in `alias.hosts` first and then the rest in declaration order.
+_Avoid_: host (alone), alias provider
 
 **Backend**:
 One LLM source **model-match** can route to, declared as pure data with a `local` or `cloud` location. It is named generically (such as `claude` or `mlx`), and each **Agent adapter** maps it to that agent's own provider.
@@ -41,7 +45,7 @@ The **Classifier**'s answer to what a task will produce: a code or configuration
 _Avoid_: output type, task kind
 
 **Candidate**:
-A model the **Router core** may pick for a **Route**: the newest release of an enabled **Family** of an admitted, healthy **Backend**.
+A model the **Router core** may pick for a **Route**: the newest release, in the agent's model list, of an enabled, admitted **Family** of a healthy **Backend**.
 _Avoid_: option, eligible model
 
 **Family**:
@@ -61,15 +65,15 @@ A measurable host capacity, read through the **Router core**'s Resources port an
 _Avoid_: hardware, metric, memory (alone)
 
 **Requires**:
-What a local **Family** needs from each **Resource**, in GiB, declared in config; cloud **Families** declare none.
+What a local **Family** needs from each **Resource**, in that Resource's unit (GiB, or logical cores for `cpu`), declared in config; cloud **Families** declare none.
 _Avoid_: memoryGiB, footprint, requirements
 
 **Reserve**:
-The amount of a **Resource** a host holds back from **Admission**, set per host, per **Resource**, in GiB.
+The amount of a **Resource** a machine holds back from **Admission**, set per machine, per **Resource**, in that Resource's unit.
 _Avoid_: budget, headroom, buffer
 
 **Admission**:
-The routing-time check that lets a local **Backend**'s **Family** become a **Candidate** only while the host's current **Resources**, minus each **Reserve**, cover its **Requires**.
+The routing-time check that lets a local **Backend**'s **Family** become a **Candidate** only while the machine's current **Resources**, minus each **Reserve**, cover its **Requires**, or while its model is resident (it served a request in the last 10 minutes).
 _Avoid_: gating, eligibility, capacity check
 
 **Failure kind**:
@@ -85,7 +89,7 @@ The user's global setting for how the **Router core** trades local against cloud
 _Avoid_: preference, mode, routing policy
 
 **Backing model**:
-The real model of the **Router alias**'s host **Backend** that the alias stands in for, used for un-pinned requests and **Fallback**.
+The real model of the **Alias host** that the **Router alias** stands in for, used for un-pinned requests and **Fallback**. It is derived by rule (the `balanced` pick for the `ordinary` **Band**'s **Tier** among the Alias host's **Families**), never configured.
 _Avoid_: default model, base model
 
 **Effort**:
@@ -93,7 +97,7 @@ The reasoning level a **Route** sets on its model, on one fixed scale (none, low
 _Avoid_: variant, reasoning effort, thinking level
 
 **Fallback**:
-A **Route** to the **Backing model** taken because the **Classifier** failed, timed out or gave an invalid answer.
+A **Route** to the **Backing model** taken because the **Classifier** failed, timed out or gave an invalid answer, or because no **Candidate** was available.
 _Avoid_: default route, degrade
 
 **Failover**:
@@ -113,7 +117,7 @@ The fixed period a **Backend** stays **Down** unless it **Recovers** earlier.
 _Avoid_: backoff, timeout
 
 **Recovery**:
-A **Down** **Backend** becoming healthy again (through a fixed login or a passing **Probe**), which also releases the **Failovers** that moved away from it.
+A **Down** **Backend** becoming healthy again (through a fixed login, the end of its **Cooldown**, or a passing **Probe**), which also releases the **Failovers** that moved away from it.
 _Avoid_: reset, heal
 
 **Ownership**:
@@ -123,3 +127,15 @@ _Avoid_: control, managed session
 **Notice**:
 The user-facing warning **model-match** emits on each **Failover** or **Divert**, or when an invalid config turns routing off.
 _Avoid_: alert, toast, event
+
+**Host port**:
+The **Router core**'s interface to an agent, implemented by each **Agent adapter**: the agent capabilities the core calls (listing models, switching a session's model, showing a **Notice**, running a **Probe**) and the events the agent reports (failed and completed requests, login changes).
+_Avoid_: host (alone), agent API
+
+**SecretRef**:
+A config value that points at a secret instead of holding it: an environment variable name or an absolute file path, never the secret itself.
+_Avoid_: secret, credential, key (alone)
+
+**Preset**:
+A ready-made, CI-validated **Backend** fragment shipped with **model-match**, copied into config by the user and never applied by default.
+_Avoid_: template, default, profile

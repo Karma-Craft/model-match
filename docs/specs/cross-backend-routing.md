@@ -1,8 +1,8 @@
 # Cross-backend routing (spec)
 
-Status: Draft, handoff-ready for review. Decisions come from the private Linear wayfinder map (MIT-109) and its child tickets, cited by ID. Where two decisions conflict, the newer one wins, and the conflict is listed in [Decision conflicts resolved](#decision-conflicts-resolved).
+Status: Draft, handoff-ready for review. Decisions come from the private Linear wayfinder map (MIT-109) and its child tickets, cited by ID so that they can be traced. This spec is self-contained: every contract an implementer needs is written out here, and nothing depends on reading the tickets or any other codebase. Where two decisions conflict, the newer one wins, and the conflict is listed in [Decision conflicts resolved](#decision-conflicts-resolved). Choices made while preparing the spec for handoff are marked "(decided 2026-12-24)".
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../../GLOSSARY.md). ADRs are indexed in [`docs/adr/README.md`](../adr/README.md). The implementation tickets are drafted in [`cross-backend-routing.tickets.md`](cross-backend-routing.tickets.md).
+Capitalised domain terms (Backend, Family, Tier, Route, …) are defined in [`GLOSSARY.md`](../../GLOSSARY.md). Bold is used only for emphasis. ADRs are indexed in [`docs/adr/README.md`](../adr/README.md). The implementation tickets are drafted in [`cross-backend-routing.tickets.md`](cross-backend-routing.tickets.md).
 
 ## Problem
 
@@ -10,27 +10,30 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 
 ## Destination
 
-**model-match** is a generic, open-source router. A single **Router alias** (`<host-provider>/auto`, MIT-117) routes each session across local and cloud **Backends** declared in one config file. It admits a local **Backend** only when the machine can run the model right now (MIT-109, MIT-120). nix-config is the first consumer. Nix is one way to generate the config, not the only one (MIT-109).
+**model-match** is a generic, open-source router. A single Router alias (`<host-provider>/auto`, MIT-117) routes each session across local and cloud Backends declared in one config file. It admits a local Backend's Family only when the machine can run the model right now (MIT-109, MIT-120). The first consumer is a Nix Home Manager configuration. Nix is one way to generate the config, not the only one (MIT-109).
 
 ## Goals
 
-- One picker entry, "Model Router", that routes across every admitted, healthy Backend, local and cloud (MIT-117, MIT-140).
-- Hardware-aware **Admission** of local models from live **Resources** minus a per-host **Reserve**, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
-- Per-session pinning with auth-aware **Failover** across Backends (MIT-113, MIT-115, MIT-121).
-- An offline **Classifier** that makes no cloud LLM call (MIT-140).
+- One picker entry, "Model Router", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
+- Hardware-aware Admission of local models from live Resources minus a per-host Reserve, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
+- Per-session pinning with auth-aware Failover across Backends (MIT-113, MIT-115, MIT-121).
+- An offline Classifier that makes no cloud LLM call (MIT-140).
 - Backends declared as pure data, so a new local or cloud LLM needs config only, no code change (MIT-112).
 - Config usable without Nix (JSON), with a Home Manager module as a first-class generator (MIT-116).
 - A repo that meets the quality bar in MIT-123 (Scorecard about 8, Best Practices passing badge), plus a docs site and signed release assets (MIT-109).
 
-## Non-goals (out of scope, MIT-109)
+## Non-goals
 
-- The router making LLM requests itself, or routing to **Backends** the agent cannot already talk to.
+Out of scope for v1 (MIT-109 unless noted):
+
+- The router making LLM requests itself, or routing to Backends the agent cannot already talk to.
 - Managing local server lifecycle (starting servers, loading or unloading models).
 - oMLX.
 - A proxy or gateway (MIT-109, MIT-121).
-- Per-session `bias` override (MIT-114) and CLI session pinning or re-pinning (MIT-109, MIT-117).
+- CLI session pinning or re-pinning (MIT-109, MIT-117).
 - Auto-ranking tiers from an online source. This is deferred until after v1, not rejected (MIT-113, MIT-139 cancelled).
-- Fine-tuning the Classifier (MIT-170).
+
+Also not planned for v1, though not map decisions: a per-session `bias` override (MIT-114 left it for later), and fine-tuning the Classifier (the upstream Classifier measurement, MIT-170, dropped fine-tuning for its own work).
 
 ## Architecture
 
@@ -41,7 +44,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
         │ Router core (packages/core)                │
         │  schema · Families · Tiers · Admission     │
         │  health state · Failover · band×bias rule  │
-        │  ports: Resources, Classifier, Clock       │
+        │  ports: Host, Resources, Classifier, Clock │
         └───────┬─────────────────────────┬──────────┘
                 │ Host port               │ Host port (read-only)
    ┌────────────▼───────────┐   ┌─────────▼────────────┐
@@ -51,10 +54,39 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 ```
 
 - **Router core** is agent-neutral and has no agent imports. It interprets declared data and never imports or calls Backend code (MIT-112, decision 1).
-- **Agent adapters** supply behavior through the `Host` port: `listModels`, `effectiveModel`, `hasUserHistory`, `switchModel`, `notify`, `activeConnection`, `report`, `probe` (MIT-112, decision 6). `Host` holds agent capabilities only.
-- v1 ships two adapters: the OpenCode server plugin and a read-only `modelmatch` CLI (MIT-109, MIT-112). The CLI is the clearest test that the core has no agent imports.
+- **Agent adapters** supply agent capabilities through the Host port (MIT-112, decision 6). The port holds agent capabilities only. Its contract is in [Host port](#host-port).
+- v1 ships two adapters: the OpenCode plugins (server and TUI) and a read-only `modelmatch` CLI (MIT-109, MIT-112). The CLI is the clearest test that the core has no agent imports.
 - No proxy. The agent makes every LLM request. The router only picks the model (MIT-109).
-- Dependencies point one way inside each package: domain (pure) → services (Effect) → adapters. This matches the in-tree router this project grows out of.
+- Dependencies point one way inside each package: domain (pure functions and data) → services (Effect) → adapters.
+
+### Host port
+
+The Host port is implemented by each Agent adapter (MIT-112, decision 6 names its members). Payloads below are (decided 2026-12-24).
+
+| Member | Direction | Contract |
+| --- | --- | --- |
+| `listModels` | core → agent | The agent's model list as `{ providerID, id, variants: string[] }[]`. Family `match` runs against `id`, within the provider mapped to the Backend. |
+| `effectiveModel(sessionID)` | core → agent | The model the session would run on now: its stored model, else its agent's model, else the agent's default. `{ providerID, id, variant? }` or none. |
+| `hasUserHistory(sessionID)` | core → agent | Whether the session already has a real user prompt before the current one. |
+| `switchModel(sessionID, ref)` | core → agent | Pins the session to `{ providerID, id, variant? }`, across providers if needed. |
+| `notify(notice)` | core → agent | Shows a Notice: `{ level: "info" \| "warning", title, message }`. |
+| `activeConnection(backend)` | core → agent | The Backend's active login, or none: `{ id, needsAuth }`, where `id` names the active credential (or environment variable) and `needsAuth` says the agent wants a new sign-in. |
+| `probe(request)` | core → agent | Runs one Probe: `{ url, timeoutMs, bearer? }` in, `{ ok: boolean, status?: int, error?: string }` out. |
+| `report` | agent → core | A stream of `HostEvent`s the core subscribes to (below). |
+
+```ts
+type HostEvent =
+  | { type: "request.failed"; sessionID: string; backend: string; model: string;
+      status?: number; message?: string; connection?: "refused" }
+  | { type: "request.completed"; sessionID: string; backend: string; model: string }
+  | { type: "connection.changed"; backend: string }
+```
+
+- `request.failed` carries what the agent knows about a failed LLM request. `status` is the HTTP status, if any. `message` is the error text. `connection: "refused"` is set when the TCP connection was refused, so no status exists. The core classifies it into a Failure kind.
+- `request.completed` marks a successful LLM request. It feeds the resident rule in [Admission](#admission-mit-112-mit-119-mit-120). It never Recovers a Backend.
+- `connection.changed` says the agent's login state for a Backend may have changed (in OpenCode, a credential switch or an integration update). The core then reads `activeConnection` again and applies the login [Recovery rule](#recovery).
+
+The adapter calls the core's `route(sessionID, promptText)` on every real user prompt, which is also what starts a **turn**. Synthetic messages (agent wake-ups, tool replays) are never real prompts. Requests that skip the prompt hook need no core call, because the alias copies the Backing model (see [Router alias](#router-alias-mit-117)).
 
 ## Domain model
 
@@ -65,10 +97,10 @@ A Backend is pure data. It has a generic name such as `claude` or `mlx`, and eac
 | Field | Applies to | Meaning |
 | --- | --- | --- |
 | `location` | all, required | `local` or `cloud`. |
-| `api` | local only | `openai-compatible` (the only value in v1). |
-| `baseURL` | local only | Server address. Used to derive the Probe. |
-| `probe` | local only | Omitted (derived), `false`, or `{ url, timeoutMs?, bearer?: SecretRef }` (MIT-115, MIT-116). |
-| `families.<name>` | all | Model Families, nested here because `match` only means something against this Backend's model list (MIT-116, decision 5). |
+| `api` | local only, optional | `openai-compatible`, the only value in v1 and the default (decided 2026-12-24). |
+| `baseURL` | local only, required | Server address, such as `http://127.0.0.1:8080/v1`. Used to derive the Probe (decided 2026-12-24: required). |
+| `probe` | local only | Omitted (derived), `false`, or `{ url, timeoutMs?, bearer?: SecretRef }` (MIT-115, MIT-116). `timeoutMs` defaults to 2000 (decided 2026-12-24). |
+| `families.<name>` | all | Model Families, nested here because `match` only means something against this Backend's model list (MIT-116, decision 5). Declaration order matters for ties. |
 | `failureKinds.<name>` | all | Amendments to the default Failure kinds, or new kinds (MIT-112, MIT-116). |
 
 Backend credentials stay with the agent. The router makes no LLM requests (MIT-116, decision 9).
@@ -80,56 +112,85 @@ Backend credentials stay with the agent. The router makes no LLM requests (MIT-1
 | `tier` | Required literal, 1-5, 5 most capable. A missing tier is a config error. There is no ranking source in v1 (MIT-113, final amendment). |
 | `match` | Full-match regex against the adapter's listed model IDs. |
 | `efforts` | Subset of the fixed scale `none < low < medium < high < max`. Omitted means `["none"]`. |
-| `requires` | Resource id → GiB. Local Families only. No `requires` means no resource check (MIT-112 amendment). |
-| `prose` | Bool, default `false`. Marks a Family as a target for document deliverables (MIT-116, resolution 6). |
+| `requires` | Resource id → amount in that Resource's unit (see [Admission](#admission-mit-112-mit-119-mit-120)). Local Families only. No `requires` means no resource check (MIT-112 amendment). |
+| `prose` | Bool, default `false`. Marks a Prose Family, a target for document Deliverables (MIT-116, resolution 6). |
 | `enable` | Bool, default `true` (replaces the in-tree `disabledModels`, MIT-116, resolution 5). |
 
 - **Newest match** (MIT-116, resolution 7): the version comes from the named group `version` if present, else from every digit run in the ID. Versions compare numerically segment by segment, and a missing segment counts as 0. An ID with no digits ranks lowest. A tie goes to the lexicographically smaller ID. To route a moving alias such as `sonnet`, write a regex that matches only that alias.
-- Each enabled Family of an admitted, healthy Backend resolves to its newest match. That release is the Family's **Candidate**.
+- **Candidate:** each enabled, admitted Family of a healthy Backend resolves to its newest match in the agent's model list. That release is the Family's Candidate. A Family with no match in the agent's list has no Candidate and is reported with reason `not-in-agent-catalog`.
 - Tiers are one shared scale across Backends. Several Families may share a level. Example configs suggest Qwen4-35B-A3B at 3, between Haiku (2) and Sonnet (4). This is a copy-paste suggestion, not a default the core applies (MIT-113).
-- **Effort** uses one fixed core scale. The core clamps a requested Effort to the nearest level the Family supports. Variant names belong to the agent and live in `adapters.<agent>.efforts` (MIT-116, resolution 4, amending MIT-112 decision 4).
+- **Effort** uses one fixed core scale. The core clamps a requested Effort to the Family's allowed levels (see [Band → Effort](#band--effort)). Variant names belong to the agent and live in `adapters.<agent>.efforts`. An unmapped Effort is sent as the variant of the same name, and `none` sends no variant (MIT-116, resolution 4, amending MIT-112 decision 4).
 
 ### Failure kind (MIT-112, MIT-115, MIT-116)
 
 Default kinds ship in the core: `auth`, `quota`, `rate-limit`, `overloaded`, `unreachable`, `other`. A Backend may:
 
-- **Amend a default:** its `match` is appended to the default's, and `down` and `failover` replace the default's.
+- **Amend a default:** its `match` is added to the default's matchers, and `down` and `failover` replace the default's.
 - **Add a kind** by composing fixed primitives. A new kind must declare all three of `match`, `down` and `failover`.
 
 | Primitive | Values |
 | --- | --- |
-| `match` | `{ status?: int[], message?: regex }` |
+| `match` | `{ status?: int[], message?: regex, connection?: ("refused")[] }`, at least one field |
 | `down` | `"none"` \| `"untilRecovered"` \| `{ cooldownSeconds: int }` |
 | `failover` | `false` \| `"once"` \| `true` |
 
-No new primitives can be invented, so the Down/Cooldown/Recovery/Failover state machine stays closed (MIT-112, decision 2).
+No new effect primitives can be invented, so the Down/Cooldown/Recovery/Failover state machine stays closed (MIT-112, decision 2).
 
-`unreachable` is `{ down: { cooldownSeconds: 30 }, failover: true }` and matches a refused connection (MIT-115, decision 1). The parameters of the other defaults are not decided yet. See [Open items](#open-items-for-implementation).
+**Matching** (decided 2026-12-24). A kind holds a list of matchers: the default's, then the Backend's amendment. A `request.failed` event matches a kind if any matcher matches. A matcher matches if every field it sets matches: `status` contains the event's status, `message` is found anywhere in the event's message (unanchored, case-insensitive), and `connection` contains the event's `connection`. `connection` is an enum so that later values (such as a timeout) are additive. The built-in `other` kind matches everything and cannot be amended in its `match`.
+
+#### Default parameters
+
+Decided 2026-12-24, replacing open item 3:
+
+| Kind | `down` | `failover` | Default match |
+| --- | --- | --- | --- |
+| `auth` | `{ cooldownSeconds: 600 }` | `true` | status 401, 403; message `credential\|unauthori[sz]ed\|authentication` on a 5xx |
+| `quota` | `{ cooldownSeconds: 1800 }` | `true` | status 402; message `quota\|usage limit\|insufficient_quota` |
+| `rate-limit` | `"none"` | `false` | status 429 |
+| `overloaded` | `{ cooldownSeconds: 60 }` | `true` | status 500, 502, 503, 504, 529 |
+| `unreachable` | `{ cooldownSeconds: 30 }` | `true` | `connection: ["refused"]` (MIT-115, decision 1) |
+| `other` | `"none"` | `false` | everything else (catch-all) |
+
+- **Order:** a Backend's added kinds are tried first, in declaration order, then the defaults in the order above. `quota` comes before `rate-limit` because some providers send quota exhaustion as a 429. The default matchers in the table are the seed, and T8 may refine their message patterns with tests.
+- **`down`:** `"none"` keeps the Backend in the pool. `{ cooldownSeconds }` takes it out until the Cooldown ends or a Recovery applies. `"untilRecovered"` takes it out until a Recovery applies, with no time limit.
+- **`failover`:** `false` leaves the agent's own retry decision unchanged. `"once"` retries the failed request on a Failover target and keeps the session there for the rest of the turn only. The session's Route is unchanged, so the next turn goes back to it. `true` moves the session to the Failover target until the failed Backend Recovers. Both use up the turn's single Failover (MIT-113, decision 4). Neither ever targets a Down Backend.
+- The in-tree rule that waited for three failed requests before an overloaded Failover is dropped, because a threshold is not one of the building blocks (MIT-112, decision 2). To keep traffic on a Backend that is briefly overloaded, set `overloaded` to `failover: "once"` or `false`.
 
 ## Admission (MIT-112, MIT-119, MIT-120)
 
-- **Resources port.** `Resources.read()` returns a snapshot keyed by open resource ids, each `{ available, total, unit, scope? }`. Well-known ids are `ram`, `vram`, `unified`, `disk` and `cpu`. A new id needs only a live implementation, with no core change (MIT-112 amendment).
+- **Resources port.** `Resources.read()` returns a snapshot keyed by open resource ids, each `{ available, total, unit, scope? }`. A new id needs only a live implementation, with no core change (MIT-112 amendment).
+- **Units** (decided 2026-12-24). `requires` and `reserve` values are in the Resource's unit. Well-known ids and units: `ram`, `vram`, `unified` and `disk` in GiB, and `cpu` in logical cores.
 - **Live implementations** per platform, shared by every adapter, with no root and a 1-2 s cache (MIT-118):
-  - macOS: capacity from `hw.memsize`, available from `vm_stat` pages (free + inactive + speculative + purgeable) or `kern.memorystatus_level`. The GPU cap is `iogpu.wired_limit_mb`, else about 0.75 × RAM. Never `os.freemem()`.
-  - Linux with amdgpu: `mem_info_vram_total` and `mem_info_vram_used` in sysfs, plus `MemAvailable` for CPU offload. No `rocm-smi` or `vulkaninfo` spawns.
-  - Linux, CPU-only: `min(MemAvailable, cgroup v2 memory.max − (memory.current − inactive_file))`.
-- **Rule.** A local Family is a Candidate only while `available − reserve ≥ need` for every Resource id it requires. Each Family is checked alone; requires never add up. A model that is already loaded already shows as lower free memory (MIT-120, decisions 1 and 4).
-- **Reserve** is declared per host, per Resource, in GiB. It is a flat subtraction, never a percentage. A Resource with no Reserve counts as 0, and `doctor` warns about it (MIT-120, decision 2).
+  - macOS (`unified`): capacity from `hw.memsize`, available from `vm_stat` pages (free + inactive + speculative + purgeable) or `kern.memorystatus_level`. The GPU cap is `iogpu.wired_limit_mb`, else about 0.75 × RAM. Never `os.freemem()`.
+  - Linux with amdgpu (`vram`, `ram`): `mem_info_vram_total` and `mem_info_vram_used` in sysfs, plus `MemAvailable` for CPU offload. No `rocm-smi` or `vulkaninfo` spawns.
+  - Linux, CPU-only (`ram`): `min(MemAvailable, cgroup v2 memory.max − (memory.current − inactive_file))`.
+  - `cpu` on every platform (decided 2026-12-24): total is the logical core count, available is that count minus the 1-minute load average, floored at 0.
+  - `disk` has no live reader in v1 (it needs a model directory path). `config validate` warns when a Family requires it.
+- **Rule.** A local Family is admitted only while `available − reserve ≥ need` for every Resource id it requires. Each Family is checked alone; requires never add up. A model that is already loaded shows as lower free memory (MIT-120, decisions 1 and 4).
+- **Resident rule** (decided 2026-12-24, answering the open question on MIT-120 decision 4). A loaded model would otherwise fail its own check: its memory is already counted as used, so `available − reserve` can drop below its own need, and a large model would never be admitted again while it is loaded. So a Family is admitted without the resource check while it is **resident**: the core saw a `request.completed` for that Family's Candidate on that Backend within the last 10 minutes. The check is skipped only for that Family. `resolve` and `doctor` show the verdict as `resident`. If the server has meanwhile unloaded the model, a real failure goes through Failover as usual. Detecting loaded models from server-specific APIs (such as Ollama's `/api/ps`) may be added after v1 as a non-breaking change.
+- **Reserve** is declared per host, per Resource, in the Resource's unit. It is a flat subtraction, never a percentage. A Resource with no Reserve counts as 0, and `doctor` warns about it (MIT-120, decision 2).
 - **When.** Admission is checked only at routing time: the first prompt, and each Failover or Divert. A running session keeps its Route when free memory drops. A real failure goes through Failover, not a memory re-check (MIT-120, decision 3).
 - **Unreadable Resource:** Families that require it are not admitted, and the reason is reported. Other Families are unaffected (MIT-120, decision 5).
-- **Where needs come from.** Needs are declared in config, because servers report memory only after load. They are estimated from Hugging Face file sizes, plus KV cache, plus about 1.5 GiB overhead. MoE models need memory for their total parameters (MIT-119). The in-tree `memoryGiB` and wired-memory budget are replaced by `requires` and `reserve` (MIT-116, resolution 3).
+- **Where needs come from.** Needs are declared in config, because servers report memory only after load. They are estimated from Hugging Face file sizes, plus KV cache, plus about 1.5 GiB overhead. MoE models need memory for their total parameters. For example, Qwen4-35B-A3B needs about 33 GiB of weights, about 35 GiB at 32k context (MIT-119). The in-tree `memoryGiB` and wired-memory budget are replaced by `requires` and `reserve` (MIT-116, resolution 3).
 
 ## Health and Probes (MIT-112, MIT-115)
 
 - Health is passive for every Backend: the adapter reports request outcomes through `Host.report`, and the core classifies them into Failure kinds.
-- A refused connection takes a local Backend **Down** through `unreachable` (30 s Cooldown, Failover).
-- A passing **Probe** Recovers a Backend early, but only from `unreachable`. It never releases an auth or quota Down. Without a Probe, the Cooldown alone ends an `unreachable` Down.
-- Probes run on demand, when routing needs the Backend's state and the last result is older than about 5 s. There are no timers and no idle traffic. A new session therefore doesn't spend its first request on a stopped server (a **Divert**).
-- A Probe passes on reachability only: HTTP 2xx within the timeout. Model availability stays with the adapter's model list.
+- A refused connection takes a local Backend Down through `unreachable` (30 s Cooldown, Failover).
+- A passing Probe Recovers a Backend early, but only from `unreachable`. It never releases an auth or quota Down. Without a Probe, the Cooldown alone ends an `unreachable` Down.
+- Probes run on demand, when routing needs the Backend's state and the last result is older than about 5 s. There are no timers and no idle traffic. A new session therefore doesn't spend its first request on a stopped server (a Divert).
+- A Probe passes on reachability only: HTTP 2xx within `timeoutMs`. Model availability stays with the adapter's model list.
 - The Probe is derived by default as `GET {baseURL}/models` for OpenAI-compatible local Backends. `probe: false` disables it, and a declared probe overrides it. Cloud Backends have no Probe.
 - The adapter executes each Probe through `Host.probe`. The core owns the schedule and state.
-- **Failover** goes to a healthy Backend at the same Tier first, else one Tier away (preferring the higher), never farther. A Down Backend is never a target. There is at most one Failover per turn, and the **Notice** states any Tier change (MIT-113, decision 4).
-- **Recovery** releases the Failovers that moved away from the recovered Backend.
+- **Failover** goes to a healthy Backend at the same Tier first, else one Tier away (preferring the higher), never farther. A Down Backend is never a target. Ties between targets use the [selection tie-break](#selection-rule). There is at most one Failover per turn, and the Notice states any Tier change (MIT-113, decision 4). A Failover keeps the session's Effort, clamped to the target Family.
+
+### Recovery
+
+Every Recovery releases the Failovers that moved away from that Backend. Recovery signals (decided 2026-12-24, from open item 3):
+
+- A passing Probe releases only an `unreachable` Down (MIT-115).
+- The end of a Cooldown.
+- A fixed login, for any other Down. On `connection.changed` the core compares the Backend's `activeConnection` before and after. The Backend Recovers only when it now has a connection with `needsAuth: false`, and either the active credential `id` changed, or the previous connection had `needsAuth: true`. Removing a credential, or a connection newly needing sign-in, never Recovers.
 
 ## Classifier contract (MIT-140, supersedes MIT-114 decision 1)
 
@@ -137,43 +198,216 @@ See [ADR 0002](../adr/0002-classifier-answers-task-questions.md).
 
 **The Classifier answers questions about the task. The core picks the model.**
 
-1. **Input.** The prompt text only (capped, sent over loopback). The Classifier sees no Candidate facts, no tiers and no `bias`. Local details such as context length and quantization belong in Admission rules, not in the prompt.
-2. **Questions**, asked as d3 choice questions:
-   - **Band**: how difficult the task is for an experienced software engineer. Options: `routine`, `ordinary`, `hard`.
-   - **Deliverable**: what the task will produce. Options: a code or configuration change, an answer or explanation, or a document for people to read.
-   The option wording was measured, so change it only together with a new measurement (MIT-170).
-3. **Output per question:** a choice, per-option shares and a confidence. The core works out `{Backend, model, Effort}`.
+1. **Input.** The prompt text only, capped at 4000 characters and sent over loopback. The Classifier sees no Candidate facts, no tiers and no `bias`. Local details such as context length and quantization belong in Admission rules, not in the prompt.
+2. **Questions:** two d3 choice questions, Band and Deliverable. Their exact wording is in [Questions](#questions). The wording was measured (MIT-170), so change it only together with a new measurement.
+3. **Output per question:** a choice, and optionally per-option shares and a confidence. The core works out `{Backend, model, Effort}`.
 4. **Band → Tier.** `routing.bands` maps each Band to a target Tier. The default is `routine: 2`, `ordinary: 4`, `hard: 5` (MIT-116, decision 5).
-5. **Bias rules**, applied by the core over the admitted, healthy pool (MIT-140; values, meanings and default from MIT-114):
+5. **Bias.** The core applies `bias` by rule over the Candidate pool. See [Selection rule](#selection-rule).
+6. **What runs it.** d3 runs on every host as a separate local service, never a cloud LLM. Hosts too small for the 5 s budget use d3-lite (MIT-140, decision 2). The Classifier is not a Backend and never enters the routing pool (MIT-116, resolution 8).
+7. **Rejection rules** are frozen from the in-tree implementation (MIT-140, decision 3). They are listed in [Wire protocol](#wire-protocol).
+8. **Fallback.** If the Classifier is unavailable, times out after `budgetMs` (default 5000), or returns an invalid answer, the session uses the alias's Backing model (MIT-140, decision 2).
+9. **Confidence cutoff.** None in v1. One is added only if MIT-178 shows the confidence numbers are trustworthy (MIT-180).
+10. **Authorization** (carried from current behaviour). Every request carries `Authorization: Bearer <key>` from `classifier.key` (a SecretRef). Loopback alone does not authorize a request.
 
-   | `bias` | Picks |
-   | --- | --- |
-   | `balanced` (default) | The lowest Tier at or above the target; local first at equal Tier. |
-   | `prefer-local` | As `balanced`, except that a local Candidate one Tier below the target also qualifies. This is the same "one Tier away" rule as Failover (MIT-113). |
-   | `best` | The highest Tier at or above the target. |
+**Open caveat (MIT-140):** d3's speed on a small CPU-only instance and on Apple silicon has not been measured. See [Open items](#open-items).
 
-6. **Prose Family.** A document deliverable routes to the admitted `prose: true` Families, and `bias` still picks among them. Prose Families are skipped for Band routing. If no prose Family is admitted, the turn uses Band routing (MIT-140, MIT-116 resolution 6). The deliverable question is skipped when it cannot change the result. A failed deliverable question keeps the Band's choice.
-7. **What runs it.** d3 runs on every host as a separate local service, never a cloud LLM. Hosts too small for the 5 s budget use d3-lite (MIT-140, decision 2). The Classifier is not a Backend and never enters the routing pool (MIT-116, resolution 8).
-8. **Rejection rules** are frozen from today's implementation. A reply is invalid if it names the wrong classifier model, picks a choice outside the options asked, scores options other than those asked, or reports a share or confidence outside 0-1. A reply that omits shares or confidence is still valid (MIT-140, decision 3).
-9. **Fallback.** If the Classifier is down, times out after `budgetMs` (default 5000), or returns an invalid answer, the session uses the alias's **Backing model** (MIT-140, decision 2).
-10. **Confidence cutoff.** None in v1. One is added only if MIT-178 shows the confidence numbers are trustworthy (MIT-180).
-11. **Transport.** Every request carries `Authorization: Bearer <key>` from `classifier.key` (a SecretRef). Loopback alone does not authorize a request.
+### Questions
 
-**Open caveat (MIT-140):** d3's speed on a small CPU-only instance and on Apple silicon has not been measured.
+Copy the instructions and option text exactly. Options are sent in this order, as `o1`, `o2`, `o3`. The `question` name is what the decision log records.
+
+**Band** (`question: "difficulty"`). Instructions: `How difficult is this task for an experienced software engineer?`
+
+| Option | Text | Band |
+| --- | --- | --- |
+| `o1` | `Routine: a lookup, a one-line edit, a commit message, or a short mechanical change` | `routine` |
+| `o2` | `Ordinary: a normal feature, a fix with a clear cause, or reviewing a diff` | `ordinary` |
+| `o3` | `Hard: a subtle or intermittent bug, a broad migration, or open-ended design work` | `hard` |
+
+**Deliverable** (`question: "deliverable"`). Instructions: `What will this task produce?`
+
+| Option | Text | Document? |
+| --- | --- | --- |
+| `o1` | `A change to source code or configuration files` | no |
+| `o2` | `A diagnosis, an explanation, or an answer to a question` | no |
+| `o3` | `A document written for people to read, such as a README, guide or announcement` | yes |
+
+The Deliverable question has three options, not a code-or-prose pair: asked as a pair, lookups and commit messages answered "prose", because their output really is prose.
+
+**When questions are skipped** (carried from current behaviour):
+
+- No question is asked when the pool has exactly one Candidate and the Effort is already settled (an explicit Effort on the alias, or a Family whose only level is `none`). The decision is `Routed` with an empty `questions` list.
+- The Deliverable question is asked only after the Band question, and only when a Prose Family Candidate exists and the prose pick differs from the Band pick. A failed Deliverable question keeps the Band's pick, records no reading for it, and the decision is still `Routed`.
+
+### Wire protocol
+
+Carried from current behaviour, written out here as the contract (decided 2026-12-24 where marked).
+
+- **Endpoint.** `POST {classifier.url}/v1/systemone`. `classifier.url` is the origin only, without a path (decided 2026-12-24), default `http://127.0.0.1:18791`. Its host must be a loopback address (`127.0.0.0/8`, `::1` or `localhost`), else config validation fails (decided 2026-12-24).
+- **Headers.** `Content-Type: application/json`, `Authorization: Bearer <key>`. The key is read from its SecretRef once and trimmed. A missing or empty key makes the Classifier unavailable. The key is never logged or included in an error; only its source is named.
+- **One question per request.** The request body:
+
+  ```json
+  {
+    "model": "<classifier.model>",
+    "state": "<prompt text, first 4000 characters>",
+    "questions": {
+      "route": {
+        "type": "choice",
+        "instructions": "<question instructions>",
+        "criteria": { "o1": "<option 1 text>", "o2": "<option 2 text>", "o3": "<option 3 text>" }
+      }
+    }
+  }
+  ```
+
+  The question key is always `route`. A question has 2-8 options, `o1` to `o8`. Asking with fewer or more is a programming error, not a runtime failure. Each option text is cut to 300 characters.
+- **Reply.** HTTP 200 with:
+
+  ```json
+  {
+    "model": "<classifier name>",
+    "answers": {
+      "route": {
+        "type": "choice",
+        "choice": "o2",
+        "probabilities": { "o1": 0.08, "o2": 0.81, "o3": 0.11 },
+        "confidence": 0.81
+      }
+    }
+  }
+  ```
+
+  `probabilities` and `confidence` are optional. Unknown extra fields are ignored.
+- **Deadline.** One deadline covers the whole classification: start time + `budgetMs`. Each question gets the time remaining. Expiry is a timeout.
+- **Errors**, checked in this order. Each error's tag is the `cause` of the resulting `Fallback`:
+
+  | Condition | Error |
+  | --- | --- |
+  | No key, connection error, any status other than 200, or a body over 1 MiB (1,048,576 characters) | `ClassifierUnavailable` |
+  | The deadline passes | `ClassifierTimeout` |
+  | The body isn't JSON, or lacks `model`, `answers.route.type` or `answers.route.choice`, or a number isn't finite | `ClassifierInvalidAnswer` |
+  | `model` differs from `classifier.model` (checked first, before the answer) | `ClassifierInvalidAnswer` |
+  | `type` isn't `choice`, or `choice` isn't one of the option ids asked | `ClassifierInvalidAnswer` |
+  | `confidence` is present and outside 0-1 | `ClassifierInvalidAnswer` |
+  | `probabilities` is present, and its keys aren't exactly the option ids asked, or a share is outside 0-1 | `ClassifierInvalidAnswer` |
+
+- **Absent versus invalid.** A reply that omits `probabilities` or `confidence` is valid, and the value stays absent (never `null`, never 0). A value that is present but invalid rejects the whole reply. Shares are not required to sum to 1.
+- **Shares.** Valid shares are re-keyed by option id into a list in the order the options were asked (`o1` first). This list is what the decision log records as `percentages`.
+
+## Selection rule
+
+The core turns a Band, a Deliverable and a `bias` into a Candidate (MIT-140). The names of the `bias` values and the `balanced` default come from MIT-114. The rules come from MIT-140, and the cases MIT-140 leaves open are (decided 2026-12-24).
+
+**Pool.** The Candidates: enabled, admitted Families of healthy Backends that have a match in the agent's model list. Band routing excludes Prose Families.
+
+**Target.** `target = routing.bands[band]`. A document Deliverable uses the same target Tier, applied over the Prose Family Candidates only (decided 2026-12-24). If there is no Prose Family Candidate, the turn uses Band routing (MIT-140, MIT-116 resolution 6).
+
+| `bias` | Picks |
+| --- | --- |
+| `balanced` (default) | The lowest Tier at or above the target. If there is none, the highest Tier below the target. |
+| `prefer-local` | A local Candidate at Tier `target − 1` or higher, the lowest such Tier, if one exists. Otherwise as `balanced`. So a local Candidate one Tier below the target wins over a cloud one at the target. This is the same "one Tier away" reach as Failover (MIT-113). |
+| `best` | The highest Tier in the pool. This equals MIT-114's "highest Tier at or above the target" whenever any Candidate reaches the target, and otherwise falls back to the closest Tier below it. |
+
+**Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control.
+
+**Empty pool.** If the pool is empty, the session takes a `Fallback` to the Backing model with cause `NoCandidates`, and `modelmatch resolve` exits 3. A non-empty pool always yields a Candidate, because every rule falls back to a lower Tier.
+
+### Band → Effort
+
+Decided 2026-12-24, replacing open item 1. The core maps each Band to a requested Effort with a fixed rule: `routine` → `low`, `ordinary` → `medium`, `hard` → `high`. v1 has no config field for this. An optional `routing.bandEfforts` may be added later as a non-breaking change.
+
+- The Family's allowed Efforts are its `efforts` minus `routing.disabledEfforts` (MIT-116, resolution 5).
+- The core clamps the requested Effort to the nearest allowed level on the scale `none < low < medium < high < max`. A tie goes to the higher level, because under-serving a hard task costs more than over-serving an easy one.
+- If no level is allowed, or the Family supports only `none`, no variant is sent.
+- An explicit Effort chosen on the alias replaces the Band's Effort and is clamped the same way.
+- The same rule applies to Prose Families, to the Backing model and to Failover targets.
 
 ## Router alias (MIT-117)
 
 See [ADR 0003](../adr/0003-router-alias-placement.md).
 
-- The OpenCode adapter adds exactly **one** `<provider>/auto` model, named "Model Router", inside a real provider. That provider is the first connected Backend in the ordered list `alias.hosts`, which defaults to Backend declaration order.
+- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
+- **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone. The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
 - The alias routes across the whole admitted pool of local and cloud Backends, not only its host's models.
-- The adapter chooses the host again each time OpenCode rebuilds the model catalog. If the host Backend disconnects, the alias moves to the next connected one.
-- Un-pinned requests (titles, compaction, synthetic, generate) run on the host's Backing model, which is a real, working copy.
+- The adapter chooses the alias host again each time OpenCode rebuilds the model catalog. If the alias host disconnects, the alias moves to the next one in order.
+- **No connected host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Router" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after a host connects.
+- Un-pinned requests (titles, compaction, synthetic, generate) run on the alias host's Backing model, which is a real, working copy.
 - On a session's first real prompt, `switchModel` moves the session to the chosen Route, across providers if needed (MIT-110).
 - No virtual `model-match` provider: un-pinned requests to it fail, and `experimental.model.resolve` cannot cross providers (MIT-142).
 - **Accepted cost:** while a host failover is active, the alias ID changes (for example `claude-agent/auto` becomes `<local>/auto`). Sessions pin on their first prompt, so the cost is small.
 - **Re-pinning:** no helper and no `modelmatch repin`; the CLI stays read-only. An upgrade note is written only if an alias ID ever changes (MIT-117 (b)).
-- **To check during implementation:** how the adapter learns that a Backend is "connected" inside the model transform. Either `listModels` comes back empty on disconnect, or the adapter reuses the router's Down state. An acceptance test disconnects the host and checks that the alias moves.
+- **To check during implementation:** how the adapter learns that a Backend is "connected" inside the model transform. Either `listModels` comes back empty on disconnect, or the adapter reuses the router's Down state. An acceptance test disconnects the alias host and checks that the alias moves.
+
+### Backing model
+
+Decided 2026-12-24, replacing open item 2. The Backing model is derived per alias host, and there is no config field for it.
+
+- Among the alias host's enabled, non-prose Families that have a Candidate in the agent's model list, the core applies the `balanced` rule to the Tier in `routing.bands.ordinary`: the lowest Tier at or above that target, else the highest Tier below it. A tie at one Tier goes to the Family declared first.
+- The Backing model is not checked for Admission or health, because it is the model the alias already copies for un-pinned requests (MIT-117). Using the same model for Fallback (MIT-140, decision 2) means the two never disagree.
+- Its Effort is the `ordinary` Effort (`medium`), clamped. An explicit Effort on the alias is kept if it is allowed.
+- The adapter works out the Backing model again each time it chooses the alias host. If the host has no such Family, it can't be the alias host. A session that needs a Fallback when no Backing model exists isn't switched, and the decision is `Skipped` with reason `NoFallbackModel`.
+- `modelmatch backends` shows each Backend's Backing model.
+- An override field such as `adapters.opencode.alias.backing` may be added later as a non-breaking change.
+
+### Session flow
+
+Carried from current behaviour:
+
+- **Ownership.** The router acts on a session only while its effective model is the Router alias or its pinned Route. Picking another model ends Ownership.
+- **Bypass.** A session whose effective model is not the alias is never classified.
+- **First real prompt.** A session on the alias with no earlier user prompt is classified once, then pinned through `switchModel`. Later prompts reuse the Route and are never classified again.
+- **User history.** A session that already had user prompts and is then switched to the alias is not classified. It runs on the Backing model like any un-pinned request, and the decision is `Skipped` with reason `UserHistory`.
+- **Synthetic messages** never trigger classification.
+- **Pinned sessions** are held in memory, at most 256 at a time; the least recently used pin is dropped first.
+
+## Registering local models
+
+Decided 2026-12-24, replacing open item 4: not in v1. The OpenCode adapter routes only over models the agent already lists (`listModels`). It never adds providers or models. Registering them needs credentials, context limits and cost, which stay with the agent (MIT-116, decision 9), and local servers don't report them (MIT-111).
+
+- Ollama, LM Studio and vLLM are discovered by OpenCode itself.
+- For servers it doesn't discover, such as MLX LM or Unsloth Studio, the user declares the provider and its model IDs in the agent's own config. The docs ship a recipe for each, and each preset for such a server links to it.
+- When an admitted local Family has no matching model in the agent's list, `resolve` and the plugin report it in `rejected[]` with reason code `not-in-agent-catalog`, and `doctor` reports it per Family.
+- An optional adapter setting that registers models by polling `/v1/models` may be added after v1 as a non-breaking change.
+
+## Decision log (MIT-124, decision 9)
+
+The OpenCode plugin appends one JSON line per routing decision of a session to `$XDG_STATE_HOME/model-match/decisions.jsonl` (default `~/.local/state/model-match/decisions.jsonl`). The log and its salt never leave the machine and never enter this repo.
+
+### Line format
+
+Decided 2026-12-24, replacing open item 5. The line format and the salted fingerprint carry over from the in-tree router (MIT-170, MIT-179, MIT-124 decision 9), so old and new logs stay joinable. Fields are omitted when they don't apply, never `null`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema` | `2` | Line format version. Any later field change bumps it. |
+| `at` | string | ISO-8601 UTC time the decision was made. |
+| `sessionID` | string | The agent's session ID. |
+| `classifier` | `{ name }` | `classifier.model`. An object so a later snapshot revision can be added without a schema bump. |
+| `prompt` | `{ fingerprint, length, text? }` | `fingerprint` is `sha256:` plus the first 32 hex digits of SHA-256 over salt, one `0x00` byte, then the prompt text (all UTF-8). `length` is the prompt's length in UTF-16 code units. `text` only with the opt-in below. |
+| `questions` | list | One entry per question asked, in order: `{ question, index?, percentages?, confidence?, ms? }`. `question` is `difficulty` or `deliverable`. `index` is the zero-based option answered. `percentages` are the shares in asked order. `ms` is the question's round trip. A value the Classifier didn't report is absent, and a reader must treat it as absent, not as 0. A decision that asked nothing logs `[]`. |
+| `why` | string | `Routed`, `Fallback`, `Diverted`, `FailedOver` or `Skipped`. |
+| `cause` | string | For `Fallback`: the Classifier error tag (`ClassifierUnavailable`, `ClassifierTimeout`, `ClassifierInvalidAnswer`) or `NoCandidates`. For `Skipped`: `UserHistory` or `NoFallbackModel`. For `Diverted` and `FailedOver`: the Failure kind name as written in config, such as `auth`, `overloaded` or a Backend-defined kind. |
+| `chosen` | `{ providerID, id, variant? }` | The model the decision switches to. |
+| `from` | `{ providerID, id, variant? }` | For `Diverted` and `FailedOver`: the model moved away from. |
+| `ms` | number | Total decision time. |
+
+- `why` keeps the in-tree values, which already match the glossary terms Route, Fallback, Divert and Failover. For `Diverted` and `FailedOver`, `cause` changed from the in-tree `AuthExpired`/`Unavailable`/`RateLimited`/`Other` to the open Failure-kind name, which is why new lines carry `"schema": 2`. The outcome join in `tools/` reads both versions and maps old kinds: `AuthExpired` → `auth`, `Unavailable` → `overloaded`, `RateLimited` → `rate-limit`, `Other` → `other`.
+- **Failovers are not logged in v1** (decided 2026-12-24, carrying current behaviour). They are a later turn's event, not the session's decision. `FailedOver` stays a valid `why` value so that logging them later needs no schema bump.
+- A line is written when the decision is made, before it is applied.
+
+Example:
+
+```json
+{"schema":2,"at":"2026-12-24T09:15:02.441Z","sessionID":"ses_example","classifier":{"name":"vllm-sr/d3-lite"},"prompt":{"fingerprint":"sha256:5f2c0d9e8b7a6f5e4d3c2b1a09f8e7d6","length":412},"questions":[{"question":"difficulty","index":0,"percentages":[0.82,0.12,0.06],"confidence":0.82,"ms":820}],"why":"Routed","chosen":{"providerID":"claude-agent","id":"claude-haiku-4-5","variant":"low"},"ms":1310}
+```
+
+### Writing
+
+- **Salt:** 32 random bytes, hex-encoded, in `fingerprint-salt` beside the log, mode 0600, created once. A new salt is written and synced to a private temporary file in the same directory, then hard-linked into place. If the link fails because another process won, the winner's salt is read. A salt file that exists but is empty is replaced. The same prompt therefore keeps one fingerprint across restarts and concurrent starts.
+- **File:** directory mode 0700, file mode 0600, created on first use. Each line is built whole and appended in one write. If the file doesn't end in a newline (a torn last line from a crash), the next write adds one first. Readers skip lines they can't parse.
+- **Failure:** a failed write is logged as a warning and never changes or delays the Route.
+- **Config** (decided 2026-12-24): `adapters.opencode.decisionLog.enable` (default `true`) and `adapters.opencode.decisionLog.promptText` (default `false`). Prompt text is stored only when `promptText` is `true`.
+- **Environment:** `MODELMATCH_DECISION_LOG=<file>` moves the log, and its salt to `<file>.salt` (decided 2026-12-24). Test runners set it so a test never writes to the user's own log.
 
 ## Config (MIT-116)
 
@@ -181,15 +415,24 @@ See [ADR 0003](../adr/0003-router-alias-placement.md).
 - **Path:** `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model-match/config.json`). `MODELMATCH_CONFIG` overrides it. The plugin, the CLI and the Home Manager module all use this path. Config is not folded into `opencode.json` (decision 3).
 - **No version field.** `$schema` names the generation. A `schemaVersion` is introduced only by the first breaking release, and a file without one is generation 1 (decision 4).
 - **Top level:** `$schema`, `routing`, `reserve`, `classifier`, `backends.<name>`, `adapters.<agent>` (decision 5).
-  - `routing`: `bias`, `bands`, `disabledEfforts`.
-  - `reserve`: Resource id → GiB.
-  - `classifier` (optional): `url` (default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3-lite`), `key` (SecretRef), `budgetMs` (default 5000).
+  - `routing`: `bias` (default `balanced`), `bands` (default `{ routine: 2, ordinary: 4, hard: 5 }`), `disabledEfforts` (default `[]`).
+  - `reserve`: Resource id → amount in that Resource's unit.
+  - `classifier` (optional): `url` (origin only, default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3-lite`), `key` (SecretRef, required when `classifier` is present), `budgetMs` (default 5000). Without `classifier`, every first prompt takes a `Fallback`.
   - `adapters.<agent>`: `enable`, `providers: { <backend>: <providerID> }` (default: the Backend name), optional `efforts: { <backend>: { <coreEffort>: <variantName> } }`. The core never reads `adapters`. Each adapter package exports its own sub-schema, and the CLI build composes the published JSON Schema (decision 6).
-  - `adapters.opencode.alias.hosts`: an ordered list of Backend names (MIT-117). MIT-116 left alias settings to be added under `adapters.opencode`, so the field lives there.
+  - `adapters.opencode.alias.hosts`: an ordered priority list of Backend names (MIT-117). MIT-116 left alias settings to be added under `adapters.opencode`, so the field lives there.
+  - `adapters.opencode.decisionLog`: `{ enable, promptText }`, see [Decision log](#writing).
 - **Units in names:** every duration names its unit (`cooldownSeconds`, `timeoutMs`, `budgetMs`).
 - **Strict parsing:** an unknown key is an error. The exceptions are `$schema`, and an unknown `adapters.<name>`, which is only a warning because that adapter isn't installed.
 - **SecretRef:** `{ "env": "NAME" } | { "file": "/abs/path" }`. There is no plain-string form. Only `classifier.key` and `probe.bearer` take secrets (decision 9).
-- **Semantic rules:** `api`, `baseURL` and `requires` are allowed on local Backends only. A new Failure kind must be complete. Every `match` must compile. Every Band's Tier must be 1-5. `disabledEfforts` must use scale names (decision 7).
+- **Semantic rules** (decision 7, plus the rules marked decided in this spec):
+  - `api`, `baseURL`, `probe` and `requires` are allowed on local Backends only, and `baseURL` is required there.
+  - A new Failure kind must be complete, and every `match` sets at least one field.
+  - Every `match` must compile.
+  - Every Band's Tier must be 1-5.
+  - `disabledEfforts` must use scale names.
+  - `classifier.url` must be an origin on a loopback host.
+  - Every name in `adapters.opencode.alias.hosts` must be a declared Backend.
+  - A `requires` key with no live reader (such as `disk`) is a warning.
 - **Validation runs at three points** (decision 7):
   - **Build:** the Home Manager module builds config.json through `modelmatch config validate --file` in a derivation, so a bad config fails `switch`.
   - **CLI:** `config validate` is offline (exit 2 on error). `doctor` adds live checks.
@@ -228,10 +471,9 @@ See [ADR 0003](../adr/0003-router-alias-placement.md).
     },
     "mlx": {
       "location": "local",
-      "api": "openai-compatible",
       "baseURL": "http://127.0.0.1:8080/v1",
       "families": {
-        "qwen": { "tier": 3, "match": "Qwen4-35B-A3B.*", "requires": { "unified": 24 } }
+        "qwen": { "tier": 3, "match": "Qwen4-35B-A3B.*", "requires": { "unified": 35 } }
       },
       "failureKinds": {
         "context-overflow": { "match": { "status": [400], "message": "context length" }, "down": "none", "failover": "once" },
@@ -244,20 +486,23 @@ See [ADR 0003](../adr/0003-router-alias-placement.md).
       "enable": true,
       "providers": { "claude": "claude-agent" },
       "efforts": { "claude": { "max": "max" } },
-      "alias": { "hosts": ["claude", "mlx"] }
+      "alias": { "hosts": ["claude", "mlx"] },
+      "decisionLog": { "enable": true, "promptText": false }
     }
   }
 }
 ```
 
+`requires.unified = 35` is MIT-119's estimate for Qwen4-35B-A3B at 32k context. `mlx` omits `api`, which defaults to `openai-compatible`.
+
 ### Nix module
 
-- The hand-written `nix/module.nix` owns `programs.model-match.{enable, package}`. It writes `xdg.configFile`, the build-time validation derivation and the OpenCode plugin wiring.
+- The hand-written `nix/module.nix` owns `programs.model-match.{enable, package}`. It writes `xdg.configFile`, the build-time validation derivation and the OpenCode plugin wiring. `package` defaults to the flake's `packages.<system>.default`.
 - It imports the generated `nix/options.gen.nix`, which types `programs.model-match.settings` as exactly config.json (RFC 42 style).
 - `options.gen.nix` is generated from the JSON Schema by an in-repo generator and committed. `nix flake check` fails if it is stale, and nobody edits it by hand (MIT-116, decision 2 and resolution 1).
 - `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path as a read-only option (MIT-124, decision 3).
 - A SecretRef `file` is a string option with an absolute-path check, never a Nix `path` and never `readFile`, so a secret never enters the store. `doctor` warns about `/nix/store` paths (decision 9).
-- Flake outputs: `homeModules.default`, `lib.presets`, packages, `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
+- Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the same bundle as the npm package, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
 
 ```nix
 { inputs, lib, ... }:
@@ -282,9 +527,8 @@ let presets = inputs.model-match.lib.presets; in
         };
         mlx = {
           location = "local";
-          api = "openai-compatible";
           baseURL = "http://127.0.0.1:8080/v1";
-          families.qwen = { tier = 3; match = "Qwen4-35B-A3B.*"; requires.unified = 24; };
+          families.qwen = { tier = 3; match = "Qwen4-35B-A3B.*"; requires.unified = 35; };
           failureKinds = {
             context-overflow = { match = { status = [ 400 ]; message = "context length"; }; down = "none"; failover = "once"; };
             unreachable.down.cooldownSeconds = 15;
@@ -307,15 +551,30 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 
 | Command | Purpose |
 | --- | --- |
-| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this host" line when `total − reserve < need` (MIT-120, decision 6). |
-| `modelmatch backends` | Declared Backends, their Families, resolved Candidates and health. |
-| `modelmatch resolve` | Shows the Route the core would pick, with `route`, `candidates[]` and `rejected[]` (each with numbers and a reason code). Inputs: `--band`, `--deliverable`, `--bias` (to try a bias), `--tier`, `--effort`. The exact flag set is finalised in implementation (MIT-116, resolution 2). |
+| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this host" line when `total − reserve < need` (MIT-120, decision 6). |
+| `modelmatch backends` | Declared Backends, their Families, resolved Candidates, health, and each Backend's Backing model. |
+| `modelmatch resolve` | Shows the Route the core would pick, with `route`, `candidates[]` and `rejected[]` (each with numbers and a reason code). Inputs: `--band`, `--deliverable`, `--bias` (to try a bias), `--tier`, `--effort`, `--models`. The exact flag set is finalised in implementation (MIT-116, resolution 2). |
 | `modelmatch schema` | Prints the command tree and the output JSON Schemas generated from the core's schemas, plus the agent detection rule. |
 | `modelmatch config validate [--file P]` | Offline config validation (MIT-116, decision 7). |
 
-- **Envelope:** every command emits one envelope: `schemaVersion` (integer; additive changes keep it, breaking changes bump it), `command`, `status`, `data`, `errors[]`, `warnings[]`. Each error carries a stable `code`, `exit_code`, `retryable` and `hint`.
+- **Agent model list** (decided 2026-12-24). The CLI's `listModels` runs the agent's own read-only listing; for OpenCode that is `opencode models`, which prints one `providerID/modelID` per line. The Router alias's own `/auto` entries are ignored. `--models <file>` (or `-` for stdin), in the same format, replaces the listing, for offline use and golden tests. If the listing fails, Families are reported with reason `catalog-unavailable` and a warning.
+- **Envelope:** every command emits one envelope: `schemaVersion` (integer; additive changes keep it, breaking changes bump it), `command`, `status`, `data`, `errors[]`, `warnings[]`. Each error carries a stable `code`, `message`, `exit_code`, `retryable` and `hint`.
+- **`status`** (decided 2026-12-24): `ok` (no errors or warnings), `warn` (warnings only, exit 0), or `error` (at least one error, non-zero exit).
+- **Error codes** (decided 2026-12-24). New codes may be added; existing ones never change meaning.
+
+  | `code` | `exit_code` | `retryable` | When |
+  | --- | --- | --- | --- |
+  | `usage` | 2 | false | Unknown command or flag, or a bad flag value. |
+  | `config-not-found` | 2 | false | No file at the config path. |
+  | `config-parse` | 2 | false | The file isn't valid JSON. |
+  | `config-invalid` | 2 | false | A schema or semantic rule failed. `hint` names the field path. |
+  | `check-failed` | 1 | true | A `doctor` check failed. One error per failed check. |
+  | `no-admissible-backend` | 3 | true | `resolve` found an empty pool. |
+  | `internal` | 1 | false | An unexpected failure. |
+
+- **Rejection reason codes** in `resolve`'s `rejected[]` and in `doctor` (decided 2026-12-24): `disabled`, `not-in-agent-catalog`, `catalog-unavailable`, `backend-down` (with the Failure kind and when it ends), `insufficient-resource` (with Resource id, need, available and Reserve), `resource-unreadable` (with Resource id). `prose` marks a Prose Family left out of Band routing.
 - **Streams:** in JSON mode stdout is always valid JSON, also on failure, and diagnostics go to stderr. No ANSI codes or spinners without a TTY or with `NO_COLOR`. The CLI never prompts and uses long flag names.
-- **Exit codes:** `0` ok, `1` doctor found a failure, `2` usage or config error, `3` resolve found no admissible Backend.
+- **Exit codes:** `0` ok, `1` doctor found a failure (or an internal error), `2` usage or config error, `3` resolve found no admissible Backend.
 - **Output mode** comes from one pure `resolveMode`, in this order: `--output` > `--json`/`--no-json` > environment markers > whether stdout is a TTY. The markers are `AGENT`, `CLAUDECODE`, `CI` and `AI_AGENT`. "Set" means non-empty and not `0`, `false`, `no` or `off`. A human with `CI=true` gets JSON; `--output text` overrides it (MIT-112, MIT-128).
 - **Framework:** `effect/cli` from Effect 4.2.1, pinned exactly. Its declarations are `@stability unstable`, so the glue stays in one file. Keep the default `renderErrors`, and have the presenter record exit code 2 for usage errors (MIT-128).
 - `--help` includes examples and the exit-code table. CI runs conformance and golden tests on every command's output.
@@ -323,9 +582,10 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 ## Repo shape (MIT-109, MIT-112)
 
 ```text
-packages/core/       Router core: schema, domain, services, Resources live impls. No agent imports.
-packages/opencode/   OpenCode Agent adapter (server plugin), exports its adapter sub-schema.
-packages/cli/        modelmatch CLI (read-only Agent adapter).
+package.json         The published `model-match` package (built bundle, exports, bin).
+packages/core/       Router core: schema, domain, services, Resources live impls. No agent imports. Private.
+packages/opencode/   OpenCode Agent adapter: server plugin, TUI plugin, adapter sub-schema. Private.
+packages/cli/        modelmatch CLI (read-only Agent adapter). Private.
 presets/             Backend fragments (<name>.json).
 nix/                 module.nix (hand-written), options.gen.nix (generated), generator.
 tools/               Classifier benchmark runner, labelling tool, sampler, rubric, synthetic fixtures, outcome join (MIT-124).
@@ -334,21 +594,36 @@ docs/                adr/, specs/, agents/, docs site sources.
 GLOSSARY.md          Domain terms (Pocock format).
 ```
 
-- Bun workspaces, with release-please in manifest mode (MIT-109).
+- Bun workspaces, with release-please in manifest mode and a single root component (MIT-109; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
 - No devenv. The flake provides `devShells.default` (local) and `devShells.ci` (CI installs everything through Nix) (MIT-109).
 
 ## Testing strategy
 
-- **Domain unit tests** (`bun test`) for Family matching, newest-version ordering, effort clamping, Failure-kind classification and composition, the health state machine, Failover tier selection and Admission arithmetic.
-- **Property and table tests** (fast-check) for the pure mapping from Band × deliverable × `bias` × pool to a Candidate. The same tests cover Failover's "same Tier, else one away, preferring higher" rule and Admission's `available − reserve ≥ need` rule (MIT-140, decision 4; MIT-123). These also count toward Scorecard's Fuzzing check.
-- **Classifier tests:** a loopback fake classifier covers every rejection rule, the timeout and Fallback. A separate acceptance stub checks the installed artifact (MIT-140, decision 4).
-- **Integration tests:** a stub OpenAI-compatible Backend started in-process with `Bun.serve()` on a random port, plus a fake `Resources` reader in place of live memory (MIT-109). These cover Probe derivation, `unreachable` → Down → Probe Recovery, Divert and Admission.
-- **Alias acceptance test:** disconnect the host Backend, and check that the alias moves to the next host in `alias.hosts` (MIT-117).
-- **CLI:** golden tests of every command's JSON envelope, plus conformance checks for exit codes, stdout/stderr separation and the absence of ANSI codes in JSON (MIT-112).
+- **Domain unit tests** (`bun test`) for Family matching, newest-version ordering, effort clamping, Failure-kind classification and composition, the health state machine, the Recovery rule, Failover tier selection and Admission arithmetic.
+- **Property and table tests** (fast-check) for the pure mapping from Band × Deliverable × `bias` × pool to a Candidate, including every tie-break and empty-pool case in [Selection rule](#selection-rule). The same tests cover Failover's "same Tier, else one away, preferring higher" rule and Admission's `available − reserve ≥ need` rule (MIT-140, decision 4; MIT-123). These also count toward Scorecard's Fuzzing check.
+- **Classifier tests:** a loopback fake classifier covers every row of the [error table](#wire-protocol), absent versus invalid shares, the shared deadline and Fallback. A separate acceptance stub checks the installed artifact (MIT-140, decision 4).
+- **Integration tests:** a stub OpenAI-compatible Backend started in-process with `Bun.serve()` on a random port, plus a fake `Resources` reader in place of live memory (MIT-109). These cover Probe derivation, `unreachable` → Down → Probe Recovery, Divert, Admission and the resident rule.
+- **Acceptance tests** run the real agent with the installed plugin, a stub cloud provider and the fake classifier. See [Acceptance scenarios](#acceptance-scenarios).
+- **CLI:** golden tests of every command's JSON envelope (using `--models`), plus conformance checks for exit codes, stdout/stderr separation and the absence of ANSI codes in JSON (MIT-112).
 - **Config:** every preset is validated, wrapped in a minimal config. A semantic-rule table covers each rejection.
-- **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix` and preset validation (MIT-109, MIT-116).
+- **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix`, preset validation and the `packages` build (MIT-109, MIT-116).
 - **Packaging:** a smoke test installs the `npm pack` tarball (MIT-123).
 - **Not in CI:** the Classifier benchmark runner on a hand-labelled set. It runs by hand, and its prompts and labels never enter this repo (MIT-140, MIT-170).
+
+### Acceptance scenarios
+
+v1 must pass all of these against the installed plugin (decided 2026-12-24, derived from the in-tree router's acceptance suite). The stub cloud Backend lists a Tier-2, a Tier-4 and a Tier-5 Family, and the fake classifier answers with shares and a confidence.
+
+1. **Catalog dispatch.** A session on the Router alias sends a prompt. The classifier receives one request at `/v1/systemone` with `state` equal to the prompt and the configured bearer key. The prompt is answered by the Band's Candidate with the mapped Effort variant (a routine answer reaches the Tier-2 Family with variant `low`).
+2. **Fallback.** The classifier returns an invalid answer. The prompt is answered by the Backing model.
+3. **Bypass.** A session on an explicit, non-alias model sends a prompt. No classifier request is made, and that model answers.
+4. **Not classified.** A session with user history is switched to the alias. A synthetic message and then a later real prompt cause no classifier request, and the session stays on its model.
+5. **First prompt pins.** A new alias session is classified once on its first real prompt, switched to its Route before the prompt is answered, and its second prompt is answered by the same model without a new classifier request.
+6. **Expired login marks the Backend Down.** The stub rejects a request as an expired login. The Backend goes Down with kind `auth`. With no other Backend there is no Failover target, so that session stays on its Route. A new alias session while the Backend is Down skips the classifier and starts on the Backing model (`Fallback`, cause `NoCandidates`).
+7. **Decision log written.** The log has a `Routed` line with the classifier name, the chosen model and variant, a fingerprint matching `^sha256:[0-9a-f]{32}$`, no prompt text, and a `difficulty` reading with `index`, three `percentages`, `confidence` and `ms`. The invalid-answer case wrote a `Fallback` line.
+8. **Alias host failover.** Disconnect the alias host. The alias moves to the next host in [alias host order](#router-alias-mit-117), and moves back when the host reconnects (MIT-117).
+9. **Local Backend.** With a stub local Backend and a fake Resources reader: a Family that fits is routed to; one that doesn't is rejected with `insufficient-resource`; a stopped server causes a Divert; a passing Probe Recovers it.
+10. **Installed artifact.** Scenarios 1 and 2 pass with the plugin installed from the `npm pack` tarball and from the flake package.
 
 ## CI (MIT-123, MIT-125)
 
@@ -362,32 +637,34 @@ See [ADR 0001](../adr/0001-typescript-ci-scripts.md).
 
 ## Distribution (MIT-109, MIT-121, MIT-122, MIT-123)
 
-- The npm package is `model-match`, licensed MIT. Users add it to `opencode.json` `plugin`. The OpenCode plugin ID is `model-match`, and the CLI binary is `modelmatch`.
+- **One npm package** (decided 2026-12-24, replacing open item 6). Only `model-match`, licensed MIT, is published to npm. It is built from the repository root, which is the single release-please component (`.`) in manifest mode (MIT-109), so every commit, including core-only changes, counts toward its version. The workspaces `packages/core`, `packages/opencode` and `packages/cli` are `private: true` and are bundled into the published build.
+- **Exports:** `model-match` (the OpenCode server plugin, plugin ID `model-match`), `model-match/tui` (the TUI plugin), `model-match/schema.json` (the composed config JSON Schema), and `presets/`. It declares `bin: { "modelmatch": … }` (MIT-122). Users add `model-match` to `opencode.json` `plugin`, and `model-match/tui` to their TUI plugins.
+- One package means one version for the core and its adapters, one npm trusted publisher, one provenance attestation and one `npm pack` smoke test (MIT-123). The flake's `packages.<system>.default` builds the same bundle. A separate `@model-match/core` is published only when an adapter outside this repository needs it, by adding a manifest component, without changing this package.
 - Releases use release-please, with npm trusted publishing (OIDC, automatic provenance) in a protected environment. After the first release, npm is set to disallow tokens. Publish jobs run no repo build code, and the trusted publisher is bound to the workflow filename.
 - v1 also ships signed GitHub release assets (Sigstore/SLSA provenance plus an SBOM) and a docs site with generated Home Manager option docs. Both were promoted from MIT-123's "Later" list by the map (MIT-109).
 - Before publishing, open an issue with vimtor/opencode-plugins to coordinate (MIT-121).
 
-## nix-config migration (MIT-124)
+## Migrating a Nix consumer (MIT-124)
 
-This section describes how a Nix consumer moves from an in-tree router to model-match. nix-config is the first consumer, and its concrete choices appear below as examples.
+This section describes how a Nix Home Manager consumer moves from an in-tree router to model-match. The first consumer's concrete choices appear below as examples.
 
 ### Pinning and import
 
-- **Pin** model-match as a flake input that tracks the default branch, with `inputs.nixpkgs.follows = "nixpkgs"` so there is only one nixpkgs evaluation. nix-config manages its inputs with Tack: it adds a flake input `model-match` to its pins, and its normal update command brings in new releases. To hold back a bad release, freeze the input at a known-good revision. To test a local branch, point the input at a local checkout temporarily, and never commit that (MIT-124, decision 1).
+- **Pin** model-match as a flake input that tracks the default branch, with `inputs.nixpkgs.follows = "nixpkgs"` so there is only one nixpkgs evaluation. The consumer's normal input update brings in new releases. To hold back a bad release, freeze the input at a known-good revision. To test a local branch, point the input at a local checkout temporarily, and never commit that (MIT-124, decision 1).
 - **Import** `inputs.model-match.homeModules.default` from one portable Home Manager module. Per-host settings go in platform layers (MIT-124, decision 2).
   - **Common settings:** `enable`, `routing` (the defaults), `classifier.key.file` (a string under the user's state directory, never a Nix path), `classifier.model` (see [What stays with the consumer](#what-stays-with-the-consumer)), `backends.claude = presets.claude`, and `adapters.opencode = { enable = true; providers.claude = "claude-agent"; alias.hosts = [ "claude" ]; }`.
-  - **Per-host settings** are only Reserves and local Backends. Example Reserves: `reserve = { vram = 2; ram = 8; }` on a Linux PC with a discrete GPU, and `reserve.unified = 16` on a 64 GB Apple-silicon laptop. These numbers are illustrations, not recommendations.
+  - **Per-host settings** are only Reserves and local Backends. Example Reserves: `reserve = { vram = 2; ram = 8; }` on a host with a discrete GPU, and `reserve.unified = 16` on a host with unified memory. These numbers are illustrations, not recommendations.
 - **Plugin wiring** (MIT-124, decision 3): the module installs the OpenCode server plugin as a file in OpenCode's auto-loaded plugins directory. The file points at a store path from the pinned package, so nothing is fetched from npm at runtime, and the flake pin (not an npm version range) sets the version. The module also exposes the TUI plugin's path as a read-only option, which the consumer adds to its TUI plugin list. This works with consumers that manage `opencode.json` themselves, and with non-Nix setups. The TUI plugin, which shows Notices and the current Route, lives in `packages/opencode`.
 
 ### One-commit cutover
 
 - Everything stays in the consumer's tree until model-match **v1.0.0** is tagged (MIT-124, decision 4).
-- The cutover is **one commit**: it adds the module and deletes the in-tree router install, so two routers are never active at once. Two plugins would both inject the same `<provider>/auto` alias.
+- The cutover is one commit: it adds the module and deletes the in-tree router install, so two routers are never active at once. Two plugins would both inject the same `<provider>/auto` alias.
 - The consumer adds a check that fails if any old in-tree router plugin file is still managed. It also removes the old TUI plugin entry from its managed config.
-- **Gate:** v1 passes its acceptance tests, including MIT-117's "disconnect the host, the alias moves" test, and the in-tree router's acceptance scenarios pass against the new plugin.
+- **Gate:** v1 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the host, the alias moves" test.
 - **No compatibility shim** (MIT-124, decision 5). The in-tree router code, its private options and its restrictions file are deleted. Disabled models become `backends.<b>.families.<f>.enable = false`, and disabled efforts become `routing.disabledEfforts` (MIT-116, resolution 5).
-- The in-tree classifier work (MIT-170) finishes in-tree before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8).
-- Local Backends are added in a **separate, later commit**, after Claude-only parity is confirmed. Each comes with per-host `requires` (`vram` on the Linux PC, `unified` on the Mac), and the follow-up verifies Admission and Failover.
+- The upstream Classifier measurement (d3-lite versus d3.1-nano, MIT-170) finishes before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8).
+- Local Backends are added in a separate, later commit, after Claude-only parity is confirmed. Each comes with per-host `requires` (`vram` on the discrete-GPU host, `unified` on the unified-memory host), and the follow-up verifies Admission and Failover.
 
 ### What stays with the consumer
 
@@ -416,7 +693,7 @@ The move is a temporary activation step in the consumer. It runs only if the tar
 
 ### Alias continuity (MIT-117)
 
-`alias.hosts = [ "claude" ]` keeps the single "Model Router" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Failover of the alias to a local host (`<local>/auto`) applies only once a local Backend is added.
+`alias.hosts = [ "claude" ]` keeps the single "Model Router" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Because the list is a priority list followed by declaration order, the alias can fail over to a local host (`<local>/auto`) once a local Backend is declared, with no change to `alias.hosts`.
 
 ### Validation and rollback (MIT-124, decision 11)
 
@@ -434,8 +711,8 @@ Each conflict is resolved in favour of the newer decision.
 
 | Older | Newer (wins) | Resolution |
 | --- | --- | --- |
-| MIT-114 decision 1: the Classifier picks the model from the Candidate list, seeing tier, kind and cost. | MIT-140 (2026-12-24) | The Classifier answers Band and deliverable. The core applies `bias` by rule. MIT-114's bias values, meanings and `balanced` default stay. |
-| MIT-109 Destination and MIT-117 (2026-12-09): a single virtual `model-match/auto`. | MIT-142, then MIT-117 (2026-12-24) | One `<host>/auto` alias inside a real provider, hosted by the first connected Backend in `alias.hosts`. |
+| MIT-114 decision 1: the Classifier picks the model from the Candidate list, seeing tier, kind and cost. | MIT-140 (2026-12-24) | The Classifier answers Band and Deliverable. The core applies `bias` by rule. MIT-114's bias names and `balanced` default stay; the rules are MIT-140's. |
+| MIT-109 Destination and MIT-117 (2026-12-09): a single virtual `model-match/auto`. | MIT-142, then MIT-117 (2026-12-24) | One `<host>/auto` alias inside a real provider, hosted by the first connected Backend in alias host order. |
 | MIT-109 Notes: CLI `route`. | MIT-112, MIT-116 resolution 2 | The command is `resolve`. It gains `--band`, `--deliverable` and `--bias`. |
 | MIT-112: CLI has `doctor`, `backends`, `resolve`, `schema`. | MIT-116 decision 7 | Adds `config validate`. |
 | MIT-112 decision 3 and MIT-119: `memoryGiB` and a wired-memory budget. | MIT-112 amendment, MIT-120, MIT-116 | `requires` per Family and `reserve` per host. |
@@ -445,19 +722,16 @@ Each conflict is resolved in favour of the newer decision.
 | MIT-113 amendment: a ranking snapshot supplies tiers. | MIT-113 (final amendment) | `tier` is a required literal. MIT-139 is cancelled. |
 | MIT-121: three-level tiers, "best admitted" default. | MIT-113, MIT-114 | Five levels, default `bias: balanced`. |
 | MIT-123: signed release assets and a docs site come "Later". | MIT-109 Notes | Both are in v1. |
-| MIT-116: alias settings "later, under `adapters.opencode`"; MIT-117 and MIT-124 write `alias.hosts`. | All three | The field is `adapters.opencode.alias.hosts`. |
+| MIT-116: alias settings go "later, under `adapters.opencode`". MIT-117 and MIT-124 write `alias.hosts` without naming a parent key. | Derived from MIT-116 | The field is `adapters.opencode.alias.hosts`. Strict top-level keys, and the rule that the core never reads `adapters`, rule out a top-level key. |
 | MIT-116 decision 6: "the module adds the plugin to OpenCode" (no mechanism). | MIT-124 decision 3 | A store-path file in OpenCode's plugins directory, plus a read-only TUI plugin path option. Nix users never fetch from npm at runtime. |
 | Map: "the `omlx` provider" is removed by the migration. | MIT-124 decision 5 | Already removed from the first consumer. Nothing to do. |
 | In-tree code: tier index 0 is strongest; `difficultyFamilies`, `proseFamily`, `disabledModels`. | MIT-113, MIT-116 resolutions 5-6 | 5 is top, `routing.bands`, Family `prose`, Family `enable`. |
+| In-tree code: an overloaded Failover waits for three failed requests. | MIT-112 decision 2 (decided 2026-12-24) | Dropped: a threshold isn't a building block. `overloaded` fails over at once by default. |
 
-## Open items for implementation
+## Open items
 
-These are not decided by the map. Each is flagged in the matching ticket.
+Items 1-6 of the earlier draft are decided above (decided 2026-12-24): Band → Effort in [Band → Effort](#band--effort), the Backing model in [Backing model](#backing-model), Failure-kind defaults in [Default parameters](#default-parameters), local model registration in [Registering local models](#registering-local-models), the log format in [Line format](#line-format), and the package layout in [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123).
 
-1. **Band → Effort.** The in-tree router maps routine/ordinary/hard to low/medium/high. MIT-140 says only that the core works out the Effort. Proposal: keep that mapping, clamp it to the Family's `efforts`, and drop `disabledEfforts`.
-2. **Backing model.** MIT-116 left `backingFamily` to MIT-117 or the adapter, and MIT-117 says un-pinned requests run on "the host's Backing model". Proposal: the host Backend's enabled, non-prose Family whose Tier is closest to `routing.bands.ordinary` (in-tree: Sonnet).
-3. **Default Failure-kind parameters** other than `unreachable`, and the exact meaning of `failover: "once"` versus `true`. Proposal, carried from in-tree behaviour: auth `{ cooldownSeconds: 600 }` with Recovery on login events, overloaded `{ cooldownSeconds: 60 }` with Failover after three failures, rate-limit and other `down: "none", failover: false`, and quota `untilRecovered`. For `"once"`: retry the failed request once on the Failover target without making it sticky.
-4. **Registering local models.** OpenCode auto-discovers only Ollama, LM Studio and vLLM. For MLX LM and similar servers, an adapter would have to add models through `provider.transform` and reload after polling `/v1/models` (MIT-111). It isn't decided whether the v1 OpenCode adapter does this, or whether users declare those models in `opencode.json`.
-5. **Decision log format.** MIT-124 decision 9 makes the log part of the plugin, at `$XDG_STATE_HOME/model-match/decisions.jsonl`. The line format and the salted prompt fingerprint are carried over from the in-tree router (MIT-170, MIT-179). The map doesn't decide whether the `why` values are renamed to match the new vocabulary.
-6. **npm package layout.** Whether `packages/core` and `packages/cli` publish separately, or bundle into the single `model-match` package together with the `modelmatch` bin.
-7. **d3 speed** on small CPU-only hosts and on Apple silicon (MIT-140 caveat, MIT-178).
+One item remains open:
+
+7. **d3 speed** on small CPU-only hosts and on Apple silicon (MIT-140 caveat, pending MIT-178). It decides which hosts need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.

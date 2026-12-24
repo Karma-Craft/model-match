@@ -13,10 +13,11 @@ The alias therefore has to live inside a real provider. OpenCode has no "hidden 
 
 ## Decision
 
-- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router". It goes in the first connected Backend from the ordered list `adapters.opencode.alias.hosts`, which defaults to Backend declaration order.
+- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router", in the provider of the **Alias host**.
+- The Alias host is the first connected Backend with a Backing model, taking the Backends listed in `adapters.opencode.alias.hosts` first, in list order, and then every other Backend in declaration order. The list sets priority and never excludes a Backend (decided 2026-12-24, so that a consumer that lists only its cloud Backend still fails over to a local one).
 - The alias routes across the whole admitted pool of local and cloud Backends.
-- The host is chosen again on every catalog rebuild. If the host Backend disconnects, the alias moves to the next connected one.
-- Un-pinned requests run on the host's **Backing model**, a real model, so they always work.
+- The Alias host is chosen again on every catalog rebuild. If it disconnects, the alias moves to the next one in that order. If no Backend qualifies, no alias is added and the plugin shows one Notice.
+- Un-pinned requests run on the Alias host's **Backing model**, a real model, so they always work.
 - The first prompt's `switchModel` moves the session to its Route, across providers if needed.
 - No re-pin helper: the CLI stays read-only. An upgrade note is written only if an alias ID ever changes.
 
@@ -30,7 +31,7 @@ Rejected options:
 
 ## Consequences
 
-- The picker always shows one "Model Router" entry.
+- The picker shows one "Model Router" entry whenever any Backend is connected.
 - While a host failover is active, the alias ID changes, for example from `claude-agent/auto` to `<local>/auto`. Sessions pin on their first prompt, so the cost is small.
-- Existing users whose first host is Claude keep the `claude-agent/auto` ID, so their configs and sessions need no migration.
+- The first consumer, migrating from an in-tree router whose alias already lived in its Claude provider, lists Claude first and so keeps the `claude-agent/auto` ID. Its configs and sessions need no migration.
 - The implementation must find a reliable "connected" signal inside the model transform. An acceptance test disconnects the host and checks that the alias moves.
