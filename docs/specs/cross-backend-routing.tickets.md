@@ -1,10 +1,24 @@
 # Cross-backend routing: implementation tickets (draft)
 
-Status: Draft. These tickets aren't filed yet. They implement [`cross-backend-routing.md`](cross-backend-routing.md), and ticket IDs here are local (`T1`...). Every contract a ticket refers to is written out in the spec; no ticket depends on reading another codebase.
+Status: Filed. The tickets live in Linear, in the Model Router project (see [`docs/agents/issue-tracker.md`](../agents/issue-tracker.md)), and Linear is now the source of truth. They were reviewed and tightened after filing, so this file is the original plan and is not kept in sync. They implement [`cross-backend-routing.md`](cross-backend-routing.md).
+
+| T | Linear | T | Linear | T | Linear |
+|---|---|---|---|---|---|
+| T1 | MIT-213 | T10 | MIT-227 | T19 | MIT-231 |
+| T2 | MIT-214 | T11 | MIT-228 | T20 | MIT-236 |
+| T3 | MIT-215 | T12 | MIT-219 | T21 | MIT-232 |
+| T4 | MIT-216 | T13 | MIT-229 | T22 | MIT-221 |
+| T5 | MIT-217 | T14 | MIT-230 | T23 | MIT-222 |
+| T6 | MIT-218 | T15 | MIT-233 | T24 | MIT-223 |
+| T7 | MIT-224 | T16 | MIT-220 | T25a | MIT-237 |
+| T8 | MIT-225 | T17 | MIT-234 | T25b | MIT-238 |
+| T9 | MIT-226 | T18 | MIT-235 | T25c | MIT-239 |
+
+Every contract a ticket refers to is written out in the spec; no ticket depends on reading another codebase.
 
 The order is tracer-bullet. The first end-to-end slice is **T6**: the OpenCode plugin routes a first prompt through the Classifier to a cloud Family, using the real config file. It lands after T1-T5, which are trimmed to what that slice needs. Follow-up tickets (T23, T24) finish the config schema and the selection rule, and the remaining tickets widen the slice.
 
-Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The blocked-by edges on each ticket, also in the [summary table](#summary), are authoritative. External dependencies are phrased generically, with the private ticket ID in parentheses.
+Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The blocked-by edges below, also in the [summary table](#summary), were the plan at filing; Linear's relations are now authoritative. External dependencies are phrased generically, with the private ticket ID in parentheses.
 
 ## Tickets
 
