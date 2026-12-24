@@ -198,7 +198,7 @@ See [ADR 0002](../adr/0002-classifier-answers-task-questions.md).
 
 **The Classifier answers questions about the task. The core picks the model.**
 
-1. **Input.** The prompt text only, capped at 4000 characters and sent over loopback. The Classifier sees no Candidate facts, no tiers and no `bias`. Local details such as context length and quantization belong in Admission rules, not in the prompt.
+1. **Input.** The prompt text only, cut to its head and tail as in [Prompt cut](#prompt-cut) and sent over loopback. The Classifier sees no Candidate facts, no tiers and no `bias`. Local details such as context length and quantization belong in Admission rules, not in the prompt.
 2. **Questions:** two d3 choice questions, Band and Deliverable. Their exact wording is in [Questions](#questions). The wording was measured (MIT-170), so change it only together with a new measurement.
 3. **Output per question:** a choice, and optionally per-option shares and a confidence. The core works out `{Backend, model, Effort}`.
 4. **Band → Tier.** `routing.bands` maps each Band to a target Tier. The default is `routine: 2`, `ordinary: 4`, `hard: 5` (MIT-116, decision 5).
@@ -250,7 +250,7 @@ Carried from current behaviour, written out here as the contract (decided 2026-1
   ```json
   {
     "model": "<classifier.model>",
-    "state": "<prompt text, first 4000 characters>",
+    "state": "<prompt text, after the prompt cut>",
     "questions": {
       "route": {
         "type": "choice",
@@ -262,6 +262,7 @@ Carried from current behaviour, written out here as the contract (decided 2026-1
   ```
 
   The question key is always `route`. A question has 2-8 options, `o1` to `o8`. Asking with fewer or more is a programming error, not a runtime failure. Each option text is cut to 300 characters.
+- **Prompt cut.** `state` is the prompt after the [Prompt cut](#prompt-cut).
 - **Reply.** HTTP 200 with:
 
   ```json
@@ -294,6 +295,12 @@ Carried from current behaviour, written out here as the contract (decided 2026-1
 
 - **Absent versus invalid.** A reply that omits `probabilities` or `confidence` is valid, and the value stays absent (never `null`, never 0). A value that is present but invalid rejects the whole reply. Shares are not required to sum to 1.
 - **Shares.** Valid shares are re-keyed by option id into a list in the order the options were asked (`o1` first). This list is what the decision log records as `percentages`.
+
+### Prompt cut
+
+Decided 2026-12-24 (MIT-212), replacing the in-tree cut to the first 4000 characters. A prompt of 1000 code points or fewer is sent whole. A longer one is sent as its first 600 code points, then `"\n…\n"`, then its last 400 code points. Lengths count Unicode code points, never UTF-16 code units, so a surrogate pair is never split. Both questions get the same cut text.
+
+Rationale: on CPU the Classifier's time grows with tokens, not characters. With the old 4000-character head cut, the default d3-lite's whole two-question decision on real first prompts had a p95 of 8.9 s (14 of 60 over the 5 s budget), and d3.1-nano's 10.5 s. With a 1000-character cut the p95 was 1.9 s (d3-lite) and 2.6 s (d3.1-nano). 2000 characters of dense log text took about 6.4 s for both questions, so a larger cut isn't safe. Keeping only the head loses an ask written after a pasted log or spec: on three synthetic paste-then-ask prompts a head-only cut got 1 of 3 right and the head-and-tail cut got 3 of 3, each in about 2.4 s (MIT-178, MIT-212). The cut's accuracy cost is still to be measured on a hand-labelled set.
 
 ## Selection rule
 
@@ -743,6 +750,7 @@ Each conflict is resolved in favour of the newer decision.
 | In-tree code: an overloaded Failover waits for three failed requests. | MIT-112 decision 2 (decided 2026-12-24) | Dropped: a threshold isn't a building block. `overloaded` fails over at once by default. |
 | MIT-120 decisions 1 and 4: the live check alone decides Admission, with no separate static gate, and a loaded model simply shows as lower free memory. | The [resident rule](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24) | Amends both: a Family that served a request in the last 10 minutes is admitted without the resource check, so a loaded model doesn't fail its own check. Accepted risk: if the server swaps models, an evicted Family can be admitted without the memory to load it again; that session recovers only through Failover. |
 | MIT-117: `alias.hosts` is an ordered list that defaults to declaration order. | [Alias host order](#router-alias-mit-117) (decided 2026-12-24) | Reinterpreted as a priority list, followed by every other Backend in declaration order. Consequence: in v1 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change. |
+| In-tree code and the MIT-140 contract: the prompt is capped at its first 4000 characters. | [Prompt cut](#prompt-cut) (decided 2026-12-24, MIT-212) | 1000 code points or fewer is sent whole; a longer prompt is its first 600 and last 400 code points joined by `"\n…\n"`. The 4000-character cut blew the 5 s budget on CPU and lost an ask written after a pasted log. |
 
 ## Open items
 
@@ -750,4 +758,4 @@ Items 1-6 of the earlier draft are decided above (decided 2026-12-24): Band → 
 
 One item remains open:
 
-7. **d3 speed** on small CPU-only machines and on Apple silicon (MIT-140 caveat, pending MIT-178). It decides which machines need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.
+7. **d3 speed** on small CPU-only machines and on Apple silicon (MIT-140 caveat, MIT-178). On a NixOS CPU machine, with the [Prompt cut](#prompt-cut), the whole two-question decision on real first prompts had a p95 of 1.9 s with d3-lite and 2.6 s with d3.1-nano, within the 5 s budget (MIT-212). Small CPU-only machines and Apple silicon are still unmeasured. It decides which machines need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.
