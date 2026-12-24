@@ -161,7 +161,7 @@ Decided 2026-12-24, replacing open item 3:
 - **Resources port.** `Resources.read()` returns a snapshot keyed by open resource ids, each `{ available, total, unit, scope? }`. A new id needs only a live implementation, with no core change (MIT-112 amendment).
 - **Units** (decided 2026-12-24). `requires` and `reserve` values are in the Resource's unit. Well-known ids and units: `ram`, `vram`, `unified` and `disk` in GiB, and `cpu` in logical cores.
 - **Live implementations** per platform, shared by every adapter, with no root and a 1-2 s cache (MIT-118):
-  - macOS (`unified`): capacity from `hw.memsize`, available from `vm_stat` pages (free + inactive + speculative + purgeable) or `kern.memorystatus_level`. The GPU cap is `iogpu.wired_limit_mb`, else about 0.75 × RAM. Never `os.freemem()`.
+  - macOS (`unified`) (decided 2026-12-24, MIT-226): `total` is the GPU cap, `iogpu.wired_limit_mb` converted to GiB. A value of 0 or a missing key means the cap is unset, and `total` is then 0.75 × `hw.memsize`. `available` is free memory, from `vm_stat` pages (free + inactive + speculative + purgeable) or `kern.memorystatus_level`, capped at `total`. A model on Apple silicon can use only the memory the GPU may wire, so neither number exceeds the cap. Never `os.freemem()`.
   - Linux with amdgpu (`vram`, `ram`): `mem_info_vram_total` and `mem_info_vram_used` in sysfs, plus `MemAvailable` for CPU offload. No `rocm-smi` or `vulkaninfo` spawns.
   - Linux, CPU-only (`ram`): `min(MemAvailable, cgroup v2 memory.max − (memory.current − inactive_file))`.
   - `cpu` on every platform (decided 2026-12-24): total is the usable core count, available is that count minus the 1-minute load average, floored at 0. The usable count is `min(online logical cores, cgroup CPU quota)` when a cgroup CPU limit is set (cgroup v2 `cpu.max` quota ÷ period), else the online logical cores. On Linux the load average also counts tasks blocked on I/O, so `cpu` can read lower than true CPU idle on an I/O-heavy machine.
@@ -180,6 +180,7 @@ Decided 2026-12-24, replacing open item 3:
 - A passing Probe Recovers a Backend early, but only from `unreachable`. It never releases an auth or quota Down. Without a Probe, the Cooldown alone ends an `unreachable` Down.
 - Probes run on demand, when routing needs the Backend's state and the last result is older than about 5 s. There are no timers and no idle traffic. A new session therefore doesn't spend its first request on a stopped server (a Divert).
 - A Probe passes on reachability only: HTTP 2xx within `timeoutMs`. Model availability stays with the adapter's model list.
+- **Failed Probe** (decided 2026-12-24, MIT-227). A Probe that fails (a non-2xx status, a timeout or a connection error) counts as an `unreachable` failure of that Backend, using the Backend's own `unreachable` settings (`down` and `failover`, after any amendment). So with the defaults the Backend goes Down for the `unreachable` Cooldown. It never counts as `auth` or `quota`, even on a 401 or 429: a Probe only checks reachability, so it can't tell them apart. A Divert it causes logs `cause: "unreachable"`.
 - The Probe is derived by default as `GET {baseURL}/models` for OpenAI-compatible local Backends. `probe: false` disables it, and a declared probe overrides it. Cloud Backends have no Probe.
 - The adapter executes each Probe through `Host.probe`. The core owns the schedule and state.
 - **Failover** goes to a healthy Backend at the same Tier first, else one Tier away (preferring the higher), never farther. A Down Backend is never a target. Ties between targets use the [selection tie-break](#selection-rule). There is at most one Failover per turn, and the Notice states any Tier change (MIT-113, decision 4). A Failover keeps the session's Effort, clamped to the target Family.
@@ -191,6 +192,16 @@ Every Recovery releases the Failovers that moved away from that Backend. Recover
 - A passing Probe releases only an `unreachable` Down (MIT-115).
 - The end of a Cooldown.
 - A fixed login, for any other Down. On `connection.changed` the core compares the Backend's `activeConnection` before and after. The Backend Recovers only when it now has a connection with `needsAuth: false`, and either the active credential `id` changed, or the previous connection had `needsAuth: true`. Removing a credential, or a connection newly needing sign-in, never Recovers.
+
+### Divert
+
+Decided 2026-12-24 (MIT-225). A session's first real prompt is routed in these steps:
+
+1. If the healthy pool (the [Selection rule](#selection-rule) pool) is empty, the decision is `Fallback` with cause `NoCandidates`, and no Classifier request is made.
+2. Otherwise the [Selection rule](#selection-rule) runs over the pool with Down Backends' Families included, as if those Backends were healthy.
+3. If the pick's Backend is healthy, the decision is `Routed`.
+4. If the pick's Backend is Down, the [Failover](#health-and-probes-mit-112-mit-115) target rule picks the Route from the pick. The decision is `Diverted`, with `cause` the Down Failure kind and `from` the pick, and the plugin shows a Notice.
+5. If there is no Failover target, the core picks again over the healthy pool, and the decision is `Routed`.
 
 ## Classifier contract (MIT-140, supersedes MIT-114 decision 1)
 
@@ -306,7 +317,7 @@ Rationale: on CPU the Classifier's time grows with tokens, not characters. With 
 
 The core turns a Band, a Deliverable and a `bias` into a Candidate (MIT-140). The names of the `bias` values and the `balanced` default come from MIT-114. The rules come from MIT-140, and the cases MIT-140 leaves open are (decided 2026-12-24).
 
-**Pool.** The Candidates: enabled, admitted Families of healthy Backends that have a match in the agent's model list. Band routing excludes Prose Families.
+**Pool.** The Candidates: enabled, admitted Families of healthy Backends that have a match in the agent's model list. Band routing excludes Prose Families. A first prompt is first picked with Down Backends included, as in [Divert](#divert) (decided 2026-12-24, MIT-225).
 
 **Target.** `target = routing.bands[band]`. A document Deliverable uses the same target Tier, applied over the Prose Family Candidates only (decided 2026-12-24). If there is no Prose Family Candidate, the turn uses Band routing (MIT-140, MIT-116 resolution 6).
 
@@ -561,12 +572,18 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 
 | Command | Purpose |
 | --- | --- |
-| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this machine" line when `total − reserve < need` (MIT-120, decision 6). It states that live routing state is visible only in the agent. |
+| `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing or under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this machine" line when `total − reserve < need` (MIT-120, decision 6). It states that live routing state is visible only in the agent. Which checks fail and which only warn is set out under "`doctor` failures and warnings" below. |
 | `modelmatch backends` | Declared Backends, their Families, resolved Candidates, each local Backend's Probe result, and each Backend's Backing model. |
 | `modelmatch resolve` | Shows the Route the core would pick, with `route`, `candidates[]` and `rejected[]` (each with numbers and a reason code). Inputs: `--band`, `--deliverable`, `--bias` (to try a bias), `--tier`, `--effort`, `--models`. The exact flag set is finalised in implementation (MIT-116, resolution 2). |
 | `modelmatch schema` | Prints the command tree and the output JSON Schemas generated from the core's schemas, plus the agent detection rule. |
 | `modelmatch config validate [--file P]` | Offline config validation (MIT-116, decision 7). |
 
+- **`doctor` failures and warnings** (decided 2026-12-24, MIT-230). A check fails when something configured can't work right now. Each failure is a `check-failed` error and makes `doctor` exit 1:
+  - a Probe that didn't pass (`probe-failed`)
+  - a SecretRef `file` that is missing
+  - an unreadable Resource that a Family requires (`resource-unreadable`)
+
+  Likely mistakes that break nothing yet are warnings, and `doctor` exits 0 with warnings only: unset Reserves, a SecretRef under `/nix/store`, unknown Resource ids, a `match` that matches nothing, Families reported `not-in-agent-catalog`, and "never fits this machine". Later checks follow the same rule. So `doctor` exits 1 while a configured local server is stopped.
 - **Agent model list** (decided 2026-12-24). The CLI's `listModels` runs the agent's own read-only listing; for OpenCode that is `opencode models`, which prints one `providerID/modelID` per line. The Router alias's own `/auto` entries are ignored. `--models <file>` (or `-` for stdin), in the same format, replaces the listing, for offline use and golden tests. If the listing fails, Families are reported with reason `catalog-unavailable` and a warning.
 - **Envelope:** every command emits one envelope: `schemaVersion` (integer; additive changes keep it, breaking changes bump it), `command`, `status`, `data`, `errors[]`, `warnings[]`. Each error carries a stable `code`, `message`, `exit_code`, `retryable` and `hint`.
 - **`status`** (decided 2026-12-24): `ok` (no errors or warnings), `warn` (warnings only, exit 0), or `error` (at least one error, non-zero exit).
@@ -629,6 +646,7 @@ GLOSSARY.md          Domain terms (Pocock format).
 - **Config:** every preset is validated, wrapped in a minimal config. A semantic-rule table covers each rejection.
 - **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix`, preset validation and the `packages` build (MIT-109, MIT-116).
 - **Packaging:** a smoke test installs the `npm pack` tarball (MIT-123).
+- **Node guard** (decided 2026-12-24, MIT-213). Every test runs under `bun test`. The core must also run on Node, so `packages/core/test/node-smoke.mjs` runs the built core bundle under Node, `packages/core/src` type-checks without Bun types, and lint rejects `bun:` imports and the `Bun` global there. Running the whole suite under two runners would double test upkeep for little gain.
 - **Not in CI:** the Classifier benchmark runner on a hand-labelled set. It runs by hand, and its prompts and labels never enter this repo (MIT-140, MIT-170).
 
 ### Acceptance scenarios
@@ -650,7 +668,7 @@ v1 must pass all of these against the installed plugin (decided 2026-12-24, deri
 
 See [ADR 0001](../adr/0001-typescript-ci-scripts.md).
 
-- CI runs lint, typecheck and tests on ubuntu and macOS, under Bun, plus Node for the core. It also runs the `npm pack` smoke test, and `nix flake check` on x86_64-linux and aarch64-darwin.
+- CI runs lint, typecheck and tests on ubuntu and macOS. Every test runs under `bun test`, with no second runner or shim. Node covers the core through a smoke run of the built core bundle (`packages/core/test/node-smoke.mjs`), plus the [Node guard](#testing-strategy) (decided 2026-12-24, MIT-213). It also runs the `npm pack` smoke test, and `nix flake check` on x86_64-linux and aarch64-darwin.
 - Each `run:` step is one line: `nix develop .#ci -c bun ci/scripts/<x>.ts`. There is no Bash in CI.
 - Hardening: top-level `permissions: {}` (read-only), `id-token: write` only on the publish job, SHA-pinned third-party actions (Nix installer, release-please, CodeQL, Scorecard, attest), and untrusted context passed only through `env:`. actionlint and zizmor run on every change.
 - Renovate (npm, GitHub Actions, Nix), CodeQL, the Scorecard action and badge, and a `main` ruleset.
@@ -751,6 +769,8 @@ Each conflict is resolved in favour of the newer decision.
 | MIT-120 decisions 1 and 4: the live check alone decides Admission, with no separate static gate, and a loaded model simply shows as lower free memory. | The [resident rule](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24) | Amends both: a Family that served a request in the last 10 minutes is admitted without the resource check, so a loaded model doesn't fail its own check. Accepted risk: if the server swaps models, an evicted Family can be admitted without the memory to load it again; that session recovers only through Failover. |
 | MIT-117: `alias.hosts` is an ordered list that defaults to declaration order. | [Alias host order](#router-alias-mit-117) (decided 2026-12-24) | Reinterpreted as a priority list, followed by every other Backend in declaration order. Consequence: in v1 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change. |
 | In-tree code and the MIT-140 contract: the prompt is capped at its first 4000 characters. | [Prompt cut](#prompt-cut) (decided 2026-12-24, MIT-212) | 1000 code points or fewer is sent whole; a longer prompt is its first 600 and last 400 code points joined by `"\n…\n"`. The 4000-character cut blew the 5 s budget on CPU and lost an ask written after a pasted log. |
+| Earlier spec text: CI runs tests "under Bun, plus Node for the core". | [CI](#ci-mit-123-mit-125) and the [Node guard](#testing-strategy) (decided 2026-12-24, MIT-213) | Every test runs under `bun test` only. Node covers the core through a smoke run of the built bundle, a type check of `packages/core/src` without Bun types, and a lint ban on `bun:` imports and the `Bun` global. |
+| MIT-118 and earlier spec text: macOS `unified` capacity from `hw.memsize`, with the GPU cap noted separately. | [Live implementations](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24, MIT-226) | `unified.total` is the GPU cap (`iogpu.wired_limit_mb`; 0 or missing means 0.75 × `hw.memsize`), and `available` is free memory capped at `total`. |
 
 ## Open items
 
