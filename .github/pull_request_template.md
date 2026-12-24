@@ -6,9 +6,9 @@ The release notes are generated from titles, so use `!` or a `BREAKING CHANGE:` 
 
 ## What and why
 
-<!-- What changes, and why. For anything non-trivial, open an issue first. -->
+<!-- What changes, and why. For anything non-trivial, open a Linear issue first (see docs/agents/issue-tracker.md). -->
 
-Closes #
+Linear: MIT-
 
 ## How it was tested
 
