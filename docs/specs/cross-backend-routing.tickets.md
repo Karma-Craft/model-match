@@ -58,7 +58,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 - **Goal:** the two d3 task questions over loopback, implementing the spec's [Wire protocol](cross-backend-routing.md#wire-protocol).
 - **Acceptance:**
   - The Band and Deliverable questions use the exact instructions and option text in the spec's [Questions](cross-backend-routing.md#questions).
-  - Requests go to `POST {classifier.url}/v1/systemone` with the bearer key from `classifier.key`. The prompt is cut to 4000 characters, options to 300, and replies over 1 MiB are rejected.
+  - Requests go to `POST {classifier.url}/v1/systemone` with the bearer key from `classifier.key`. The prompt is cut as in the spec's [Prompt cut](cross-backend-routing.md#prompt-cut) (whole up to 1000 code points, else the first 600 and last 400 code points joined by `"\n…\n"`, never splitting a surrogate pair), options to 300 characters, and replies over 1 MiB are rejected.
   - One `budgetMs` deadline covers both questions.
   - Every row of the error table maps to its error tag, in order, with the name check first. Absent shares or confidence stay absent; present but invalid ones reject the reply. Shares are re-keyed into asked order.
   - It returns a choice, and shares and a confidence when reported, per question, plus each question's `ms`.
