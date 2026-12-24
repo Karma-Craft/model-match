@@ -154,6 +154,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T12: Community files and supply-chain hardening
 
+- **Deferred:** until the repo is public (MIT-240, 2026-12-24); see Linear's "Public release (deferred)" milestone.
 - **Goal:** the MIT-123 must-haves that don't depend on code.
 - **Acceptance:**
   - CONTRIBUTING (with a test policy), CODE_OF_CONDUCT, SECURITY.md (private reporting, 14-day acknowledgment), issue forms.
@@ -202,6 +203,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T17: Release pipeline
 
+- **Deferred:** until the repo is public (MIT-240, 2026-12-24); see Linear's "Public release (deferred)" milestone.
 - **Goal:** publish the single `model-match` package safely.
 - **Acceptance:**
   - release-please runs in manifest mode with one root component (`.`), so core-only commits count toward the version.
@@ -211,6 +213,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T18: Docs site
 
+- **Deferred:** until the repo is public (MIT-240, 2026-12-24); see Linear's "Public release (deferred)" milestone.
 - **Goal:** public docs (MIT-109).
 - **Acceptance:**
   - The site renders the glossary, the generated config JSON Schema reference, generated Home Manager option docs, presets and their agent-config recipes, the CLI contract, the error-code table and the exit-code table.
