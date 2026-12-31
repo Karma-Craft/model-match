@@ -6,6 +6,7 @@ import {
   liveResources,
   type LoadedConfig,
   loadConfig,
+  type ModelRef,
   type Notice,
   Router,
   RouterAlias,
@@ -26,8 +27,6 @@ import {
 import { Alias } from "./alias.ts";
 import { agentNames, aliasHostOrder, OpenCodeConfig } from "./config.ts";
 import { hostLayer } from "./host.ts";
-import { pluginID } from "./index.ts";
-import { noticeRpc } from "./notice.ts";
 import {
   compactionMark,
   completedRequests,
@@ -35,6 +34,7 @@ import {
   failedRequest,
   type RequestKind,
 } from "./report.ts";
+import { pluginID, pluginRpc } from "./rpc.ts";
 
 const adapters = { opencode: OpenCodeConfig };
 
@@ -49,15 +49,41 @@ const contain = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.annotateLogs("plugin", pluginID),
   );
 
-/** Opens the way for Notices to OpenCode's clients. Each one is logged too. */
-const openNotices = async (ctx: Plugin.Context) => {
-  const { events } = await ctx.rpc.register(noticeRpc, {});
-  return (notice: Notice) =>
-    contain(
-      Effect.logWarning(`${notice.title}: ${notice.message}`).pipe(
-        Effect.andThen(Effect.tryPromise(() => events.emit("notice", { ...notice }))),
+/**
+ * Opens the way to the TUI plugin and OpenCode's other clients. Each Notice is logged too. What
+ * still holds is kept, for a client that starts listening later.
+ */
+const openChannel = async (ctx: Plugin.Context) => {
+  const routes = new Map<string, ModelRef>();
+  const standing: (() => Notice | undefined)[] = [];
+  const { events } = await ctx.rpc.register(pluginRpc, {
+    state: async (input) => {
+      const { sessionID } = input as { sessionID?: string };
+      const route = sessionID === undefined ? undefined : routes.get(sessionID);
+      const notices = standing.flatMap((read) => {
+        const notice = read();
+        return notice ? [{ ...notice }] : [];
+      });
+      return { notices, ...(route && { route: { ...route } }) };
+    },
+  });
+  const emit = (send: () => Promise<void>) => contain(Effect.tryPromise(send));
+  return {
+    standing: (read: () => Notice | undefined) => {
+      standing.push(read);
+    },
+    notify: (notice: Notice) =>
+      contain(
+        Effect.logWarning(`${notice.title}: ${notice.message}`).pipe(
+          Effect.andThen(emit(() => events.emit("notice", { ...notice }))),
+        ),
       ),
-    );
+    routed: (sessionID: string, route: ModelRef) =>
+      Effect.suspend(() => {
+        routes.set(sessionID, route);
+        return emit(() => events.emit("route", { sessionID, route: { ...route } }));
+      }),
+  };
 };
 
 const routerLayer = (
@@ -65,7 +91,7 @@ const routerLayer = (
   { routing, reserve, backends, classifier }: LoadedConfig<typeof adapters>["config"],
   opencode: OpenCodeConfig,
   alias: Alias,
-  notify: (notice: Notice) => Effect.Effect<void>,
+  { notify, routed }: Awaited<ReturnType<typeof openChannel>>,
   events: Queue.Queue<HostEvent>,
 ) => {
   const names = agentNames(opencode);
@@ -83,7 +109,7 @@ const routerLayer = (
     // After the services that use it, so that the Router and Selection share what is resident.
     Layer.provide(Admission.layer(reserve)),
     Layer.provide(liveResources),
-    Layer.provide(hostLayer(ctx, alias, names, notify, Stream.fromQueue(events))),
+    Layer.provide(hostLayer(ctx, alias, names, notify, routed, Stream.fromQueue(events))),
     Layer.merge(logger),
   );
 };
@@ -225,11 +251,14 @@ const reportCompletions = (
 };
 
 const setup = async (ctx: Plugin.Context) => {
-  const notify = await openNotices(ctx);
+  const channel = await openChannel(ctx);
+  const { notify } = channel;
   const loaded = await loadConfig({ adapters }).pipe(
-    Effect.tapError(({ message }) =>
-      notify({ level: "warning", title: "Model Match is off", message }),
-    ),
+    Effect.tapError(({ message }) => {
+      const off: Notice = { level: "warning", title: "Model Match is off", message };
+      channel.standing(() => off);
+      return notify(off);
+    }),
     Effect.tap(({ warnings }) =>
       Effect.forEach(warnings, ({ field, message }) => Effect.logWarning(`${field}: ${message}`)),
     ),
@@ -245,8 +274,13 @@ const setup = async (ctx: Plugin.Context) => {
   const names = agentNames(opencode);
   const alias = new Alias(aliasHostOrder(opencode, config.backends), config.routing, names);
   const events = Effect.runSync(Queue.unbounded<HostEvent>());
-  const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, notify, events));
-  const gone = () => runtime.runPromise(notify(noAliasHost));
+  const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, channel, events));
+  let wasGone = false;
+  channel.standing(() => (wasGone && !alias.hosted ? noAliasHost : undefined));
+  const gone = () => {
+    wasGone = true;
+    return runtime.runPromise(notify(noAliasHost));
+  };
   runtime.runFork(contain(await keepAlias(ctx, alias, gone)));
   const backends = config.backends.map(({ name }) => name);
   runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));

@@ -175,29 +175,30 @@ export const startOpenCode = async (
     }),
   );
 
+  // Nothing of the user's own environment gets through but the PATH.
+  const env = {
+    PATH: process.env.PATH,
+    HOME: join(root, "home"),
+    TMPDIR: join(root, "tmp"),
+    XDG_CONFIG_HOME: join(root, "config"),
+    XDG_DATA_HOME: join(root, "data"),
+    XDG_STATE_HOME: join(root, "state"),
+    XDG_CACHE_HOME: join(root, "cache"),
+    XDG_RUNTIME_DIR: join(root, "tmp"),
+    OPENCODE_CONFIG_DIR: join(root, "config/opencode"),
+    OPENCODE_PASSWORD: password,
+    OPENCODE_DISABLE_MODELS_FETCH: "true",
+    OPENCODE_DISABLE_FREE_MODELS: "true",
+    OPENCODE_DISABLE_AUTOUPDATE: "true",
+    HTTP_PROXY: "http://127.0.0.1:9",
+    HTTPS_PROXY: "http://127.0.0.1:9",
+    NO_PROXY: "127.0.0.1",
+    TEST_CLASSIFIER_KEY: classifierKey,
+    ...options.env,
+  };
   const child = spawn(binary, ["serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0"], {
     cwd: directory,
-    // Nothing of the user's own environment gets through but the PATH.
-    env: {
-      PATH: process.env.PATH,
-      HOME: join(root, "home"),
-      TMPDIR: join(root, "tmp"),
-      XDG_CONFIG_HOME: join(root, "config"),
-      XDG_DATA_HOME: join(root, "data"),
-      XDG_STATE_HOME: join(root, "state"),
-      XDG_CACHE_HOME: join(root, "cache"),
-      XDG_RUNTIME_DIR: join(root, "tmp"),
-      OPENCODE_CONFIG_DIR: join(root, "config/opencode"),
-      OPENCODE_PASSWORD: password,
-      OPENCODE_DISABLE_MODELS_FETCH: "true",
-      OPENCODE_DISABLE_FREE_MODELS: "true",
-      OPENCODE_DISABLE_AUTOUPDATE: "true",
-      HTTP_PROXY: "http://127.0.0.1:9",
-      HTTPS_PROXY: "http://127.0.0.1:9",
-      NO_PROXY: "127.0.0.1",
-      TEST_CLASSIFIER_KEY: classifierKey,
-      ...options.env,
-    },
+    env,
     stdio: ["pipe", "pipe", "pipe"],
   });
   let log = "";
@@ -263,7 +264,10 @@ export const startOpenCode = async (
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`${path}: ${response.status} ${text}\n${log}`);
-    return text === "" ? undefined : JSON.parse(text).data;
+    if (text === "") return undefined;
+    const answer = JSON.parse(text);
+    // An RPC method answers with `output`, the rest of the API with `data`.
+    return "output" in answer ? answer.output : answer.data;
   };
 
   const messages = (sessionID: string): Promise<Message[]> =>
@@ -301,6 +305,10 @@ export const startOpenCode = async (
     cloud,
     classifier,
     directory,
+    url,
+    /** The home of this OpenCode: its environment, and the folder that holds it. */
+    env,
+    root,
     api,
     events,
     stdout,

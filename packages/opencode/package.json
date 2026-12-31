@@ -4,13 +4,19 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.ts"
+  },
   "dependencies": {
     "@model-match/core": "workspace:*",
     "effect": "4.1.0"
   },
   "devDependencies": {
     "@opencode/plugin": "2.6.7",
-    "ajv": "8.21.0"
+    "@opencode/theme": "2.6.7",
+    "@opentui/solid": "0.9.18",
+    "ajv": "8.21.0",
+    "solid-js": "1.9.17"
   }
 }
