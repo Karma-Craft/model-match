@@ -24,6 +24,7 @@ export interface ModelRef {
 
 interface Message {
   readonly type: string;
+  readonly status?: string;
   readonly model?: ModelRef;
 }
 
@@ -258,6 +259,18 @@ export const startOpenCode = async (
     prompt: (sessionID: string, text: string, files?: object[]) =>
       turn(sessionID, "prompt", { text, ...(files && { files }) }),
     synthetic: (sessionID: string, text: string) => turn(sessionID, "synthetic", { text }),
+    /** Summarizes the session's history, and waits until that is done. */
+    compact: async (sessionID: string) => {
+      await api(`/api/session/${sessionID}/compact`, {});
+      await poll(
+        "the compaction",
+        async () =>
+          (await messages(sessionID)).find(
+            ({ type, status }) => type === "compaction" && status === "completed",
+          ),
+        readLog,
+      );
+    },
     messages,
   };
 };

@@ -53,6 +53,22 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     expect(switches).toMatchObject([{ model: alias }]);
   }, 60_000);
 
+  // OpenCode's context for a compacted session no longer holds the earlier prompts.
+  test("4. a compacted session still has user history", async () => {
+    const opencode = await startOpenCode();
+    const session = await opencode.session(opus);
+    await opencode.prompt(session, "An earlier prompt");
+    await opencode.compact(session);
+    expect((await opencode.messages(session)).map(({ type }) => type)).not.toContain("user");
+    await opencode.pick(session, alias);
+    expect(await opencode.prompt(session, "A later prompt")).toMatchObject([
+      { model: "claude-sonnet-5" },
+    ]);
+    expect(opencode.classifier.requests).toEqual([]);
+    const switches = (await opencode.messages(session)).filter((m) => m.type === "model-switched");
+    expect(switches.at(-1)?.model).toMatchObject(alias);
+  }, 60_000);
+
   test("5. the first prompt pins the session to its Route before it is answered", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(alias);

@@ -13,8 +13,12 @@ export interface CloudRequest {
 const event = (type: string, data: object) =>
   `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 
-/** The Anthropic Messages stream of a one-word answer. */
-const answer = (model: string) =>
+/** OpenCode rejects a compaction summary that does not follow the template it asked for. */
+const reply = (request: string) =>
+  request.includes("<template>\\n## Objective") ? "## Objective\n- Test" : "OK";
+
+/** The Anthropic Messages stream of a short answer. */
+const answer = (model: string, text: string) =>
   [
     event("message_start", {
       message: {
@@ -29,7 +33,7 @@ const answer = (model: string) =>
       },
     }),
     event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
-    event("content_block_delta", { index: 0, delta: { type: "text_delta", text: "OK" } }),
+    event("content_block_delta", { index: 0, delta: { type: "text_delta", text } }),
     event("content_block_stop", { index: 0 }),
     event("message_delta", {
       delta: { stop_reason: "end_turn", stop_sequence: null },
@@ -49,7 +53,7 @@ export const startCloud = async () => {
       const { model, output_config } = JSON.parse(text);
       requests.push({ model, text, ...(output_config && { effort: output_config.effort }) });
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(answer(model));
+      response.end(answer(model, reply(text)));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

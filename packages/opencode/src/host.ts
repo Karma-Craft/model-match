@@ -74,10 +74,17 @@ export const hostLayer = (
       ),
     ),
     effectiveModel,
-    // OpenCode runs the prompt hook before it adds the prompt to the session.
+    // OpenCode runs the prompt hook before it adds the prompt to the session. The context starts at
+    // the last completed compaction, so that one stands for the prompts it summarized.
     hasUserHistory: (sessionID) =>
       ask("session.context", () => ctx.session.context({ sessionID: sessionID as SessionID })).pipe(
-        Effect.map((messages) => messages.some(({ type }) => type === "user")),
+        Effect.map((messages) =>
+          messages.some(
+            (message) =>
+              message.type === "user" ||
+              (message.type === "compaction" && message.status === "completed"),
+          ),
+        ),
       ),
     switchModel: (sessionID, ref) =>
       ask("session.switchModel", () =>
