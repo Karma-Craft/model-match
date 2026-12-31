@@ -79,7 +79,7 @@ The Host port is implemented by each Agent adapter (MIT-112, decision 6 names it
 ```ts
 type HostEvent =
   | { type: "request.failed"; sessionID: string; backend: string; model: string;
-      status?: number; message?: string; connection?: "refused";
+      status?: number; message?: string; connection?: "refused"; compaction?: true;
       answer?: (retry: boolean) => Effect<void> }
   | { type: "request.completed"; sessionID: string; backend: string; model: string }
   | { type: "connection.changed"; backend: string }
@@ -87,6 +87,7 @@ type HostEvent =
 
 - `request.failed` carries what the agent knows about a failed LLM request. `status` is the HTTP status, if any. `message` is the error text. `connection: "refused"` is set when the TCP connection was refused, so no status exists. The core classifies it into a Failure kind.
 - `answer` is set by an agent that holds the failed request until the core has decided, as OpenCode's retry hook does (decided in MIT-225). The core calls it once, with whether to send the request again, on the model it just switched the session to.
+- `compaction` is set for a failed request that summarizes the history (decided 2026-12-31, MIT-225). OpenCode 2.6.7 retries it on the model it was built for, and its retry hook names no request kind. So the plugin marks the body of a failed compaction response in `http.response`, which knows the kind, and reads the mark in the retry hook. A failure without a failed response (such as a refused connection) goes by the last `model.request` kind for that session and model, which can be wrong while a background compaction overlaps a turn.
 - `request.completed` marks a successful LLM request. It feeds the resident rule in [Admission](#admission-mit-112-mit-119-mit-120). It never Recovers a Backend.
 - `connection.changed` says the agent's login state for a Backend may have changed (in OpenCode, a credential switch or an integration update). The core then reads `activeConnection` again and applies the login [Recovery rule](#recovery).
 
@@ -187,15 +188,21 @@ Decided 2026-12-24, replacing open item 3:
 - **Failed Probe** (decided 2026-12-24, MIT-227). A Probe that fails (a non-2xx status, a timeout or a connection error) counts as an `unreachable` failure of that Backend, using the Backend's own `unreachable` settings (`down` and `failover`, after any amendment). So with the defaults the Backend goes Down for the `unreachable` Cooldown. It never counts as `auth` or `quota`, even on a 401 or 429: a Probe only checks reachability, so it can't tell them apart. A Divert it causes logs `cause: "unreachable"`.
 - The Probe is derived by default as `GET {baseURL}/models` for OpenAI-compatible local Backends. `probe: false` disables it, and a declared probe overrides it. Cloud Backends have no Probe.
 - The adapter executes each Probe through `Host.probe`. The core owns the schedule and state.
+- **A failed compaction never moves a session** (decided 2026-12-31, MIT-225). It counts for health, but the core answers not to send it again, shows no Notice and leaves the turn's Failover unused.
+- **Other requests in flight** (decided 2026-12-31, MIT-225). Another failed request of the model this turn's Failover left is sent again, on the model the session is now on, without another move.
+- **Target Tier** (decided 2026-12-31, MIT-225) is measured from the pinned Route, so that moves never add up.
+- **Prose Routes** (decided 2026-12-31, MIT-225) fail over among Prose Families first, then Band Families.
+- **`failover: true` with `down: "none"`** (decided 2026-12-31, MIT-225) has no Recovery to wait for, so it lasts one turn.
+- **Overlapping Downs** (decided 2026-12-31, MIT-225) of one Backend: the one that ends last wins, with its kind.
 - **Failover** goes to a healthy Backend at the same Tier first, else one Tier away (preferring the higher), never farther. A Down Backend is never a target. Ties between targets use the [selection tie-break](#selection-rule). There is at most one Failover per turn, and the Notice states any Tier change (MIT-113, decision 4). A Failover keeps the session's Effort, clamped to the target Family.
 
 ### Recovery
 
-Every Recovery releases the Failovers that moved away from that Backend. Recovery signals (decided 2026-12-24, from open item 3):
+Every Recovery releases the Failovers that moved away from that Backend. The release happens at the next turn, and not if the Backend is Down again by then (decided 2026-12-31, MIT-225). Recovery signals (decided 2026-12-24, from open item 3):
 
 - A passing Probe releases only an `unreachable` Down (MIT-115).
 - The end of a Cooldown.
-- A fixed login, for any other Down. On `connection.changed` the core compares the Backend's `activeConnection` before and after. The Backend Recovers only when it now has a connection with `needsAuth: false`, and either the active credential `id` changed, or the previous connection had `needsAuth: true`. Removing a credential, or a connection newly needing sign-in, never Recovers.
+- A fixed login, for any other Down (a login never Recovers `unreachable`; decided 2026-12-31, MIT-225). On `connection.changed` the core compares the Backend's `activeConnection` before and after. The Backend Recovers only when it now has a connection with `needsAuth: false`, and either the active credential `id` changed, or the previous connection had `needsAuth: true`. Removing a credential, or a connection newly needing sign-in, never Recovers.
 
 ### Divert
 
@@ -206,6 +213,8 @@ Decided 2026-12-24 (MIT-225). A session's first real prompt is routed in these s
 3. If the pick's Backend is healthy, the decision is `Routed`.
 4. If the pick's Backend is Down, the [Failover](#health-and-probes-mit-112-mit-115) target rule picks the Route from the pick. The decision is `Diverted`, with `cause` the Down Failure kind and `from` the pick, and the plugin shows a Notice.
 5. If there is no Failover target, the core picks again over the healthy pool, and the decision is `Routed`.
+
+A Divert lasts until the Backend Recovers, whatever its kind's `failover`, and counts as the turn's Failover (decided 2026-12-31, MIT-225).
 
 ## Classifier contract (MIT-140, supersedes MIT-114 decision 1)
 

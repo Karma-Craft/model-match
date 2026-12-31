@@ -26,7 +26,7 @@ import { agentNames, aliasHostOrder, OpenCodeConfig } from "./config.ts";
 import { hostLayer } from "./host.ts";
 import { pluginID } from "./index.ts";
 import { noticeRpc } from "./notice.ts";
-import { type FailedRequest, failedRequest } from "./report.ts";
+import { compactionMark, type FailedRequest, failedRequest, type RequestKind } from "./report.ts";
 
 const adapters = { opencode: OpenCodeConfig };
 
@@ -108,6 +108,41 @@ const reportFailure = (events: Queue.Queue<HostEvent>, failed: FailedRequest) =>
     );
   });
 
+/**
+ * Keeps what tells a failed compaction from a failed request of the agent loop. Answers with what
+ * was last requested of a model for a session.
+ */
+const watchRequests = async (ctx: Plugin.Context, providerIDs: readonly string[]) => {
+  const last = new Map<string, RequestKind>();
+  const key = (sessionID: string, { providerID, id }: { providerID: string; id: string }) =>
+    JSON.stringify([sessionID, providerID, id]);
+  await ctx.session.hook("model.request", ({ sessionID, model, kind }) => {
+    // The others never reach the retry hook.
+    if (kind !== "primary" && kind !== "compaction") return;
+    const request = key(sessionID, model);
+    last.delete(request);
+    last.set(request, kind);
+    const [oldest] = last.keys();
+    if (last.size > 256 && oldest !== undefined) last.delete(oldest);
+  });
+  for (const providerID of providerIDs) {
+    await ctx.session.hook(
+      "http.response",
+      async (event) => {
+        const { kind, response } = event;
+        if (kind !== "compaction" || response.ok) return;
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        const body = compactionMark + (await response.text());
+        event.response = new Response(body, { status: response.status, headers });
+      },
+      { providerID },
+    );
+  }
+  return (sessionID: string, model: { providerID: string; id: string }) =>
+    last.get(key(sessionID, model));
+};
+
 /** Reports each change of a login that OpenCode announces. */
 const reportLogins = (
   ctx: Plugin.Context,
@@ -158,12 +193,14 @@ const setup = async (ctx: Plugin.Context) => {
   await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
     runtime.runPromise(contain(Router.use((router) => router.route(sessionID, prompt.text)))),
   );
+  const lastKind = await watchRequests(ctx, backends.map(names.providerFor));
   // Runs for a failed LLM request, before OpenCode decides whether to send it again.
   await ctx.session.hook("retry", async (event) => {
     const backend = backends.find((name) => names.providerFor(name) === event.model.providerID);
     if (backend === undefined) return;
+    const failed = failedRequest(event, backend, lastKind(event.sessionID, event.model));
     const retry = await runtime
-      .runPromise(Router.use(() => reportFailure(events, failedRequest(event, backend))))
+      .runPromise(Router.use(() => reportFailure(events, failed)))
       .catch(() => false);
     if (retry) event.decision = { retry: true, delay: 0 };
   });

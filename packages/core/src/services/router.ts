@@ -158,33 +158,29 @@ const make = Effect.gen(function* () {
   });
 
   /** The session's state from its first decision. A Divert is a Failover made before any request. */
-  const stateOf = ({ decision, outage }: Decided): SessionState => {
+  const stateOf = ({ decision }: Decided): SessionState => {
     if (decision._tag === "Skipped") return { moves: [], failedOver: false };
-    if (decision._tag !== "Diverted" || !outage) {
+    if (decision._tag !== "Diverted") {
       return { route: decision.chosen, moves: [], failedOver: false };
     }
     const { from, chosen } = decision;
     return {
       route: from,
-      moves: [{ to: chosen, backend: from.backend, outage }],
+      moves: [{ to: chosen, backend: from.backend, held: true }],
       failedOver: true,
     };
   };
 
   /**
-   * Starts a turn: undoes the moves that were only for the last one, and those from a Backend that
-   * has Recovered, with every move made after one of them.
+   * The moves a new turn keeps. It undoes those that were only for the last one, and those from a
+   * Backend that is no longer Down, with every move made after one of them.
    */
-  const startTurn = Effect.fnUntraced(function* (state: SessionState) {
-    const released = yield* Effect.forEach(state.moves, ({ backend, outage }) =>
-      Effect.map(
-        health.outageOf(backend),
-        (now) => !outage || Option.getOrUndefined(now) !== outage,
-      ),
+  const keptMoves = Effect.fnUntraced(function* (moves: SessionState["moves"]) {
+    const released = yield* Effect.forEach(moves, ({ backend, held }) =>
+      Effect.map(health.outageOf(backend), (outage) => !held || Option.isNone(outage)),
     );
     const first = released.indexOf(true);
-    if (first >= 0) state.moves = state.moves.slice(0, first);
-    state.failedOver = false;
+    return first < 0 ? moves : moves.slice(0, first);
   });
 
   /** Pins the session, unless the user has picked a model other than the one it was on. */
@@ -202,20 +198,23 @@ const make = Effect.gen(function* () {
     if (Option.isNone(choice) && !moved) {
       state.moves = [];
       state.failedOver = false;
+      state.left = undefined;
       return;
     }
-    yield* startTurn(state);
+    let { route, moves } = { route: state.route, moves: yield* keptMoves(state.moves) };
+    state.failedOver = false;
+    state.left = undefined;
     const effort = Option.getOrUndefined(choice)?.explicitEffort;
     // An Effort chosen when the alias is picked again applies to the pinned model.
     if (effort !== undefined) {
-      state.route = selection.withEffort(state.route, effort);
-      state.moves = state.moves.map((move) => ({
-        ...move,
-        to: selection.withEffort(move.to, effort),
-      }));
+      route = selection.withEffort(route, effort);
+      moves = moves.map((move) => ({ ...move, to: selection.withEffort(move.to, effort) }));
     }
-    const after = currentRoute(state) ?? state.route;
+    const after = currentRoute({ ...state, route, moves }) ?? route;
     if (Option.isSome(choice) || !sameModel(before, after)) yield* switchTo(sessionID, after);
+    // Only now, so that a switch that failed is made again on the next prompt.
+    state.route = route;
+    state.moves = moves;
   });
 
   const routeLocked = Effect.fnUntraced(function* (sessionID: string, promptText: string) {
@@ -252,18 +251,28 @@ const make = Effect.gen(function* () {
     sessionID,
     backend,
     model,
+    compaction,
     ...failure
   }: FailedRequest) {
     const classified = yield* health.failed(backend, failure);
     if (Option.isNone(classified) || classified.value.failover === false) return false;
     const { kind, failover, outage } = classified.value;
+    // Its retry sends the request as it was built, so to the Backend that failed it.
+    if (compaction) return false;
     const state = sessions.get(sessionID);
-    if (!state?.route || state.failedOver) return false;
+    if (!state?.route) return false;
     const from = currentRoute(state) ?? state.route;
-    // A request of another model, such as for a compaction, says nothing about the session's.
+    const isOn = (route: Route) =>
+      Effect.map(
+        host.effectiveModel(sessionID),
+        (now) => Option.isSome(now) && sameModel(now.value, modelRef(route)),
+      );
+    if (state.failedOver) {
+      // Another request of the model this turn left is sent again, where the session is now.
+      return state.left?.backend === backend && state.left.id === model && (yield* isOn(from));
+    }
+    // A request of another model says nothing about the session's.
     if (from.backend !== backend || from.id !== model) return false;
-    const effective = yield* host.effectiveModel(sessionID);
-    if (Option.isNone(effective) || !sameModel(effective.value, modelRef(from))) return false;
     const pool = yield* selection.pool;
     const down = yield* downIn(pool);
     // The target is measured from the pinned Route, so that moves never add up to a Tier drift.
@@ -272,14 +281,13 @@ const make = Effect.gen(function* () {
       state.route,
       (candidate) => candidate.backend.name !== backend && !down.has(candidate.backend.name),
     );
-    if (Option.isNone(target)) return false;
+    // Asked last, so that a model the user has just picked is not replaced.
+    if (Option.isNone(target) || !(yield* isOn(from))) return false;
     const to = target.value;
     yield* switchTo(sessionID, to);
-    state.moves = [
-      ...state.moves,
-      { to, backend, ...(failover === true && outage ? { outage } : {}) },
-    ];
+    state.moves = [...state.moves, { to, backend, held: failover === true && !!outage }];
     state.failedOver = true;
+    state.left = { backend, id: model };
     yield* notifyMove("Failover", `A request to ${backend} failed (${kind})`, from, to);
     return true;
   });
