@@ -88,18 +88,37 @@ const routerLayer = (
   );
 };
 
+const noAliasHost: Notice = {
+  level: "warning",
+  title: "Model Match has no Alias host",
+  message: "No Backend is connected with a Backing model, so there is no Model Match to pick.",
+};
+
 /**
  * Adds the alias now, and again each time OpenCode has loaded its plugins. Model transforms run in
  * the order they were added, and OpenCode adds the one with the models of opencode.json last. An
  * alias from before it would copy a model without its variants, or one that the user disabled.
+ *
+ * OpenCode builds its models again when a provider connects or disconnects, which chooses the Alias
+ * host again. `gone` is called when that leaves no alias, once until it is back. Before the plugins
+ * have loaded, a Backend's provider may just not be there yet.
  */
-const keepAlias = async (ctx: Plugin.Context, alias: Alias) => {
+const keepAlias = async (ctx: Plugin.Context, alias: Alias, gone: () => Promise<void>) => {
   let added = await ctx.model.transform(alias.add);
   return Effect.tryPromise(async (signal) => {
-    for await (const _loaded of ctx.event.subscribe({ types: ["plugin.updated"], signal })) {
-      const before = added;
-      added = await ctx.model.transform(alias.add);
-      await before.dispose();
+    let loaded = false;
+    let told = false;
+    const types = ["plugin.updated", "model.updated"] as const;
+    for await (const { type } of ctx.event.subscribe({ types: [...types], signal })) {
+      if (type === "plugin.updated") {
+        const before = added;
+        added = await ctx.model.transform(alias.add);
+        await before.dispose();
+        loaded = true;
+      }
+      if (!loaded) continue;
+      if (!alias.hosted && !told) await gone();
+      told = !alias.hosted;
     }
   });
 };
@@ -224,7 +243,8 @@ const setup = async (ctx: Plugin.Context) => {
   const alias = new Alias(aliasHostOrder(opencode, config.backends), config.routing, names);
   const events = Effect.runSync(Queue.unbounded<HostEvent>());
   const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, notify, events));
-  runtime.runFork(contain(await keepAlias(ctx, alias)));
+  const gone = () => runtime.runPromise(notify(noAliasHost));
+  runtime.runFork(contain(await keepAlias(ctx, alias, gone)));
   const backends = config.backends.map(({ name }) => name);
   runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));
   runtime.runFork(contain(reportCompletions(ctx, backends, names.providerFor, alias, events)));

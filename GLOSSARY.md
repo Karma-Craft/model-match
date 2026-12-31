@@ -125,7 +125,7 @@ _Avoid_: reset, heal
 _Avoid_: control, managed session
 
 **Notice**:
-The user-facing warning **model-match** emits on each **Failover** or **Divert**, or when an invalid config turns routing off.
+The user-facing warning **model-match** emits on each **Failover** or **Divert**, when no **Backend** can be the **Alias host**, or when an invalid config turns routing off.
 _Avoid_: alert, toast, event
 
 **Host port**:

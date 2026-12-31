@@ -52,6 +52,40 @@ export const config = {
   adapters: { opencode: { enable: true, providers: { claude: "claude-agent" } } },
 };
 
+/**
+ * A plugin whose providers are listed only while they are signed in to. A provider of opencode.json
+ * is always listed, so it can't stand for one that disconnects.
+ */
+const accountsPlugin = (providers: Readonly<Record<string, readonly string[]>>, url: string) => `
+export default {
+  id: "test.accounts",
+  setup: async (ctx) => {
+    const providers = ${JSON.stringify(providers)};
+    await ctx.integration.transform((editor) => {
+      for (const id of Object.keys(providers)) {
+        editor.update(id, (integration) => { integration.name = id; });
+        editor.method.update({ integrationID: id, method: { type: "key" } });
+      }
+    });
+    await ctx.provider.transform((editor) => {
+      for (const [id, models] of Object.entries(providers)) {
+        editor.update(id, (provider) => {
+          provider.name = id;
+          provider.package = "@opencode/ai/providers/anthropic";
+          provider.settings = { baseURL: ${JSON.stringify(url)} };
+        });
+        for (const model of models) {
+          editor.models.update(id, model, (info) => {
+            info.name = model;
+            info.capabilities = { tools: true, input: ["text"], output: ["text"] };
+          });
+        }
+      }
+    });
+  },
+};
+`;
+
 const poll = async <A>(what: string, read: () => Promise<A | undefined>, log: () => string) => {
   const deadline = Date.now() + patience;
   while (Date.now() < deadline) {
@@ -71,6 +105,8 @@ export const startOpenCode = async (
     /** config.json, its text, the whole of it for a Classifier at this URL, or null for no file. */
     readonly config?: object | string | null | ((classifierUrl: string) => object);
     readonly providers?: Readonly<Record<string, Models>>;
+    /** Providers that are listed only while signed in to, by ID, with their model IDs. */
+    readonly accounts?: Readonly<Record<string, readonly string[]>>;
     /** A provider's own server, instead of the stub cloud. */
     readonly urls?: Readonly<Record<string, string>>;
     /** The rest of opencode.json. */
@@ -92,6 +128,9 @@ export const startOpenCode = async (
   const bundle = await buildPlugin(join(root, "build"));
   await mkdir(plugins, { recursive: true });
   await cp(bundle.path, join(plugins, "model-match.js"));
+  if (options.accounts) {
+    await writeFile(join(plugins, "accounts.js"), accountsPlugin(options.accounts, cloud.url));
+  }
 
   const given = options.config === undefined ? config : options.config;
   const written = typeof given === "function" ? given(classifier.url) : given;
@@ -186,7 +225,11 @@ export const startOpenCode = async (
   const location = `location[directory]=${encodeURIComponent(directory)}`;
 
   // Listens before the first request that loads the plugin, so that no event is missed.
-  const events: { readonly type: string; readonly data: unknown }[] = [];
+  const events: {
+    readonly type: string;
+    readonly data: unknown;
+    readonly location?: { readonly directory: string };
+  }[] = [];
   const listening = new AbortController();
   onTestFinished(() => listening.abort());
   const stream = await fetch(`${url}/api/event`, { headers, signal: listening.signal });
@@ -238,8 +281,23 @@ export const startOpenCode = async (
   };
 
   return {
+    /** Signs in to a provider of `accounts`. */
+    signIn: (providerID: string) =>
+      api(`/api/integration/${providerID}/connect/key`, { key: "test-only" }),
+    signOut: async (providerID: string) => {
+      const { connections } = await api(`/api/integration/${providerID}`);
+      for (const { id } of connections) {
+        const response = await fetch(`${url}/api/credential/${id}?${location}`, {
+          method: "DELETE",
+          headers,
+          signal: AbortSignal.timeout(patience),
+        });
+        if (!response.ok) throw new Error(`sign out of ${providerID}: ${response.status}\n${log}`);
+      }
+    },
     cloud,
     classifier,
+    directory,
     api,
     events,
     stdout,

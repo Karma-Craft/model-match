@@ -51,6 +51,11 @@ export class Alias {
     this.#names = names;
   }
 
+  /** Whether the alias was added, the last time OpenCode built its models. */
+  get hosted(): boolean {
+    return this.#placed !== undefined;
+  }
+
   /**
    * Adds the alias to OpenCode's models. OpenCode calls this each time it rebuilds the list, and
    * twice in one rebuild while `keepAlias` replaces it.
