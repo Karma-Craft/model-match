@@ -1,5 +1,7 @@
 export * from "./domain/backend.ts";
+export * from "./domain/backing-model.ts";
 export * from "./domain/band.ts";
+export * from "./domain/candidates.ts";
 export * from "./domain/config.ts";
 export * from "./domain/deliverable.ts";
 export * from "./domain/effort.ts";
@@ -7,6 +9,7 @@ export * from "./domain/model.ts";
 export * from "./domain/prompt-cut.ts";
 export * from "./domain/route-decision.ts";
 export * from "./domain/secret-ref.ts";
+export * from "./domain/select.ts";
 export * from "./domain/tier.ts";
 export * from "./ports/classifier.ts";
 export * from "./ports/clock.ts";

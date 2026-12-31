@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import {
+  backingModel,
+  bandPool,
   Classifier,
   ClassifierInvalidAnswer,
   ClassifierTimeout,
@@ -29,8 +31,10 @@ import {
   RouteDecision,
   Router,
   RouterAlias,
+  resolveCandidates,
   SecretRef,
   Selection,
+  selectForBand,
   Tier,
 } from "../dist/index.js";
 
@@ -135,6 +139,23 @@ try {
   server.close();
   server.closeAllConnections();
 }
+
+// A Band and the agent's model list, to a Candidate and an Effort.
+const family = {
+  tier: 4,
+  match: "claude-.*",
+  efforts: ["low", "high"],
+  prose: false,
+  enable: true,
+};
+const claude = { name: "claude", location: "cloud", families: [{ name: "sonnet", ...family }] };
+const models = [{ providerID: "claude-agent", id: "claude-sonnet-5", variants: [] }];
+const catalog = { models, providerFor: (backend) => `${backend}-agent` };
+const routing = { bands: { routine: 2, ordinary: 4, hard: 5 }, disabledEfforts: [] };
+const { candidates } = bandPool(resolveCandidates([claude], catalog));
+const selected = selectForBand(candidates, routing, { band: "routine" });
+assert.deepEqual([selected.candidate.id, selected.effort], ["claude-sonnet-5", "low"]);
+assert.equal(Option.getOrThrow(backingModel(claude, catalog, routing, {})).effort, "high");
 
 // The config schemas, and the loader with each of its errors.
 const decode = (schema, value) => Schema.decodeUnknownSync(schema)(value);

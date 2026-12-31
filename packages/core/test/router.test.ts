@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
+  bandPool,
   ClassifierInvalidAnswer,
   ClassifierTimeout,
   ClassifierUnavailable,
   HostError,
   RouteDecision,
   type Router,
+  resolveCandidates,
 } from "../src/index.ts";
 import { Deferred, Effect, Fiber } from "effect";
 import { Agent, alias, haiku, ownModel, routine, sonnet } from "./agent.ts";
+import { backend, catalog } from "./pool.ts";
 
 describe("a first prompt on the Router alias", () => {
   test("is classified, and pins the session to the selected Route", async () => {
@@ -78,6 +81,21 @@ test("with no Candidate, the Classifier is not asked and the session falls back"
     RouteDecision.Fallback({ chosen: sonnet, cause: "NoCandidates" }),
   );
   expect(agent.classified).toEqual([]);
+});
+
+test("a Backend whose Families are all left out gives no Candidate to route to", async () => {
+  const claude = backend("claude", {
+    opus: { enable: false },
+    fable: { prose: true },
+    haiku: { match: "gpt" },
+  });
+  const listed = catalog({ claude: ["opus", "fable", "haiku"] });
+  const agent = new Agent();
+  agent.pick("s", alias);
+  agent.pool = bandPool(resolveCandidates([claude], listed)).candidates;
+  expect(await agent.run(agent.prompt("s"))).toEqual(
+    RouteDecision.Fallback({ chosen: sonnet, cause: "NoCandidates" }),
+  );
 });
 
 describe("a session that already had user prompts", () => {
