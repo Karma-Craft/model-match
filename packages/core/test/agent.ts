@@ -1,5 +1,6 @@
 import { Effect, Layer, Logger, Option, Stream } from "effect";
 import {
+  Admission,
   type Backend,
   type Candidate,
   type Classification,
@@ -17,6 +18,7 @@ import {
   Selection,
   type SelectionRequest,
 } from "../src/index.ts";
+import { noResources } from "./pool.ts";
 
 export const alias: ModelRef = { providerID: "claude-agent", id: "auto" };
 export const haiku: Route = {
@@ -160,7 +162,8 @@ export class Agent {
     const log = Logger.map(Logger.formatLogFmt, (line) => this.logs.push(line));
     return Router.layer.pipe(
       Layer.provide(Layer.mergeAll(classifier, selection, routerAlias, Health.layer([]))),
-      Layer.provide(host),
+      Layer.provide(Admission.layer({})),
+      Layer.provide([host, noResources]),
       Layer.merge(Logger.layer([log])),
     );
   }

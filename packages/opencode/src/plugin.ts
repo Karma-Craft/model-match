@@ -1,7 +1,9 @@
 import {
+  Admission,
   classifierClient,
   Health,
   type HostEvent,
+  liveResources,
   type LoadedConfig,
   loadConfig,
   type Notice,
@@ -54,7 +56,7 @@ const openNotices = async (ctx: Plugin.Context) => {
 
 const routerLayer = (
   ctx: Plugin.Context,
-  { routing, backends, classifier }: LoadedConfig<typeof adapters>["config"],
+  { routing, reserve, backends, classifier }: LoadedConfig<typeof adapters>["config"],
   opencode: OpenCodeConfig,
   alias: Alias,
   notify: (notice: Notice) => Effect.Effect<void>,
@@ -72,6 +74,9 @@ const routerLayer = (
       routerAlias,
       Health.layer(backends),
     ]),
+    // After the services that use it, so that the Router and Selection share what is resident.
+    Layer.provide(Admission.layer(reserve)),
+    Layer.provide(liveResources),
     Layer.provide(hostLayer(ctx, alias, names, notify, Stream.fromQueue(events))),
     Layer.merge(logger),
   );

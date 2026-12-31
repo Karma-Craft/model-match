@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  Admission,
   type AgentNames,
   type Backend,
   type Band,
@@ -10,7 +11,7 @@ import {
   Selection,
 } from "../src/index.ts";
 import { Array as Arr, Effect, Layer } from "effect";
-import { backend, catalog, lister } from "./pool.ts";
+import { backend, catalog, lister, noResources } from "./pool.ts";
 
 const routing = {
   bias: "balanced",
@@ -31,7 +32,14 @@ const run = <A, E>(
 ) => {
   const config = { routing: { ...routing, ...changes }, backends };
   return Effect.runPromise(
-    use.pipe(Effect.provide(Selection.layer(config, names).pipe(Layer.provide(lister(models))))),
+    use.pipe(
+      Effect.provide(
+        Selection.layer(config, names).pipe(
+          Layer.provide(Admission.layer({})),
+          Layer.provide([lister(models), noResources]),
+        ),
+      ),
+    ),
   );
 };
 

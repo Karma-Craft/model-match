@@ -41,12 +41,21 @@ import {
   loadConfig,
   poolFor,
   RouteDecision,
+  Resources,
+  resourcesFrom,
   Router,
   RouterAlias,
   resolveCandidates,
   SecretRef,
   Selection,
   selectForBand,
+  shortfall,
+  liveReaders,
+  liveResources,
+  nodeSystem,
+  readCpu,
+  readLinuxMemory,
+  readUnified,
   Tier,
   toRoute,
 } from "../dist/index.js";
@@ -98,9 +107,16 @@ const services = Layer.mergeAll(
     backingModel: () => Effect.succeed(Option.none()),
   }),
 );
+const unread = Layer.succeed(Resources, { read: Effect.succeed({}) });
 const decision = await Effect.runPromise(
   Router.use((router) => router.route("s", "fix the typo")).pipe(
-    Effect.provide(Router.layer.pipe(Layer.provide(Health.layer([])), Layer.provide(services))),
+    Effect.provide(
+      Router.layer.pipe(
+        Layer.provide(Health.layer([])),
+        Layer.provide(Admission.layer({}).pipe(Layer.provide(unread))),
+        Layer.provide(services),
+      ),
+    ),
   ),
 );
 assert.deepEqual(Option.getOrThrow(decision), RouteDecision.Routed({ chosen }));
@@ -113,9 +129,34 @@ assert.equal(Option.getOrThrow(downUntil(unreachable.down, 1000)), 31_000);
 assert.equal(loginFixed(Option.none(), Option.some({ id: "a", needsAuth: false })), true);
 const near = { backend: { location: "local" }, family: { tier: 3 } };
 assert.equal(Option.getOrThrow(failoverCandidate([near], 4)), near);
-assert.deepEqual(await Effect.runPromise(Effect.flatMap(Admission, (admit) => admit([near]))), [
-  near,
-]);
+
+// Admission, with its rule, the resident rule and the live readers.
+const needy = (requires) => ({
+  backend: { name: "mlx" },
+  family: { name: "q", requires },
+  id: "q",
+});
+const free = { ram: { available: 10, total: 16, unit: "GiB" } };
+const admission = Admission.layer({ ram: 4 }).pipe(
+  Layer.provide(Layer.succeed(Resources, { read: Effect.succeed(free) })),
+);
+await Effect.runPromise(
+  Effect.gen(function* () {
+    const { admit, completed } = yield* Admission;
+    const big = needy({ ram: 7 });
+    assert.equal((yield* admit([big])).rejected[0].reason, "insufficient-resource");
+    yield* completed("mlx", "q");
+    assert.deepEqual((yield* admit([big])).candidates, [big]);
+  }).pipe(Effect.provide(admission)),
+);
+assert.equal(Option.getOrThrow(shortfall({ disk: 1 }, free, {})).reason, "resource-unreadable");
+const read = (layer) => Effect.runPromise(Resources.use((r) => r.read).pipe(Effect.provide(layer)));
+assert.ok((await read(liveResources)).cpu.total > 0);
+assert.deepEqual(liveReaders, [readUnified, readLinuxMemory, readCpu]);
+// On a system where every reading fails, only the cores are left.
+const fails = () => Promise.reject(new Error("unreadable"));
+const bare = { ...nodeSystem, platform: "linux", readFile: fails, readDir: fails, run: fails };
+assert.deepEqual(Object.keys(await read(resourcesFrom(liveReaders, bare))), ["cpu"]);
 const failed = await Effect.runPromise(
   Health.use((health) => health.failed("claude", { status: 401 })).pipe(
     Effect.provide(
@@ -219,7 +260,10 @@ const route = {
 };
 assert.deepEqual(toRoute(selected, names), { ...route, variant: "low-effort" });
 const lister = Layer.succeed(Host, { listModels: Effect.succeed(models) });
-const live = Selection.layer({ routing, backends: [claude] }, names).pipe(Layer.provide(lister));
+const live = Selection.layer({ routing, backends: [claude] }, names).pipe(
+  Layer.provide(Admission.layer({}).pipe(Layer.provide(unread))),
+  Layer.provide(lister),
+);
 await Effect.runPromise(
   Effect.gen(function* () {
     const selection = yield* Selection;

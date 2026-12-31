@@ -38,6 +38,8 @@ const reasons = [
   "not-in-agent-catalog",
   "catalog-unavailable",
   "prose",
+  "insufficient-resource",
+  "resource-unreadable",
 ] as const satisfies readonly (Rejection["reason"] | "catalog-unavailable")[];
 
 const Reason = Schema.Literals(reasons);
@@ -58,6 +60,14 @@ const Warning = Schema.Struct({
   hint: Schema.String,
 });
 export type Warning = typeof Warning.Type;
+
+/** What Admission missed. The amounts, in the Resource's unit, go with `insufficient-resource`. */
+const shortfallFields = {
+  resource: Schema.optionalKey(Schema.String),
+  need: Schema.optionalKey(Schema.Finite),
+  available: Schema.optionalKey(Schema.Finite),
+  reserve: Schema.optionalKey(Schema.Finite),
+};
 
 const modelFields = { providerID: Schema.String, id: Schema.String };
 const familyName = { backend: Schema.String, family: Schema.String };
@@ -90,7 +100,9 @@ const ResolveData = Schema.Struct({
       prose: Schema.Boolean,
     }),
   ),
-  rejected: Schema.Array(Schema.Struct({ ...familyName, reason: Reason, tier: Tier })),
+  rejected: Schema.Array(
+    Schema.Struct({ ...familyName, reason: Reason, tier: Tier, ...shortfallFields }),
+  ),
 });
 export type ResolveData = typeof ResolveData.Type;
 
@@ -110,6 +122,7 @@ const BackendsData = Schema.Struct({
           candidate: Schema.optionalKey(Schema.Struct(modelFields)),
           /** Set instead of `candidate`. */
           reason: Schema.optionalKey(Reason),
+          ...shortfallFields,
         }),
       ),
       backingModel: Schema.optionalKey(

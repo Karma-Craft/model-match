@@ -1,5 +1,20 @@
 import type { BackendsData, CliError, ResolveData, SchemaData, Warning } from "./envelope.ts";
 
+/** At most one decimal. */
+const rounded = (amount: number) => Number(amount.toFixed(1));
+
+type Rejected = ResolveData["rejected"][number];
+
+/** A reason, with what Admission missed. */
+const why = ({ reason, resource, need, available, reserve }: Partial<Rejected>) => {
+  if (resource === undefined) return reason ?? "";
+  if (need === undefined || available === undefined || reserve === undefined) {
+    return `${reason} (${resource})`;
+  }
+  const amounts = `need ${rounded(need)}, available ${rounded(available)}, Reserve ${rounded(reserve)}`;
+  return `${reason} (${resource}: ${amounts})`;
+};
+
 const variant = (value: string | undefined) => (value === undefined ? "" : ` (${value})`);
 
 const resolve = ({ request, route, candidates, rejected }: ResolveData) => [
@@ -12,17 +27,14 @@ const resolve = ({ request, route, candidates, rejected }: ResolveData) => [
     ({ backend, family, id, tier }) => `  ${backend}/${family}  Tier ${tier}  ${id}`,
   ),
   "Rejected:",
-  ...rejected.map(
-    ({ backend, family, tier, reason }) => `  ${backend}/${family}  Tier ${tier}  ${reason}`,
-  ),
+  ...rejected.map((row) => `  ${row.backend}/${row.family}  Tier ${row.tier}  ${why(row)}`),
 ];
 
 const backends = (data: BackendsData) =>
   data.backends.flatMap(({ name, location, providerID, families, backingModel }) => [
     `${name} (${location}, ${providerID})`,
     ...families.map(
-      (family) =>
-        `  ${family.name}  Tier ${family.tier}  ${family.candidate?.id ?? family.reason ?? ""}`,
+      (family) => `  ${family.name}  Tier ${family.tier}  ${family.candidate?.id ?? why(family)}`,
     ),
     `  Backing model: ${backingModel ? `${backingModel.id}${variant(backingModel.variant)}` : "none"}`,
   ]);

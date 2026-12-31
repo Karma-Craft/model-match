@@ -1,11 +1,11 @@
 import {
   Admission,
   type AgentCatalog,
-  type Backend,
   type Band,
   backingModel,
   bandPool,
   type Candidate,
+  type Config,
   type ConfigError,
   type Effort,
   loadConfig,
@@ -165,14 +165,22 @@ const candidateRow = ({ backend, family, providerID, id }: Candidate) => ({
   prose: family.prose,
 });
 
-/** The Families' Candidates, as far as Admission lets them through, as Selection has them. */
+/**
+ * The Families' Candidates, as far as Admission lets them through, as Selection has them. The CLI
+ * sees no requests, so no Family is resident here: it is the plain resource check.
+ */
 const resolveAdmitted = Effect.fnUntraced(function* (
-  backends: readonly Backend[],
+  { backends, reserve }: Pick<Config<typeof adapters>, "backends" | "reserve">,
   catalog: AgentCatalog,
 ) {
-  const { candidates, rejected } = resolveCandidates(backends, catalog);
-  const admit = yield* Admission;
-  return { candidates: yield* admit(candidates), rejected } satisfies Resolution;
+  const listed = resolveCandidates(backends, catalog);
+  const admitted = yield* Admission.use(({ admit }) => admit(listed.candidates)).pipe(
+    Effect.provide(Admission.layer(reserve)),
+  );
+  return {
+    candidates: admitted.candidates,
+    rejected: [...listed.rejected, ...admitted.rejected],
+  } satisfies Resolution;
 });
 
 export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
@@ -182,7 +190,7 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
   const tier = options.tier ?? config.routing.bands[band];
   const routing = { ...config.routing, bias, bands: { ...config.routing.bands, [band]: tier } };
 
-  const resolution = yield* resolveAdmitted(config.backends, catalog);
+  const resolution = yield* resolveAdmitted(config, catalog);
   const forBands = bandPool(resolution);
   const prose = resolution.candidates.filter(({ family }) => family.prose);
   // The pool is empty without a Band Candidate, even for a document.
@@ -212,9 +220,10 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
     request: { band, deliverable, bias, tier, ...(effort === undefined ? {} : { effort }) },
     ...(chosen ? { route: chosen } : {}),
     candidates: shown.candidates.map(candidateRow),
-    rejected: shown.rejected.map(({ backend, family, reason }) => ({
+    rejected: shown.rejected.map(({ backend, family, reason, ...missing }) => ({
       backend,
       family,
+      ...missing,
       reason: reasonOf(reason),
       tier: tierOf(backend, family) as ResolveData["rejected"][number]["tier"],
     })),
@@ -229,7 +238,7 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
 
 export const backends = Effect.fnUntraced(function* (options: { models: string | undefined }) {
   const { config, names, catalog, warnings, reasonOf } = yield* loadCatalog(options.models);
-  const { candidates, rejected } = yield* resolveAdmitted(config.backends, catalog);
+  const { candidates, rejected } = yield* resolveAdmitted(config, catalog);
   const data: BackendsData = {
     backends: config.backends.map((backend) => {
       const backing = backingModel(backend, catalog, config.routing, {});
@@ -244,6 +253,7 @@ export const backends = Effect.fnUntraced(function* (options: { models: string |
           const rejection = rejected.find(
             (found) => found.backend === backend.name && found.family === name,
           );
+          const { backend: _, family: __, reason, ...missing } = rejection ?? {};
           return {
             name,
             tier,
@@ -253,7 +263,7 @@ export const backends = Effect.fnUntraced(function* (options: { models: string |
             ...(candidate
               ? { candidate: { providerID: candidate.providerID, id: candidate.id } }
               : {}),
-            ...(rejection ? { reason: reasonOf(rejection.reason) } : {}),
+            ...(reason ? { ...missing, reason: reasonOf(reason) } : {}),
           };
         }),
         ...(backing._tag === "Some"
