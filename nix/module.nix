@@ -13,7 +13,7 @@ let
   # An option that is not set is `null`, which config.json leaves out.
   settings = lib.filterAttrsRecursive (_: value: value != null) cfg.settings;
   written = json.generate "config.json" (
-    settings // { "$schema" = "file://${cfg.package}/schema.json"; }
+    settings // { "$schema" = "https://karma-craft.github.io/model-match/schema/config.json"; }
   );
   # A config that the router would reject fails the build, and so `switch`.
   validated = pkgs.runCommand "model-match-config.json" { } ''
@@ -39,8 +39,9 @@ in
       default = { };
       description = ''
         config.json as it is written, checked by `modelmatch config validate` when it is built.
-        `$schema` is set for you, and a value given here is replaced. Nix sorts attribute names, so where the router breaks a tie by
-        declaration order, a generated config breaks it alphabetically.
+        `$schema` is set for you, to the schema that the docs site serves from the `main` branch,
+        and a value given here is replaced. Nix sorts attribute names, so where the router breaks a
+        tie by declaration order, a generated config breaks it alphabetically.
       '';
     };
 

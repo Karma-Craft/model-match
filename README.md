@@ -4,7 +4,7 @@
 
 An OpenCode plugin that routes each session to an LLM model that suits the task. You pick one model, "Model Match", and its first prompt decides which model the session runs on.
 
-**Status: early, with no release.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v0.1.0. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md).
+**Status: early, with no release.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v0.1.0. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md). The [docs site](https://karma-craft.github.io/model-match/) has the config, Home Manager and CLI references.
 
 | Works today |
 | --- |
@@ -184,7 +184,7 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `$schema` | none | Editor hint. The router never reads it. |
+| `$schema` | none | Editor hint, such as `https://karma-craft.github.io/model-match/schema/config.json`, which follows `main`. The Home Manager module sets it. The router never reads it. |
 | `routing.bias` | `"balanced"` | `prefer-local`, `balanced` or `best`. See [Bias and Prose Families](#bias-and-prose-families). |
 | `routing.bands.routine`, `.ordinary`, `.hard` | `2`, `4`, `5` | Target Tier of each Band, 1 to 5. |
 | `routing.disabledEfforts` | `[]` | Efforts never used. |

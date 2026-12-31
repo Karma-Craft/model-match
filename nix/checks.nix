@@ -28,6 +28,7 @@ let
     };
   configOf = home: home.config.xdg.configFile."model-match/config.json".source;
   pluginFile = "opencode/plugins/model-match.js";
+  schemaURL = "https://karma-craft.github.io/model-match/schema/config.json";
 
   # The Nix example of the spec, word for word.
   specExample =
@@ -125,8 +126,7 @@ in
       ''
         config=${configOf example}
         schema=$(jq -r '."$schema"' "$config")
-        [[ $schema == file://${builtins.storeDir}/* ]]
-        cmp "''${schema#file://}" ${package}/schema.json
+        [[ $schema == ${schemaURL} ]]
         jq -e '
           .backends.claude.families.opus.enable == false
           and .backends.claude.families.sonnet.tier == 4

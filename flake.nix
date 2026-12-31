@@ -58,6 +58,7 @@
         pkgs:
         import ./nix/checks.nix { inherit self home-manager pkgs; }
         // {
+          docs = import ./nix/docs.nix { inherit self pkgs; };
           formatting = (treefmtFor pkgs).check self;
           # `nix flake check` only evaluates `packages`.
           package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;

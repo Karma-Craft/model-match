@@ -18,6 +18,9 @@ import {
   biases,
   type CommandNode,
   deliverables,
+  type ErrorCode,
+  errorCodes,
+  errorMeanings,
   exitCodes,
   outputSchemas,
   type SchemaData,
@@ -203,6 +206,11 @@ const makeRoot = (
             unsetValues: [...unsetValues],
           },
           exitCodes: exitCodes.map(([code, meaning]) => ({ code, meaning })),
+          errorCodes: Object.entries(errorMeanings).map(([code, meaning]) => ({
+            code,
+            ...errorCodes[code as ErrorCode],
+            meaning,
+          })),
         };
         return emit({ command: "schema", data, errors: [], warnings: [] });
       }),
