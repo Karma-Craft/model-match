@@ -1,4 +1,4 @@
-import { defaultTo, Effort } from "@model-match/core";
+import { type AgentNames, type Backend, defaultTo, Effort } from "@model-match/core";
 import { Schema } from "effect";
 
 /** OpenCode's variant name for each Effort. One that is left out has the Effort's own name. */
@@ -23,6 +23,25 @@ export const OpenCodeConfig = Schema.Struct({
 });
 export type OpenCodeConfig = typeof OpenCodeConfig.Type;
 
+/** A Backend can be named like something every object has, such as `constructor`. */
+const own = <A>(record: Readonly<Record<string, A>>, name: string): A | undefined =>
+  Object.hasOwn(record, name) ? record[name] : undefined;
+
 /** OpenCode's provider ID of a Backend: the Backend's own name, unless config maps it. */
 export const providerFor = ({ providers }: OpenCodeConfig, backend: string): string =>
-  (Object.hasOwn(providers, backend) ? providers[backend] : undefined) ?? backend;
+  own(providers, backend) ?? backend;
+
+/** OpenCode's names for the Backends and Efforts of config.json. */
+export const agentNames = (config: OpenCodeConfig): AgentNames => ({
+  providerFor: (backend) => providerFor(config, backend),
+  variantFor: (backend, effort) => own(config.efforts, backend)?.[effort] ?? effort,
+});
+
+/** The Backends in the order they are tried as the Alias host. The list never leaves one out. */
+export const aliasHostOrder = (
+  { alias: { hosts } }: OpenCodeConfig,
+  backends: readonly Backend[],
+): readonly Backend[] => [
+  ...hosts.flatMap((host) => backends.filter(({ name }) => name === host)),
+  ...backends.filter(({ name }) => !hosts.includes(name)),
+];

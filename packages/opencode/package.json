@@ -8,5 +8,8 @@
   "dependencies": {
     "@model-match/core": "workspace:*",
     "effect": "4.1.0"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.7"
   }
 }
