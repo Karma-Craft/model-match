@@ -11,6 +11,8 @@ Tools to measure a Classifier and to check how routed sessions went. They are Py
 
 **Real prompts, labels and decision logs never go in this repository.** Keep prompts and labels under `$XDG_DATA_HOME/model-match/` (default `~/.local/share/model-match/`). The only labelled data here is the synthetic `benchmark_fixtures/labels.jsonl`. `ci/scripts/private-data.ts` fails CI on the usual leaks.
 
+These were copied from the first consumer's tree at commit `5ff71437e92ccaadb3cfde788cf9f6e93aec0b69`. Carry over later changes there until that copy is deleted.
+
 ## Run the benchmark against a running Classifier
 
 Run this by hand. CI never runs it. Start your Classifier first: model-match does not start it.
