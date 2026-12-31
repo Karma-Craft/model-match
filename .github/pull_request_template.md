@@ -1,14 +1,17 @@
 <!--
 Thanks for contributing. Delete any section that does not apply.
 Title: use Conventional Commits, for example `fix(core): clamp effort to a supported level`.
-The release notes are generated from titles, so use `!` or a `BREAKING CHANGE:` footer for breaking changes.
+Use `!` or a `BREAKING CHANGE:` footer for breaking changes.
 -->
 
 ## What and why
 
-<!-- What changes, and why. For anything non-trivial, open a Linear issue first (see docs/agents/issue-tracker.md). -->
+<!-- What changes, and why. For anything non-trivial, start a discussion first:
+https://github.com/Karma-Craft/model-match/discussions -->
 
-Linear: MIT-
+<!-- Link the discussion, if there is one. Maintainers only: add the Linear issue ID. -->
+
+Discussion or Linear ID:
 
 ## How it was tested
 
