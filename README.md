@@ -87,7 +87,7 @@ The Classifier is a local decision service that model-match does not ship or sta
 nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
 ```
 
-The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models`, or from `--models <file>`. It runs no Probe or resource check yet.
+The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It runs no Probe or resource check yet.
 
 ## Compatibility
 

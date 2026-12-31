@@ -154,6 +154,8 @@ const SchemaData = Schema.Struct({
   commandTree: CommandNode,
   /** The JSON Schema of each command's envelope, by the envelope's `command`. */
   outputs: Schema.Record(Schema.String, Schema.Unknown),
+  /** The JSON Schema of config.json, with the installed adapters' sections. */
+  configSchema: Schema.Record(Schema.String, Schema.Unknown),
   agentDetection: Schema.Struct({
     order: Schema.Array(Schema.String),
     markers: Schema.Array(Schema.String),

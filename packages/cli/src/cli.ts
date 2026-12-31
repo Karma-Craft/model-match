@@ -2,8 +2,9 @@
 import { Cause, Effect, FileSystem, Layer, Option, Path, Stdio, Terminal } from "effect";
 import { CliConfig, CliOutput, Command, Flag, GlobalFlag, type HelpDoc } from "effect/cli";
 import { ChildProcessSpawner } from "effect/process";
-import { effortScale } from "@model-match/core";
+import { configJsonSchema, effortScale } from "@model-match/core";
 import {
+  adapters,
   backends,
   cliError,
   configValidate,
@@ -74,6 +75,20 @@ interface Result extends Outcome {
   readonly command: string;
 }
 
+/** The result of a defect. */
+const internal = (command: string, cause: Cause.Cause<unknown>): Result => {
+  // The stack is a diagnostic: it goes to stderr, and names local paths.
+  process.stderr.write(`${Cause.pretty(cause)}\n`);
+  const error = Cause.squash(cause);
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    command,
+    data: null,
+    errors: [cliError("internal", message, "Report this as a bug")],
+    warnings: [],
+  };
+};
+
 /** `modelmatch config validate` is the envelope's `config validate`. */
 const commandOf = (path: readonly string[]) => path.slice(1).join(" ") || commandName;
 
@@ -105,6 +120,7 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
     effect.pipe(
       Effect.catch(({ errors }) => Effect.succeed({ data: null, errors, warnings: [] })),
       Effect.flatMap((outcome) => emit({ command, ...outcome })),
+      Effect.catchCause((cause) => emit(internal(command, cause))),
     );
 
   const resolveCommand = Command.make(
@@ -160,6 +176,7 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
         const data: SchemaData = {
           commandTree,
           outputs: outputSchemas(),
+          configSchema: configJsonSchema(adapters),
           agentDetection: {
             order: ["--output", "--json/--no-json", "environment markers", "stdout is a TTY"],
             markers: [...agentMarkers],
@@ -169,6 +186,7 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
         };
         return emit({ command: "schema", data, errors: [], warnings: [] });
       }),
+      Effect.catchCause((cause) => emit(internal("schema", cause))),
     ),
   ).pipe(
     documented("Print the commands, their output schemas and the agent detection rule", [
@@ -284,18 +302,8 @@ const collect = (args: readonly string[], colors: boolean) => {
   ).pipe(
     // The presenter has the usage error already.
     Effect.catchTag("ShowHelp", () => Effect.void),
-    Effect.catchCause((cause) => {
-      // The stack is a diagnostic: it goes to stderr, and names local paths.
-      process.stderr.write(`${Cause.pretty(cause)}\n`);
-      const error = Cause.squash(cause);
-      const message = error instanceof Error ? error.message : String(error);
-      return emit({
-        command: commandName,
-        data: null,
-        errors: [cliError("internal", message, "Report this as a bug")],
-        warnings: [],
-      });
-    }),
+    // A defect of no command's own, such as one while parsing.
+    Effect.catchCause((cause) => emit(internal(commandName, cause))),
     Effect.provide([
       presenter,
       CliOutput.layer(CliOutput.defaultFormatter({ colors })),
