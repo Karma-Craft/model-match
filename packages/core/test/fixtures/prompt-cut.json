@@ -1,0 +1,67 @@
+{
+  "about": "The prompt cut of docs/specs/cross-backend-routing.md, as cases that every implementation must pass. A text is a list of [string, times] runs: repeat each string, then join them. Lengths count Unicode code points.",
+  "cases": [
+    {
+      "name": "an empty prompt is sent whole",
+      "codePoints": 0,
+      "input": [],
+      "expected": []
+    },
+    {
+      "name": "1000 code points are sent whole",
+      "codePoints": 1000,
+      "input": [["a", 600], ["b", 400]],
+      "expected": [["a", 600], ["b", 400]]
+    },
+    {
+      "name": "1001 code points lose the one between the head and the tail",
+      "codePoints": 1001,
+      "input": [["a", 600], ["x", 1], ["b", 400]],
+      "expected": [["a", 600], ["\n…\n", 1], ["b", 400]]
+    },
+    {
+      "name": "1000 astral characters are sent whole, though they are 2000 UTF-16 units",
+      "codePoints": 1000,
+      "input": [["🔥", 1000]],
+      "expected": [["🔥", 1000]]
+    },
+    {
+      "name": "an astral character on each side of the cut is kept whole",
+      "codePoints": 1001,
+      "input": [["a", 599], ["🔥", 1], ["x", 1], ["🚀", 1], ["b", 399]],
+      "expected": [["a", 599], ["🔥", 1], ["\n…\n", 1], ["🚀", 1], ["b", 399]]
+    },
+    {
+      "name": "an astral character in the cut is dropped whole",
+      "codePoints": 1001,
+      "input": [["a", 600], ["🎉", 1], ["b", 400]],
+      "expected": [["a", 600], ["\n…\n", 1], ["b", 400]]
+    },
+    {
+      "name": "a prompt of astral characters is cut at the same counts",
+      "codePoints": 1002,
+      "input": [["🔥", 600], ["🎉", 2], ["🚀", 400]],
+      "expected": [["🔥", 600], ["\n…\n", 1], ["🚀", 400]]
+    },
+    {
+      "name": "a combining mark is a code point of its own",
+      "codePoints": 1001,
+      "input": [["a", 599], ["e", 1], ["\u0301", 1], ["b", 400]],
+      "expected": [["a", 599], ["e", 1], ["\n…\n", 1], ["b", 400]]
+    },
+    {
+      "name": "a question after a long paste is kept",
+      "codePoints": 2050,
+      "input": [
+        ["03:00:00 worker WARN the queue is empty, retrying\n", 40],
+        ["Why does the worker retry when the queue is empty?", 1]
+      ],
+      "expected": [
+        ["03:00:00 worker WARN the queue is empty, retrying\n", 12],
+        ["\n…\n", 1],
+        ["03:00:00 worker WARN the queue is empty, retrying\n", 7],
+        ["Why does the worker retry when the queue is empty?", 1]
+      ]
+    }
+  ]
+}

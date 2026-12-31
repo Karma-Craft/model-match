@@ -1,6 +1,6 @@
 # Cross-backend routing: implementation tickets (draft)
 
-Status: Filed. The tickets live in Linear, in the Model Router project (see [`docs/agents/issue-tracker.md`](../agents/issue-tracker.md)), and Linear is now the source of truth. They were reviewed and tightened after filing, so this file is the original plan and is not kept in sync. They implement [`cross-backend-routing.md`](cross-backend-routing.md).
+Status: Filed. The tickets live in Linear, in the Model Match project (see [`docs/agents/issue-tracker.md`](../agents/issue-tracker.md)), and Linear is now the source of truth. They were reviewed and tightened after filing, so this file is the original plan and is not kept in sync. They implement [`cross-backend-routing.md`](cross-backend-routing.md).
 
 | T | Linear | T | Linear | T | Linear |
 |---|---|---|---|---|---|
@@ -81,7 +81,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T6: OpenCode adapter tracer: alias, first-prompt Route, Fallback (first end-to-end slice)
 
-- **Goal:** a user selects "Model Router", sends a prompt, and lands on a cloud Family chosen by Band.
+- **Goal:** a user selects "Model Match", sends a prompt, and lands on a cloud Family chosen by Band.
 - **Acceptance:**
   - The server plugin implements the Host port for OpenCode, loads config, adds one `<provider>/auto` alias in the first Backend of `alias.hosts` (no host failover yet), and pins the session on its first real prompt through `switchModel`.
   - Agent provider IDs and effort variant names come from `adapters.opencode`.
@@ -288,7 +288,7 @@ These steps happen in the consumer's repository, not here. They are listed so th
     - One commit adds the portable and per-machine module settings at Claude-only parity, and points the classifier service at a single classifier-name binding.
     - The same commit deletes the in-tree router, its TUI, its private options, restrictions file, router checks and moved tools. It adds a "no in-tree router" check and the one-shot state move to `$XDG_STATE_HOME/model-match/`.
     - `nix flake check` passes.
-    - After switching, on every machine: `modelmatch doctor` passes, the picker shows one "Model Router" at `claude-agent/auto`, and a first prompt routes and logs one line.
+    - After switching, on every machine: `modelmatch doctor` passes, the picker shows one "Model Match" at `claude-agent/auto`, and a first prompt routes and logs one line.
     - The private prompt and label directory is renamed to `model-match` by hand.
   - **Blocked by:** T20.
 - **T25b: Add local Backends.**

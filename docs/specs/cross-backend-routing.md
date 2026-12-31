@@ -14,7 +14,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 
 ## Goals
 
-- One picker entry, "Model Router", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
+- One picker entry, "Model Match", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
 - Hardware-aware Admission of local models from live Resources minus a per-machine Reserve, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
 - Per-session pinning with auth-aware Failover across Backends (MIT-113, MIT-115, MIT-121).
 - An offline Classifier that makes no cloud LLM call (MIT-140).
@@ -249,7 +249,7 @@ The Deliverable question has three options, not a code-or-prose pair: asked as a
 **When questions are skipped** (carried from current behaviour, except the first rule):
 
 - The Classifier is not called at all when the pool is empty. The decision is `Fallback` with cause `NoCandidates` and an empty `questions` list (decided 2026-12-24).
-- No question is asked when the pool has exactly one Candidate and the Effort is already settled (an explicit Effort on the alias, or a Family whose only level is `none`). The decision is `Routed` with an empty `questions` list.
+- No question is asked when the pool has exactly one Candidate and the Effort is already settled (an explicit Effort on the alias, or a Family whose only allowed level is `none`, or with no allowed level; see [Band → Effort](#band--effort)). The decision is `Routed` with an empty `questions` list.
 - The Deliverable question is asked only after the Band question, and only when a Prose Family Candidate exists and the prose pick differs from the Band pick. A failed Deliverable question keeps the Band's pick, records no reading for it, and the decision is still `Routed`.
 
 ### Wire protocol
@@ -349,11 +349,11 @@ Decided 2026-12-24, replacing open item 1. The core maps each Band to a requeste
 
 See [ADR 0003](../adr/0003-router-alias-placement.md).
 
-- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
+- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Match", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
 - **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone, so in v1 no declared Backend can be kept from hosting the alias (an `alias.exclude` may be added later, non-breaking; see [Decision conflicts resolved](#decision-conflicts-resolved)). The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
 - The alias routes across the whole admitted pool of local and cloud Backends, not only the alias host's models.
 - The adapter chooses the alias host again each time OpenCode rebuilds the model catalog. If the alias host disconnects, the alias moves to the next one in order.
-- **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Router" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
+- **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Match" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
 - Un-pinned requests (titles, compaction, synthetic, generate) run on the alias host's Backing model, which is a real, working copy.
 - On a session's first real prompt, `switchModel` moves the session to the chosen Route, across providers if needed (MIT-110).
 - No virtual `model-match` provider: un-pinned requests to it fail, and `experimental.model.resolve` cannot cross providers (MIT-142).
@@ -379,9 +379,11 @@ Carried from current behaviour:
 - **Ownership.** The router acts on a session only while its effective model is the Router alias or its pinned Route. Picking another model ends Ownership.
 - **Bypass.** A session whose effective model is not the alias is never classified.
 - **First real prompt.** A session on the alias with no earlier user prompt is classified once, then pinned through `switchModel`. Later prompts reuse the Route and are never classified again.
+- **Blank first prompt** (decided 2026-12-31). A first prompt with no text, or only whitespace (such as one of only images), pins the session to the Backing model without asking the Classifier. The decision is `Fallback` with cause `NoText`.
+- **Effort on a pinned session** (decided 2026-12-31). Picking the alias again with an explicit Effort keeps the pinned Backend and model and applies that Effort, clamped to what the Family allows. The result is the session's Route from then on. Picking the alias again without an Effort restores the Route as it is.
 - **User history.** A session that already had user prompts and is then switched to the alias is not classified. It runs on the Backing model like any un-pinned request, and the decision is `Skipped` with reason `UserHistory`.
 - **Synthetic messages** never trigger classification.
-- **Pinned sessions** are held in memory, at most 256 at a time; the least recently used pin is dropped first.
+- **Session decisions**, both pinned Routes and `Skipped` ones, are held in memory, at most 256 at a time; the least recently used one is dropped first.
 
 ## Registering local models
 
@@ -409,7 +411,7 @@ Decided 2026-12-24, replacing open item 5. The line format and the salted finger
 | `prompt` | `{ fingerprint, length, text? }` | `fingerprint` is `sha256:` plus the first 32 hex digits of SHA-256 over salt, one `0x00` byte, then the prompt text (all UTF-8). `length` is the prompt's length in UTF-16 code units. `text` only with the opt-in below. |
 | `questions` | list | One entry per question asked, in order: `{ question, index?, percentages?, confidence?, ms? }`. `question` is `difficulty` or `deliverable`. `index` is the zero-based option answered. `percentages` are the shares in asked order. `ms` is the question's round trip. A value the Classifier didn't report is absent, and a reader must treat it as absent, not as 0. A decision that asked nothing logs `[]`. |
 | `why` | string | `Routed`, `Fallback`, `Diverted`, `FailedOver` or `Skipped`. |
-| `cause` | string | For `Fallback`: the Classifier error tag (`ClassifierUnavailable`, `ClassifierTimeout`, `ClassifierInvalidAnswer`) or `NoCandidates`. For `Skipped`: `UserHistory` or `NoFallbackModel`. For `Diverted` and `FailedOver`: the Failure kind name as written in config, such as `auth`, `overloaded` or a Backend-defined kind. |
+| `cause` | string | For `Fallback`: the Classifier error tag (`ClassifierUnavailable`, `ClassifierTimeout`, `ClassifierInvalidAnswer`), `NoCandidates` or `NoText`. For `Skipped`: `UserHistory` or `NoFallbackModel`. For `Diverted` and `FailedOver`: the Failure kind name as written in config, such as `auth`, `overloaded` or a Backend-defined kind. |
 | `chosen` | `{ providerID, id, variant? }` | The model the decision switches to. |
 | `from` | `{ providerID, id, variant? }` | For `Diverted` and `FailedOver`: the model moved away from. |
 | `ms` | number | Total decision time. |
@@ -761,14 +763,14 @@ The move is a temporary activation step in the consumer. It runs only if the tar
 
 ### Alias continuity (MIT-117)
 
-`alias.hosts = [ "claude" ]` keeps the single "Model Router" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Because the list is a priority list followed by declaration order, the alias can fail over to a local host (`<local>/auto`) once a local Backend is declared, with no change to `alias.hosts`.
+`alias.hosts = [ "claude" ]` keeps the single "Model Match" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Because the list is a priority list followed by declaration order, the alias can fail over to a local host (`<local>/auto`) once a local Backend is declared, with no change to `alias.hosts`.
 
 ### Validation and rollback (MIT-124, decision 11)
 
 - **Build:** the module's `modelmatch config validate` derivation fails `switch` on a bad config. `nix flake check` evaluates every home configuration.
 - **After switching, on each machine:**
   1. `modelmatch doctor` passes.
-  2. The picker shows exactly one "Model Router" at `claude-agent/auto`.
+  2. The picker shows exactly one "Model Match" at `claude-agent/auto`.
   3. A first prompt routes and appends one decision-log line.
 - **Rollback:** revert the cutover commit and switch, or boot the previous generation. State directories are untouched in either direction. A bad upstream release is held by freezing the flake input.
 - **oMLX:** already removed from the first consumer and out of scope (MIT-109). Nothing remains to migrate.

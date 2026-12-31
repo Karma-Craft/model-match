@@ -1,0 +1,15 @@
+{
+  "name": "@model-match/opencode",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@model-match/core": "workspace:*",
+    "effect": "4.1.0"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.7"
+  }
+}

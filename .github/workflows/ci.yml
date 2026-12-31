@@ -1,0 +1,47 @@
+name: CI
+
+# Only `main` runs on push, so a pull request commit runs once.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job per system: macOS minutes are costly, and each job has to install Nix.
+  check:
+    name: check (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-darwin
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read # Check out the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Install dependencies
+        run: nix develop .#ci -c bun ci/scripts/install.ts
+      - name: Lint
+        run: nix develop .#ci -c bun ci/scripts/lint.ts
+      - name: Type-check
+        run: nix develop .#ci -c bun ci/scripts/typecheck.ts
+      - name: Test
+        run: nix develop .#ci -c bun ci/scripts/test.ts
+      - name: Run the core bundle under Node
+        run: nix develop .#ci -c bun ci/scripts/node-smoke.ts
+      - name: Check the flake
+        run: nix develop .#ci -c bun ci/scripts/flake-check.ts
