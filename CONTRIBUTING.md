@@ -6,9 +6,9 @@ Report a vulnerability as described in [SECURITY.md](SECURITY.md), never in publ
 
 ## Before you start
 
-Issues are tracked in a Linear project, not in GitHub Issues ([how](docs/agents/issue-tracker.md)). For anything larger than a small fix, agree on the change first.
+Start in [GitHub Discussions](https://github.com/Karma-Craft/model-match/discussions): ask questions and report bugs in Q&A, and propose changes in Ideas. For anything larger than a small fix, agree on the change there first.
 
-TODO(contact)
+Maintainers track the work in Linear ([how](docs/agents/issue-tracker.md)). GitHub Issues is not used.
 
 Read these before you change behaviour:
 

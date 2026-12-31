@@ -683,11 +683,13 @@ See [ADR 0001](../adr/0001-typescript-ci-scripts.md).
 
 ### Hardening and community files
 
-The repository is public (decided 2026-12-31), so this work is no longer deferred. It is part of v1.0.0 (T12, MIT-219) and is not built yet:
+The repository is public (decided 2026-12-31), so this work is no longer deferred. It is part of v1.0.0 (T12, MIT-219). The files and workflows are in the repository; the `main` ruleset and the Best Practices badge are manual owner steps that are still open:
 
 - Renovate (npm, GitHub Actions, Nix), CodeQL, the Scorecard action and badge, and a `main` ruleset.
 - SHA pins for the CodeQL and Scorecard actions.
 - Community files: CONTRIBUTING with a test policy, CODE_OF_CONDUCT and SECURITY.md (private vulnerability reporting, 14-day acknowledgment). Plus the Best Practices passing badge. Issues stay in Linear, so no GitHub issue forms are added, and CONTRIBUTING and SECURITY.md name a contact route that works for outsiders.
+
+Contact route (decided 2026-12-31): GitHub Discussions for questions, bug reports and proposals, and private vulnerability reporting for security and Code of Conduct reports.
 
 ### CI deferred with the release pipeline
 

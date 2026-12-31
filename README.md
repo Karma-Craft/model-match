@@ -105,7 +105,7 @@ The spec also defines `reserve`, local Backend fields (`api`, `baseURL`, `probe`
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
+Questions, bugs and ideas go to [GitHub Discussions](https://github.com/Karma-Craft/model-match/discussions). See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 
