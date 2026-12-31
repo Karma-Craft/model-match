@@ -17,4 +17,4 @@ Guidance for automated agents working on model-match.
 - Dependabot (`.github/dependabot.yml`) opens weekly update PRs: retitle one whose title is over 50 characters, and squash it. It does not refresh transitive packages, so refresh `bun.lock` periodically by hand.
 - Before merging a `flake.lock` update, check that `@types/bun`, the `biome.json` `$schema`, `effect` and `@opencode/plugin` still match the dev shell.
 - `ci/scripts/audit.ts` runs `bun audit` weekly and on PRs that change dependencies; it is not a required check.
-- `packages/opencode/test` runs the built plugin in a real, isolated OpenCode. The Linux dev shells set `MODELMATCH_TEST_OPENCODE` to its binary; on macOS set it yourself, or those tests are skipped.
+- `packages/opencode/test` runs the built plugin in a real, isolated OpenCode. The dev shells set `MODELMATCH_TEST_OPENCODE` to its binary (`nix/test-opencode.nix`); where it is not set, those tests are skipped.

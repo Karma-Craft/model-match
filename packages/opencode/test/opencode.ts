@@ -1,6 +1,6 @@
 import { onTestFinished } from "bun:test";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -8,7 +8,7 @@ import { reply, send, startClassifier } from "../../core/test/fake-classifier.ts
 import { buildPlugin } from "../build.ts";
 import { startCloud } from "./stub-cloud.ts";
 
-/** The OpenCode to test against. The CI shell sets it where nixpkgs has a built one. */
+/** The OpenCode to test against. The dev shells set it. */
 export const binary = process.env.MODELMATCH_TEST_OPENCODE;
 
 /** Long enough for a slow CI machine, and only ever reached by a failure. */
@@ -130,7 +130,9 @@ export const startOpenCode = async (
   const classifier = await startClassifier(
     send(reply({ choice: "o1", probabilities: { o1: 0.8, o2: 0.1, o3: 0.1 }, confidence: 0.8 })),
   );
-  const root = await mkdtemp(join(tmpdir(), "model-match-opencode-"));
+  // The real path, as OpenCode sees its own directory: macOS reaches the temporary one by a link,
+  // and OpenCode would take the two paths of the project for two locations.
+  const root = await realpath(await mkdtemp(join(tmpdir(), "model-match-opencode-")));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, "project");
   const plugins = join(root, "config/opencode/plugins");
@@ -290,14 +292,26 @@ export const startOpenCode = async (
     api(`/api/session/${sessionID}/context`);
   const idles = async (sessionID: string) =>
     (await messages(sessionID)).filter(({ type }) => type === "idle").length;
-  /** Sends the session something, and waits until the agent is done with it. */
+  /** How many turns of the session the event stream has ended so far. */
+  const ended = (sessionID: string) =>
+    events.filter(
+      ({ type, data }) =>
+        /^session\.execution\.(succeeded|failed|interrupted)$/.test(type) &&
+        (data as { sessionID: string }).sessionID === sessionID,
+    ).length;
+  /**
+   * Sends the session something, and waits until the agent is done with it and the event stream has
+   * said so. Every event from before then has arrived too.
+   */
   const turn = async (sessionID: string, path: string, body: object) => {
     const before = await idles(sessionID);
     const sent = cloud.requests.length;
+    const streamed = ended(sessionID);
     await api(`/api/session/${sessionID}/${path}`, body);
     await poll(
       `the answer to ${JSON.stringify(body)}`,
-      async () => ((await idles(sessionID)) > before ? true : undefined),
+      async () =>
+        (await idles(sessionID)) > before && ended(sessionID) > streamed ? true : undefined,
       readLog,
     );
     return cloud.requests.slice(sent);
