@@ -7,7 +7,10 @@ export const probeTimeoutMs = 2000;
 /** A Backend's Probe: the declared one, or else one of its model list. A cloud Backend has none. */
 export const probeOf = ({ server }: Backend): Option.Option<Probe> => {
   if (!server || server.probe === false) return Option.none();
-  const url = `${server.baseURL.replace(/\/+$/, "")}/models`;
+  // A loop, as a regular expression for trailing slashes can take quadratic time.
+  let end = server.baseURL.length;
+  while (server.baseURL[end - 1] === "/") end -= 1;
+  const url = `${server.baseURL.slice(0, end)}/models`;
   return Option.some(server.probe ?? { url, timeoutMs: probeTimeoutMs });
 };
 

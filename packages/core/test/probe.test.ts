@@ -65,7 +65,7 @@ describe("the Probe of a Backend", () => {
     const declared: Probe = { url: "http://127.0.0.1:8080/health", timeoutMs: 100 };
     const of = (server: Partial<LocalServer>) => probeOf(mlx({ baseURL: url, ...server }));
     expect(of({})).toMatchObject({ value: { url: `${url}/models`, timeoutMs: 2000 } });
-    expect(of({ baseURL: `${url}/` })).toMatchObject({ value: { url: `${url}/models` } });
+    expect(of({ baseURL: `${url}//` })).toMatchObject({ value: { url: `${url}/models` } });
     expect(of({ probe: declared })).toMatchObject({ value: declared });
     expect(of({ probe: false })).toMatchObject({ _tag: "None" });
     expect(probeOf(claude)).toMatchObject({ _tag: "None" });
