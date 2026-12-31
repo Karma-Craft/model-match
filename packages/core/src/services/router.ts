@@ -1,7 +1,9 @@
 import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore } from "effect";
+import type { Band } from "../domain/band.ts";
 import type { ModelRef, Route } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
-import { Classifier } from "../ports/classifier.ts";
+import { isSettled } from "../domain/select.ts";
+import { Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError } from "../ports/host.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
 import { Selection } from "./selection.ts";
@@ -34,6 +36,13 @@ const make = Effect.gen(function* () {
     });
   });
 
+  /** The decision keeps only the error's tag, so the log is where its message is found. */
+  const classifierFallback = (choice: AliasChoice, { _tag, message }: ClassifierError) =>
+    Effect.logWarning(message).pipe(
+      Effect.annotateLogs("cause", _tag),
+      Effect.andThen(fallback(choice, _tag)),
+    );
+
   const decide = Effect.fnUntraced(function* (
     sessionID: string,
     promptText: string,
@@ -44,15 +53,14 @@ const make = Effect.gen(function* () {
     }
     const pool = yield* selection.pool;
     if (!Arr.isReadonlyArrayNonEmpty(pool)) return yield* fallback(choice, "NoCandidates");
+    const routed = (band: Band): RouteDecision =>
+      RouteDecision.Routed({ chosen: selection.select(pool, { band, ...choice }) });
+    // Any Band gives the same Route here.
+    if (isSettled(pool, choice)) return routed("ordinary");
     return yield* classifier.classify(promptText).pipe(
       Effect.matchEffect({
-        onFailure: (error) => fallback(choice, error._tag),
-        onSuccess: ({ band }) =>
-          Effect.sync(() =>
-            RouteDecision.Routed({
-              chosen: selection.select(pool, { band: band.choice, ...choice }),
-            }),
-          ),
+        onFailure: (error) => classifierFallback(choice, error),
+        onSuccess: ({ band }) => Effect.sync(() => routed(band.choice)),
       }),
     );
   });
@@ -71,10 +79,14 @@ const make = Effect.gen(function* () {
     return pinned ? Option.none<RouteDecision>() : Option.some(decision);
   });
 
-  const route = Effect.fn("Router.route")(function* (sessionID: string, promptText: string) {
-    const lock = yield* RcMap.get(locks, sessionID);
-    return yield* Semaphore.withPermit(lock, routeLocked(sessionID, promptText));
-  }, Effect.scoped);
+  const route = Effect.fn("Router.route")(
+    function* (sessionID: string, promptText: string) {
+      const lock = yield* RcMap.get(locks, sessionID);
+      return yield* Semaphore.withPermit(lock, routeLocked(sessionID, promptText));
+    },
+    Effect.scoped,
+    (effect, sessionID) => Effect.annotateLogs(effect, "sessionID", sessionID),
+  );
 
   return { route };
 });

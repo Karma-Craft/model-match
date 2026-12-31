@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Stream } from "effect";
+import { Effect, Layer, Logger, Option, Stream } from "effect";
 import {
   type Backend,
   type Candidate,
@@ -37,7 +37,7 @@ export const routine: Classification = {
   deliverable: Effect.die(new Error("the Deliverable was asked")),
 };
 
-const family: Family = {
+export const family: Family = {
   name: "haiku",
   tier: 2,
   match: "claude-haiku-.*",
@@ -46,19 +46,25 @@ const family: Family = {
   enable: true,
 };
 const backend: Backend = { name: "claude", location: "cloud", families: [family] };
-const candidate: Candidate = { backend, family, providerID: haiku.providerID, id: haiku.id };
+export const candidate: Candidate = {
+  backend,
+  family,
+  providerID: haiku.providerID,
+  id: haiku.id,
+};
 
 /**
- * An in-memory agent with a Router. The Classifier says `routine` and selection answers with Haiku,
- * unless a test says otherwise.
+ * An in-memory agent with a Router. There are two Candidates, the Classifier says `routine` and
+ * selection answers with Haiku, unless a test says otherwise.
  */
 export class Agent {
   readonly sessions = new Map<string, { model: ModelRef | undefined; prompts: number }>();
   readonly classified: string[] = [];
   readonly selections: SelectionRequest[] = [];
   readonly switches: { sessionID: string; ref: ModelRef }[] = [];
+  readonly logs: string[] = [];
   classify: Effect.Effect<Classification, ClassifierError> = Effect.succeed(routine);
-  pool: readonly Candidate[] = [candidate];
+  pool: readonly Candidate[] = [candidate, { ...candidate, id: "claude-haiku-4" }];
   backing: Route | undefined = sonnet;
   switchFails = false;
 
@@ -133,8 +139,10 @@ export class Agent {
           ),
         ),
     });
+    const log = Logger.map(Logger.formatLogFmt, (line) => this.logs.push(line));
     return Router.layer.pipe(
       Layer.provide(Layer.mergeAll(host, classifier, selection, routerAlias)),
+      Layer.merge(Logger.layer([log])),
     );
   }
 }

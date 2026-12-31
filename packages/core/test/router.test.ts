@@ -10,7 +10,7 @@ import {
   resolveCandidates,
 } from "../src/index.ts";
 import { Deferred, Effect, Fiber } from "effect";
-import { Agent, alias, haiku, ownModel, routine, sonnet } from "./agent.ts";
+import { Agent, alias, candidate, family, haiku, ownModel, routine, sonnet } from "./agent.ts";
 import { backend, catalog } from "./pool.ts";
 
 describe("a first prompt on the Router alias", () => {
@@ -61,6 +61,15 @@ describe("when the Classifier fails", () => {
     });
   });
 
+  test("the log says why", async () => {
+    const agent = new Agent();
+    agent.pick("s", alias);
+    agent.classify = Effect.fail(new ClassifierUnavailable({ message: "There is no key in KEY" }));
+    await agent.run(agent.prompt("s"));
+    expect(agent.logs).toEqual([expect.stringContaining("There is no key in KEY")]);
+    expect(agent.logs[0]).toContain("ClassifierUnavailable");
+  });
+
   test("the session is left on the alias if there is no Backing model", async () => {
     const agent = new Agent();
     agent.pick("s", alias);
@@ -96,6 +105,28 @@ test("a Backend whose Families are all left out gives no Candidate to route to",
   expect(await agent.run(agent.prompt("s"))).toEqual(
     RouteDecision.Fallback({ chosen: sonnet, cause: "NoCandidates" }),
   );
+});
+
+describe("with one Candidate", () => {
+  const prompt = async (model: typeof alias, efforts: typeof family.efforts) => {
+    const agent = new Agent();
+    agent.pick("s", model);
+    agent.pool = [{ ...candidate, family: { ...family, efforts } }];
+    const decision = await agent.run(agent.prompt("s"));
+    return { decision, asked: agent.classified.length };
+  };
+  const routed = RouteDecision.Routed({ chosen: haiku });
+
+  test.each([
+    ["the user chose an Effort", { ...alias, variant: "max" }, ["low", "high"]],
+    ["its Family has no Effort but none", alias, ["none"]],
+  ] as const)("nothing is asked when %s", async (_name, model, efforts) => {
+    expect(await prompt(model, efforts)).toEqual({ decision: routed, asked: 0 });
+  });
+
+  test("the Classifier is asked when the Effort is still open", async () => {
+    expect(await prompt(alias, ["none", "low"])).toEqual({ decision: routed, asked: 1 });
+  });
 });
 
 describe("a session that already had user prompts", () => {

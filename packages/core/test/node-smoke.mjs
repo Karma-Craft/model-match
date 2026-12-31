@@ -26,6 +26,7 @@ import {
   effortScale,
   Host,
   HostError,
+  isSettled,
   isTier,
   loadConfig,
   RouteDecision,
@@ -36,6 +37,7 @@ import {
   Selection,
   selectForBand,
   Tier,
+  toRoute,
 } from "../dist/index.js";
 
 assert.equal(isTier(5), true);
@@ -71,7 +73,7 @@ const services = Layer.mergeAll(
   Layer.succeed(Classifier, {
     classify: () => Effect.succeed({ band: { choice: "routine", index: 0, ms: 1 } }),
   }),
-  Layer.succeed(Selection, { pool: Effect.succeed([{}]), select: () => chosen }),
+  Layer.succeed(Selection, { pool: Effect.succeed([{}, {}]), select: () => chosen }),
   Layer.succeed(RouterAlias, {
     read: (ref) => (ref.id === "auto" ? Option.some({}) : Option.none()),
     backingModel: () => Effect.succeed(Option.none()),
@@ -156,6 +158,24 @@ const { candidates } = bandPool(resolveCandidates([claude], catalog));
 const selected = selectForBand(candidates, routing, { band: "routine" });
 assert.deepEqual([selected.candidate.id, selected.effort], ["claude-sonnet-5", "low"]);
 assert.equal(Option.getOrThrow(backingModel(claude, catalog, routing, {})).effort, "high");
+
+assert.equal(isSettled(candidates, {}), false);
+assert.equal(isSettled(candidates, { explicitEffort: "low" }), true);
+
+// The same, in the agent's own names.
+const names = { ...catalog, variantFor: (_backend, effort) => `${effort}-effort` };
+const route = { backend: "claude", providerID: "claude-agent", id: "claude-sonnet-5" };
+assert.deepEqual(toRoute(selected, names), { ...route, variant: "low-effort" });
+const lister = Layer.succeed(Host, { listModels: Effect.succeed(models) });
+const live = Selection.layer({ routing, backends: [claude] }, names).pipe(Layer.provide(lister));
+await Effect.runPromise(
+  Effect.gen(function* () {
+    const selection = yield* Selection;
+    const pool = yield* selection.pool;
+    const hard = { ...route, variant: "high-effort" };
+    assert.deepEqual(selection.select(pool, { band: "hard" }), hard);
+  }).pipe(Effect.provide(live)),
+);
 
 // The config schemas, and the loader with each of its errors.
 const decode = (schema, value) => Schema.decodeUnknownSync(schema)(value);

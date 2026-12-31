@@ -1,3 +1,4 @@
+export * from "./domain/agent-names.ts";
 export * from "./domain/backend.ts";
 export * from "./domain/backing-model.ts";
 export * from "./domain/band.ts";

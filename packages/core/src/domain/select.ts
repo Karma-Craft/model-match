@@ -52,3 +52,15 @@ export const selectForBand = (
   const effort = clamp(explicitEffort ?? bandEfforts[band], allowed);
   return effort === "none" ? { candidate } : { candidate, effort };
 };
+
+/** Whether every Band leads to the same Route, so that there is nothing to ask the Classifier. */
+export const isSettled = (
+  pool: readonly Candidate[],
+  { explicitEffort }: Pick<SelectionRequest, "explicitEffort">,
+): boolean => {
+  const [candidate, ...others] = pool;
+  if (!candidate || others.length > 0) return false;
+  return (
+    explicitEffort !== undefined || candidate.family.efforts.every((effort) => effort === "none")
+  );
+};
