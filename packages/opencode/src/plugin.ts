@@ -133,7 +133,7 @@ const watchRequests = async (ctx: Plugin.Context, providerIDs: readonly string[]
         if (kind !== "compaction" || response.ok) return;
         const headers = new Headers(response.headers);
         headers.delete("content-length");
-        const body = compactionMark + (await response.text());
+        const body = compactionMark + (await response.text().catch(() => ""));
         event.response = new Response(body, { status: response.status, headers });
       },
       { providerID },

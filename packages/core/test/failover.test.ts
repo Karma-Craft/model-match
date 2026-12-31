@@ -155,6 +155,23 @@ describe("another request in flight when the session moved", () => {
     expect(agent.notices).toHaveLength(1);
   });
 
+  test("is sent again at most twice per turn", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        const resend = () => agent.fail("s", { connection: "refused" }, onSonnet);
+        expect([yield* resend(), yield* resend(), yield* resend()]).toEqual([true, true, false]);
+        // The next turn that moves has its own two.
+        yield* TestClock.adjust("600 seconds");
+        yield* agent.prompt("s");
+        yield* agent.fail("s", { status: 401 }, onSonnet);
+        expect(yield* resend()).toBe(true);
+      }),
+    );
+  });
+
   test("is left alone if it is of another model, or the user has picked one", async () => {
     const agent = new OutageAgent();
     await agent.run(

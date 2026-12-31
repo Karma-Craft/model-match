@@ -268,8 +268,11 @@ const make = Effect.gen(function* () {
         (now) => Option.isSome(now) && sameModel(now.value, modelRef(route)),
       );
     if (state.failedOver) {
-      // Another request of the model this turn left is sent again, where the session is now.
-      return state.left?.backend === backend && state.left.id === model && (yield* isOn(from));
+      // Another request of the model this turn left is sent again, where the session is now. Only
+      // twice, as a compaction that passes for one would be sent to that model over and over.
+      const { left } = state;
+      if (left?.backend !== backend || left.id !== model || !(yield* isOn(from))) return false;
+      return left.resends++ < 2;
     }
     // A request of another model says nothing about the session's.
     if (from.backend !== backend || from.id !== model) return false;
@@ -287,7 +290,7 @@ const make = Effect.gen(function* () {
     yield* switchTo(sessionID, to);
     state.moves = [...state.moves, { to, backend, held: failover === true && !!outage }];
     state.failedOver = true;
-    state.left = { backend, id: model };
+    state.left = { backend, id: model, resends: 0 };
     yield* notifyMove("Failover", `A request to ${backend} failed (${kind})`, from, to);
     return true;
   });

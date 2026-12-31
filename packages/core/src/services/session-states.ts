@@ -19,7 +19,7 @@ export interface SessionState {
   /** Whether this turn has had its Failover. */
   failedOver: boolean;
   /** The model this turn's Failover left, which may have other requests in flight. */
-  left?: { readonly backend: string; readonly id: string } | undefined;
+  left?: { readonly backend: string; readonly id: string; resends: number } | undefined;
 }
 
 /** The model the session belongs on now. */
