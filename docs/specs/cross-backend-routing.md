@@ -537,13 +537,13 @@ The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `
 ### Nix module
 
 - The hand-written `nix/module.nix` owns `programs.model-match.{enable, package}`. It writes `xdg.configFile`, the build-time validation derivation and the OpenCode plugin wiring. `package` defaults to the flake's `packages.<system>.default`.
-- The module sets `$schema` in the written config.json to `file://${package}/schema.json`, so `settings` needs no `$schema` (decided 2026-12-24, MIT-240).
+- The module sets `$schema` in the written config.json to `file://${package}/schema.json`, so `settings` needs no `$schema`, and one given there is replaced (decided 2026-12-24, MIT-240).
 - It imports the generated `nix/options.gen.nix`, which types `programs.model-match.settings` as exactly config.json (RFC 42 style).
 - `options.gen.nix` is generated from the JSON Schema by an in-repo generator and committed. `nix flake check` fails if it is stale, and nobody edits it by hand (MIT-116, decision 2 and resolution 1).
 - `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path, the package folder, as the read-only option `programs.model-match.tuiPluginPath` (MIT-124, decision 3). The file is `$XDG_CONFIG_HOME/opencode/plugins/model-match.js`.
 - The module also puts `modelmatch`, and nothing else of the package, on the profile's PATH.
 - Where Nix types can't hold a rule, such as a field that only a local Backend may set, the build-time validation does.
-- A SecretRef `file` is a string option with an absolute-path check, never a Nix `path` and never `readFile`, so a secret never enters the store. `doctor` warns about `/nix/store` paths (decision 9).
+- A SecretRef `file` is a string option that takes only an absolute path outside the Nix store, never a Nix `path` and never `readFile`, so the module never puts a secret in the store. An interpolated path, such as `"${./key}"`, is copied there when Nix evaluates the string, before the option can check it, so the module can only fail the build. In a hand-written config.json a `/nix/store` path is only a `doctor` warning (decision 9).
 - Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v1 artifact, the same bundle an npm package would carry, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
 
 ```nix

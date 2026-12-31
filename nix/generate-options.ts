@@ -93,11 +93,23 @@ const tag = (schema: Schema) => {
   return names.length === 1 && schema.required?.[0] === names[0] ? names[0] : undefined;
 };
 
-/** The one field whose rule JSON Schema does not carry: a SecretRef `file` is an absolute path. */
-const absolutePath = 'types.strMatching "/.*"';
+/**
+ * The one field whose rule JSON Schema does not carry: a SecretRef `file` is an absolute path, and
+ * not one in the Nix store. A string with context refers to the store, and `/. +` normalises `//`,
+ * `.` and `..` before the prefix is compared.
+ */
+const secretPath = `types.addCheck (types.strMatching "/.*") (
+  path: !builtins.hasContext path && !lib.hasPrefix "\${builtins.storeDir}/" (toString (/. + path))
+)
+// {
+  description = "absolute path outside the Nix store";
+}`;
+
+/** Types that have a value with no definition, which would hide that a required field is unset. */
+const emptiable = /^types\.(attrsOf|listOf|submodule)\b/;
 
 const option = (name: string, type: string, required: boolean) =>
-  required
+  required && !emptiable.test(type)
     ? `${attrName(name)} = mkOption { type = ${type}; };`
     : `${attrName(name)} = mkOption { type = types.nullOr (${type}); default = null; };`;
 
@@ -136,7 +148,7 @@ const union = (variants: readonly Schema[]): string => {
     if (tags.every((name) => name !== undefined) && new Set(tags).size === tags.length) {
       const options = variants.map((variant, index) => {
         const name = tags[index] as string;
-        const type = name === "file" ? absolutePath : nixType(variant.properties?.[name] as Schema);
+        const type = name === "file" ? secretPath : nixType(variant.properties?.[name] as Schema);
         return `${attrName(name)} = mkOption { type = ${type}; };`;
       });
       return `types.attrTag { ${options.join("\n")} }`;

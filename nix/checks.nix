@@ -59,6 +59,17 @@ let
   evaluates =
     settings:
     (builtins.tryEval (builtins.seq (configOf (homeWith (minimal settings))).drvPath true)).success;
+  # Paths that are, or lead into, the Nix store, so every user can read the file.
+  storePaths = [
+    "${./checks.nix}"
+    (toString ./checks.nix)
+    (builtins.unsafeDiscardStringContext "${./checks.nix}")
+    # Only the context says that this one comes from the store.
+    (builtins.appendContext "/run/secrets/key" (builtins.getContext "${./checks.nix}"))
+    "${builtins.storeDir}/key"
+    "/${builtins.storeDir}/key"
+    "/run/..${builtins.storeDir}/key"
+  ];
   secretRefs = file: [
     { classifier.key = { inherit file; }; }
     {
@@ -95,6 +106,9 @@ in
     assert lib.all evaluates (secretRefs "/run/secrets/key");
     assert !lib.any evaluates (secretRefs ./checks.nix);
     assert !lib.any evaluates (secretRefs "relative/key");
+    assert lib.all (file: !lib.any evaluates (secretRefs file)) storePaths;
+    # Only looks like a store path.
+    assert lib.all evaluates (secretRefs "${builtins.storeDir}-keys/key");
     assert lib.all (home: !(home.config.xdg.configFile ? ${pluginFile})) without;
     pkgs.runCommand "model-match-home-module"
       {
@@ -102,6 +116,11 @@ in
         # Evaluates the whole home configuration, without building it.
         activation = builtins.unsafeDiscardStringContext example.activationPackage.drvPath;
         without = map configOf without;
+        ownSchema = configOf (
+          homeWith (minimal {
+            "$schema" = "mine";
+          })
+        );
       }
       ''
         config=${configOf example}
@@ -114,10 +133,35 @@ in
           and .backends.mlx.families.qwen.requires.unified == 35
           and ([.. | nulls] | length) == 0
         ' "$config"
+        [[ $(jq -r '."$schema"' "$ownSchema") == "$schema" ]]
 
         cmp ${example.config.xdg.configFile.${pluginFile}.source} ${package}/dist/model-match.js
         test -f ${example.config.programs.model-match.tuiPluginPath}/dist/tui.js
         HOME="$TMPDIR" ${example.config.home.path}/bin/modelmatch --version
+        touch "$out"
+      '';
+
+  # A required field that is left unset is not written as `{}`, so the build fails as it would for a
+  # hand-written config.json without it.
+  home-module-unset =
+    pkgs.runCommand "model-match-home-module-unset"
+      {
+        noBackends = pkgs.testers.testBuildFailure (
+          configOf (homeWith {
+            programs.model-match.enable = true;
+          })
+        );
+        noFamilies = pkgs.testers.testBuildFailure (
+          configOf (
+            homeWith (minimal {
+              backends.claude.location = "cloud";
+            })
+          )
+        );
+      }
+      ''
+        grep -F 'backends' "$noBackends/testBuildFailure.log"
+        grep -F 'backends.claude.families' "$noFamilies/testBuildFailure.log"
         touch "$out"
       '';
 

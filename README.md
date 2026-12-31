@@ -62,7 +62,7 @@ You need what [Manual quick start](#manual-quick-start) lists, with OpenCode and
 
 4. Switch, restart OpenCode and pick "Model Match". If `opencode.json` still lists model-match in `plugins`, as in the manual quick start, remove that entry: the module's file is what loads, and OpenCode reports the entry as `Duplicate plugin ID: model-match`.
 
-The module writes `~/.config/model-match/config.json`, puts `modelmatch` on your PATH and, with `adapters.opencode.enable`, links the server plugin into `~/.config/opencode/plugins/`. The config is checked when it is built, so a bad one fails `switch`. A SecretRef `file` is a string, never a Nix path, so no secret enters the store.
+The module writes `~/.config/model-match/config.json`, puts `modelmatch` on your PATH and, with `adapters.opencode.enable`, links the server plugin into `~/.config/opencode/plugins/`. The config is checked when it is built, so a bad one fails `switch`. A SecretRef `file` must be a string with an absolute path outside the Nix store; anything else fails the build. Never write `"${./key}"`: Nix copies the file into the store, which every user can read, as soon as it evaluates the string, before the module can refuse it.
 
 **Ties are alphabetical.** Where routing breaks a tie by [declaration order](#config-reference), Nix has already sorted your attribute names, so a generated config uses alphabetical order. Set `adapters.opencode.alias.hosts` to choose the Alias host order.
 

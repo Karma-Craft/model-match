@@ -107,7 +107,15 @@ types.submodule {
               type = types.nullOr (
                 types.attrTag {
                   env = mkOption { type = types.str; };
-                  file = mkOption { type = types.strMatching "/.*"; };
+                  file = mkOption {
+                    type =
+                      types.addCheck (types.strMatching "/.*") (
+                        path: !builtins.hasContext path && !lib.hasPrefix "${builtins.storeDir}/" (toString (/. + path))
+                      )
+                      // {
+                        description = "absolute path outside the Nix store";
+                      };
+                  };
                 }
               );
               default = null;
@@ -122,372 +130,389 @@ types.submodule {
       default = null;
     };
     backends = mkOption {
-      type = types.attrsOf (
-        types.submodule {
-          options = {
-            location = mkOption {
-              type = types.enum [
-                "cloud"
-                "local"
-              ];
-            };
-            families = mkOption {
-              type = types.attrsOf (
-                types.submodule {
-                  options = {
-                    tier = mkOption {
-                      type = types.enum [
-                        1
-                        2
-                        3
-                        4
-                        5
-                      ];
-                    };
-                    match = mkOption { type = types.str; };
-                    efforts = mkOption {
-                      type = types.nullOr (
-                        types.listOf (
-                          types.enum [
-                            "none"
-                            "low"
-                            "medium"
-                            "high"
-                            "max"
-                          ]
-                        )
-                      );
-                      default = null;
-                    };
-                    prose = mkOption {
-                      type = types.nullOr (types.bool);
-                      default = null;
-                    };
-                    enable = mkOption {
-                      type = types.nullOr (types.bool);
-                      default = null;
-                    };
-                    requires = mkOption {
-                      type = types.nullOr (types.attrsOf (types.numbers.nonnegative));
-                      default = null;
-                    };
-                  };
-                }
-              );
-            };
-            failureKinds = mkOption {
-              type = types.nullOr (
-                types.submodule {
-                  freeformType = types.attrsOf (
+      type = types.nullOr (
+        types.attrsOf (
+          types.submodule {
+            options = {
+              location = mkOption {
+                type = types.enum [
+                  "cloud"
+                  "local"
+                ];
+              };
+              families = mkOption {
+                type = types.nullOr (
+                  types.attrsOf (
                     types.submodule {
                       options = {
-                        match = mkOption {
-                          type = types.submodule {
-                            options = {
-                              status = mkOption {
-                                type = types.nullOr (types.listOf (types.int));
-                                default = null;
-                              };
-                              message = mkOption {
-                                type = types.nullOr (types.str);
-                                default = null;
-                              };
-                              connection = mkOption {
-                                type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                default = null;
-                              };
-                            };
-                          };
+                        tier = mkOption {
+                          type = types.enum [
+                            1
+                            2
+                            3
+                            4
+                            5
+                          ];
                         };
-                        down = mkOption {
-                          type = types.either (types.enum [
-                            "none"
-                            "untilRecovered"
-                          ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; });
+                        match = mkOption { type = types.str; };
+                        efforts = mkOption {
+                          type = types.nullOr (
+                            types.listOf (
+                              types.enum [
+                                "none"
+                                "low"
+                                "medium"
+                                "high"
+                                "max"
+                              ]
+                            )
+                          );
+                          default = null;
                         };
-                        failover = mkOption { type = types.either (types.bool) (types.enum [ "once" ]); };
+                        prose = mkOption {
+                          type = types.nullOr (types.bool);
+                          default = null;
+                        };
+                        enable = mkOption {
+                          type = types.nullOr (types.bool);
+                          default = null;
+                        };
+                        requires = mkOption {
+                          type = types.nullOr (types.attrsOf (types.numbers.nonnegative));
+                          default = null;
+                        };
                       };
                     }
-                  );
-                  options = {
-                    auth = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            match = mkOption {
-                              type = types.nullOr (
-                                types.submodule {
-                                  options = {
-                                    status = mkOption {
-                                      type = types.nullOr (types.listOf (types.int));
-                                      default = null;
-                                    };
-                                    message = mkOption {
-                                      type = types.nullOr (types.str);
-                                      default = null;
-                                    };
-                                    connection = mkOption {
-                                      type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                      default = null;
-                                    };
-                                  };
-                                }
-                              );
-                              default = null;
-                            };
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                    quota = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            match = mkOption {
-                              type = types.nullOr (
-                                types.submodule {
-                                  options = {
-                                    status = mkOption {
-                                      type = types.nullOr (types.listOf (types.int));
-                                      default = null;
-                                    };
-                                    message = mkOption {
-                                      type = types.nullOr (types.str);
-                                      default = null;
-                                    };
-                                    connection = mkOption {
-                                      type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                      default = null;
-                                    };
-                                  };
-                                }
-                              );
-                              default = null;
-                            };
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                    rate-limit = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            match = mkOption {
-                              type = types.nullOr (
-                                types.submodule {
-                                  options = {
-                                    status = mkOption {
-                                      type = types.nullOr (types.listOf (types.int));
-                                      default = null;
-                                    };
-                                    message = mkOption {
-                                      type = types.nullOr (types.str);
-                                      default = null;
-                                    };
-                                    connection = mkOption {
-                                      type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                      default = null;
-                                    };
-                                  };
-                                }
-                              );
-                              default = null;
-                            };
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                    overloaded = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            match = mkOption {
-                              type = types.nullOr (
-                                types.submodule {
-                                  options = {
-                                    status = mkOption {
-                                      type = types.nullOr (types.listOf (types.int));
-                                      default = null;
-                                    };
-                                    message = mkOption {
-                                      type = types.nullOr (types.str);
-                                      default = null;
-                                    };
-                                    connection = mkOption {
-                                      type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                      default = null;
-                                    };
-                                  };
-                                }
-                              );
-                              default = null;
-                            };
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                    unreachable = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            match = mkOption {
-                              type = types.nullOr (
-                                types.submodule {
-                                  options = {
-                                    status = mkOption {
-                                      type = types.nullOr (types.listOf (types.int));
-                                      default = null;
-                                    };
-                                    message = mkOption {
-                                      type = types.nullOr (types.str);
-                                      default = null;
-                                    };
-                                    connection = mkOption {
-                                      type = types.nullOr (types.listOf (types.enum [ "refused" ]));
-                                      default = null;
-                                    };
-                                  };
-                                }
-                              );
-                              default = null;
-                            };
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                    other = mkOption {
-                      type = types.nullOr (
-                        types.submodule {
-                          options = {
-                            down = mkOption {
-                              type = types.nullOr (
-                                types.either (types.enum [
-                                  "none"
-                                  "untilRecovered"
-                                ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
-                              );
-                              default = null;
-                            };
-                            failover = mkOption {
-                              type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
-                              default = null;
-                            };
-                          };
-                        }
-                      );
-                      default = null;
-                    };
-                  };
-                }
-              );
-              default = null;
-            };
-            api = mkOption {
-              type = types.nullOr (types.enum [ "openai-compatible" ]);
-              default = null;
-            };
-            baseURL = mkOption {
-              type = types.nullOr (types.str);
-              default = null;
-            };
-            probe = mkOption {
-              type = types.nullOr (
-                types.either (types.enum [ false ]) (
+                  )
+                );
+                default = null;
+              };
+              failureKinds = mkOption {
+                type = types.nullOr (
                   types.submodule {
+                    freeformType = types.attrsOf (
+                      types.submodule {
+                        options = {
+                          match = mkOption {
+                            type = types.nullOr (
+                              types.submodule {
+                                options = {
+                                  status = mkOption {
+                                    type = types.nullOr (types.listOf (types.int));
+                                    default = null;
+                                  };
+                                  message = mkOption {
+                                    type = types.nullOr (types.str);
+                                    default = null;
+                                  };
+                                  connection = mkOption {
+                                    type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                    default = null;
+                                  };
+                                };
+                              }
+                            );
+                            default = null;
+                          };
+                          down = mkOption {
+                            type = types.either (types.enum [
+                              "none"
+                              "untilRecovered"
+                            ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; });
+                          };
+                          failover = mkOption { type = types.either (types.bool) (types.enum [ "once" ]); };
+                        };
+                      }
+                    );
                     options = {
-                      url = mkOption { type = types.str; };
-                      timeoutMs = mkOption {
-                        type = types.nullOr (types.ints.between 1 5000);
+                      auth = mkOption {
+                        type = types.nullOr (
+                          types.submodule {
+                            options = {
+                              match = mkOption {
+                                type = types.nullOr (
+                                  types.submodule {
+                                    options = {
+                                      status = mkOption {
+                                        type = types.nullOr (types.listOf (types.int));
+                                        default = null;
+                                      };
+                                      message = mkOption {
+                                        type = types.nullOr (types.str);
+                                        default = null;
+                                      };
+                                      connection = mkOption {
+                                        type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                        default = null;
+                                      };
+                                    };
+                                  }
+                                );
+                                default = null;
+                              };
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
+                          }
+                        );
                         default = null;
                       };
-                      bearer = mkOption {
+                      quota = mkOption {
                         type = types.nullOr (
-                          types.attrTag {
-                            env = mkOption { type = types.str; };
-                            file = mkOption { type = types.strMatching "/.*"; };
+                          types.submodule {
+                            options = {
+                              match = mkOption {
+                                type = types.nullOr (
+                                  types.submodule {
+                                    options = {
+                                      status = mkOption {
+                                        type = types.nullOr (types.listOf (types.int));
+                                        default = null;
+                                      };
+                                      message = mkOption {
+                                        type = types.nullOr (types.str);
+                                        default = null;
+                                      };
+                                      connection = mkOption {
+                                        type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                        default = null;
+                                      };
+                                    };
+                                  }
+                                );
+                                default = null;
+                              };
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
+                          }
+                        );
+                        default = null;
+                      };
+                      rate-limit = mkOption {
+                        type = types.nullOr (
+                          types.submodule {
+                            options = {
+                              match = mkOption {
+                                type = types.nullOr (
+                                  types.submodule {
+                                    options = {
+                                      status = mkOption {
+                                        type = types.nullOr (types.listOf (types.int));
+                                        default = null;
+                                      };
+                                      message = mkOption {
+                                        type = types.nullOr (types.str);
+                                        default = null;
+                                      };
+                                      connection = mkOption {
+                                        type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                        default = null;
+                                      };
+                                    };
+                                  }
+                                );
+                                default = null;
+                              };
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
+                          }
+                        );
+                        default = null;
+                      };
+                      overloaded = mkOption {
+                        type = types.nullOr (
+                          types.submodule {
+                            options = {
+                              match = mkOption {
+                                type = types.nullOr (
+                                  types.submodule {
+                                    options = {
+                                      status = mkOption {
+                                        type = types.nullOr (types.listOf (types.int));
+                                        default = null;
+                                      };
+                                      message = mkOption {
+                                        type = types.nullOr (types.str);
+                                        default = null;
+                                      };
+                                      connection = mkOption {
+                                        type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                        default = null;
+                                      };
+                                    };
+                                  }
+                                );
+                                default = null;
+                              };
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
+                          }
+                        );
+                        default = null;
+                      };
+                      unreachable = mkOption {
+                        type = types.nullOr (
+                          types.submodule {
+                            options = {
+                              match = mkOption {
+                                type = types.nullOr (
+                                  types.submodule {
+                                    options = {
+                                      status = mkOption {
+                                        type = types.nullOr (types.listOf (types.int));
+                                        default = null;
+                                      };
+                                      message = mkOption {
+                                        type = types.nullOr (types.str);
+                                        default = null;
+                                      };
+                                      connection = mkOption {
+                                        type = types.nullOr (types.listOf (types.enum [ "refused" ]));
+                                        default = null;
+                                      };
+                                    };
+                                  }
+                                );
+                                default = null;
+                              };
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
+                          }
+                        );
+                        default = null;
+                      };
+                      other = mkOption {
+                        type = types.nullOr (
+                          types.submodule {
+                            options = {
+                              down = mkOption {
+                                type = types.nullOr (
+                                  types.either (types.enum [
+                                    "none"
+                                    "untilRecovered"
+                                  ]) (types.attrTag { cooldownSeconds = mkOption { type = types.ints.positive; }; })
+                                );
+                                default = null;
+                              };
+                              failover = mkOption {
+                                type = types.nullOr (types.either (types.bool) (types.enum [ "once" ]));
+                                default = null;
+                              };
+                            };
                           }
                         );
                         default = null;
                       };
                     };
                   }
-                )
-              );
-              default = null;
+                );
+                default = null;
+              };
+              api = mkOption {
+                type = types.nullOr (types.enum [ "openai-compatible" ]);
+                default = null;
+              };
+              baseURL = mkOption {
+                type = types.nullOr (types.str);
+                default = null;
+              };
+              probe = mkOption {
+                type = types.nullOr (
+                  types.either (types.enum [ false ]) (
+                    types.submodule {
+                      options = {
+                        url = mkOption { type = types.str; };
+                        timeoutMs = mkOption {
+                          type = types.nullOr (types.ints.between 1 5000);
+                          default = null;
+                        };
+                        bearer = mkOption {
+                          type = types.nullOr (
+                            types.attrTag {
+                              env = mkOption { type = types.str; };
+                              file = mkOption {
+                                type =
+                                  types.addCheck (types.strMatching "/.*") (
+                                    path: !builtins.hasContext path && !lib.hasPrefix "${builtins.storeDir}/" (toString (/. + path))
+                                  )
+                                  // {
+                                    description = "absolute path outside the Nix store";
+                                  };
+                              };
+                            }
+                          );
+                          default = null;
+                        };
+                      };
+                    }
+                  )
+                );
+                default = null;
+              };
             };
-          };
-        }
+          }
+        )
       );
+      default = null;
     };
     adapters = mkOption {
       type = types.nullOr (
