@@ -9,16 +9,23 @@
   "rangeStrategy": "pin",
   "nix": { "enabled": true },
   "lockFileMaintenance": { "enabled": true },
+  "vulnerabilityAlerts": {
+    "commitMessageTopic": "vulnerable dependency",
+    "commitMessageExtra": "",
+    "commitMessageSuffix": ""
+  },
   "packageRules": [
     {
       "description": "Group npm updates, which also keeps commit subjects short",
       "matchManagers": ["bun"],
-      "groupName": "npm packages"
+      "groupName": "npm packages",
+      "groupSingleUpdates": true
     },
     {
       "description": "Group action updates, which also keeps commit subjects short",
       "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions"
+      "groupName": "GitHub Actions",
+      "groupSingleUpdates": true
     },
     {
       "description": "These follow the OpenCode release and the Nix dev shell, so they are moved by hand (AGENTS.md)",
@@ -28,6 +35,8 @@
     {
       "description": "A flake.lock update can move tools that npm pins follow",
       "matchManagers": ["nix"],
+      "groupName": "flake inputs",
+      "groupSingleUpdates": true,
       "prBodyNotes": [
         "Before merging, check that `@types/bun`, the `biome.json` `$schema`, `effect` and `@opencode/plugin` still match the dev shell (see AGENTS.md)."
       ]

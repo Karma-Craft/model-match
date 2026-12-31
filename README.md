@@ -10,9 +10,13 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | --- | --- |
 | Server plugin with the Router alias | Local Backends, and Admission by free memory |
 | Routing across cloud Backends by difficulty Band and Tier | Failover, Divert and Recovery |
-| Effort per Band, or the one you pick on the alias | `bias` other than `balanced`, and routing documents to Prose Families |
-| Fallback when the Classifier can't answer | Decision log, TUI plugin and `modelmatch` CLI |
-| Strict config validation | Home Manager module, flake package and presets |
+| Effort per Band, or the one you pick on the alias | Decision log, TUI plugin and `modelmatch` CLI |
+| `bias`: `balanced` and `best` | Home Manager module, flake package and presets |
+| Prose Families for document tasks | |
+| Fallback when the Classifier can't answer | |
+| Strict config validation | |
+
+`prefer-local` is accepted, but [matches `balanced`](#bias-and-prose-families) until local Backends exist.
 
 ## Home Manager quick start
 
@@ -81,7 +85,7 @@ The file is `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `$schema` | none | Editor hint. The router never reads it. |
-| `routing.bias` | `"balanced"` | `prefer-local`, `balanced` or `best`. Every value behaves as `balanced` today. |
+| `routing.bias` | `"balanced"` | `prefer-local`, `balanced` or `best`. See [Bias and Prose Families](#bias-and-prose-families). |
 | `routing.bands` | `{ "routine": 2, "ordinary": 4, "hard": 5 }` | Target Tier of each Band. |
 | `routing.disabledEfforts` | `[]` | Efforts never used. |
 | `classifier.url` | `"http://127.0.0.1:18791"` | Loopback origin, without a path. |
@@ -92,7 +96,7 @@ The file is `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model
 | `backends.<name>.families.<family>.tier` | required | 1 to 5, 5 most capable. |
 | `….families.<family>.match` | required | Regular expression matching a whole model ID. The newest match is used. |
 | `….families.<family>.efforts` | `["none"]` | Any of `none`, `low`, `medium`, `high`, `max`. Each except `none` must match a variant OpenCode lists for the model. |
-| `….families.<family>.prose` | `false` | Marks a Prose Family. It is left out of routing today. |
+| `….families.<family>.prose` | `false` | Marks a Prose Family. See [Bias and Prose Families](#bias-and-prose-families). |
 | `….families.<family>.enable` | `true` | `false` removes the Family. |
 | `adapters.opencode.enable` | required in the section | Turns the plugin on. |
 | `adapters.opencode.providers` | Backend name | OpenCode provider ID of each Backend. |
@@ -100,6 +104,16 @@ The file is `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model
 | `adapters.opencode.alias.hosts` | `[]` | Backends tried first as the Alias host, then the rest in declaration order. |
 | `adapters.opencode.decisionLog.enable` | `true` | Accepted, but no log is written yet. |
 | `adapters.opencode.decisionLog.promptText` | `false` | Accepted, but no log is written yet. |
+
+### Bias and Prose Families
+
+The [Selection rule](docs/specs/cross-backend-routing.md#selection-rule) picks a model for the Tier that `routing.bands` gives the task's Band:
+
+- `balanced` picks the lowest Tier at or above that target, or else the highest Tier below it.
+- `best` picks the highest Tier, whatever the Band. The Band still sets the Effort.
+- `prefer-local` picks the same as `balanced` for now, because there are no local Backends yet.
+
+A Prose Family serves only document tasks: those whose result is a document written for people, such as a README or guide. `bias` applies among the Prose Families as it does elsewhere. Other tasks skip them, and with no Prose Family available, documents route like other tasks. If the Classifier gives a Band but can't say whether the task is a document, the session routes like other tasks. The Backing model is never a Prose Family, and is always the `balanced` pick.
 
 The spec also defines `reserve`, local Backend fields (`api`, `baseURL`, `probe`), `requires` and `failureKinds`. They are planned, and today they make the config invalid.
 
