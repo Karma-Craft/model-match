@@ -45,5 +45,7 @@ jobs:
         run: nix develop .#ci -c bun ci/scripts/test.ts
       - name: Run the core bundle under Node
         run: nix develop .#ci -c bun ci/scripts/node-smoke.ts
+      - name: Check the installed package
+        run: nix develop .#ci -c bun ci/scripts/package-smoke.ts
       - name: Check the flake
         run: nix develop .#ci -c bun ci/scripts/flake-check.ts

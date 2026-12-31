@@ -1,5 +1,7 @@
 node_modules/
 dist/
+/schema.json
+*.tgz
 result
 result-*
 .direnv/

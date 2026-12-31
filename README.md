@@ -26,27 +26,20 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 ## Home Manager quick start
 
-**Not available yet.** The flake exports `homeModules.default`, but it is an empty placeholder with no `programs.model-match` options, and there is no flake package. The [spec](docs/specs/cross-backend-routing.md#nix-module) shows the planned module. Until then, install the plugin by hand.
+**Not available yet.** The flake exports `homeModules.default`, but it is an empty placeholder with no `programs.model-match` options. The [spec](docs/specs/cross-backend-routing.md#nix-module) shows the planned module. Until then, install the plugin by hand.
 
 ## Manual quick start
 
 You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set up, and a Classifier service (see below). model-match is not published to npm.
 
-1. Build the plugin from a checkout:
+1. Build the package:
 
    ```sh
-   git clone https://github.com/Karma-Craft/model-match
-   cd model-match
-   nix develop .#ci -c bun ci/scripts/install.ts
-   nix develop .#ci -c bun -e 'await (await import("./packages/opencode/build.ts")).buildPlugin("dist")'
+   nix build --out-link ~/.local/share/model-match/package github:Karma-Craft/model-match
    ```
 
-2. Copy it into OpenCode's plugins directory:
-
-   ```sh
-   mkdir -p ~/.config/opencode/plugins
-   cp dist/model-match.js ~/.config/opencode/plugins/
-   ```
+2. List that folder, as an absolute path, in `~/.config/opencode/opencode.json`. The entry is `"plugins": ["/absolute/path/to/.local/share/model-match/package"]`. It loads the server plugin and the [TUI plugin](packages/opencode/README.md#tui-plugin). A TUI on another machine than its server needs the folder in its own `cli.json` too.
+   If you copied `model-match.js` into OpenCode's plugins directory before, remove it.
 
 3. Write `~/.config/model-match/config.json`. Set `providers` to your OpenCode provider ID, and each `match` to model IDs that provider lists (`opencode models`):
 
@@ -86,10 +79,10 @@ The Classifier is a local decision service that model-match does not ship or sta
 
 ## CLI
 
-`modelmatch` shows what routing would do, without asking an LLM or changing a session. It is not packaged yet, so run it from a checkout:
+`modelmatch` shows what routing would do, without asking an LLM or changing a session. The package has it:
 
 ```sh
-nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
+~/.local/share/model-match/package/bin/modelmatch resolve --band hard
 ```
 
 The commands are `resolve`, `backends`, `doctor`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) and runs each [Probe](#probes) on the machine it runs on. It sees none of the plugin's requests, so it never shows a Down Backend, a resident model or a Failover.
