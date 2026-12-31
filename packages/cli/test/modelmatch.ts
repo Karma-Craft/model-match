@@ -1,5 +1,5 @@
 import { onTestFinished } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -44,7 +44,8 @@ export const models = [
  * this home, so no test reads the user's config or asks the user's OpenCode.
  */
 export const makeHome = async (written: unknown = config) => {
-  const home = await mkdtemp(join(tmpdir(), "model-match-cli-"));
+  // The real path, as the CLI sees its own directory: macOS reaches the temporary one by a link.
+  const home = await realpath(await mkdtemp(join(tmpdir(), "model-match-cli-")));
   onTestFinished(() => rm(home, { recursive: true, force: true }));
   const write = async (name: string, text: string, mode = 0o644) => {
     const path = join(home, name);
