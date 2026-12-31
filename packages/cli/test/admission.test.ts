@@ -4,6 +4,7 @@ import { Resources, type Snapshot } from "@model-match/core";
 import { Effect } from "effect";
 import { backends, resolve } from "../src/commands.ts";
 import type { BackendsData, ResolveData } from "../src/envelope.ts";
+import { renderData } from "../src/text.ts";
 import { config, makeHome } from "./modelmatch.ts";
 
 /** The config with a local Family that requires these, and a Reserve. */
@@ -70,6 +71,20 @@ test("resolve says what a local Family that doesn't fit is missing", async () =>
   expect(route?.family).toBe("sonnet");
   expect(candidates.map(({ family }) => family)).toEqual(["haiku", "sonnet"]);
   expect(rejected).toContainEqual({ backend: "mlx", family: "qwen", tier: 4, ...missing });
+});
+
+test.each([
+  [{ need: 35, available: 34.96, reserve: 0 }, "need 35, available 34.9, Reserve 0"],
+  [{ need: 35.01, available: 47, reserve: 12.04 }, "need 35.1, available 47, Reserve 12.1"],
+  // An amount with one decimal is left as it is.
+  [{ need: 1.1, available: 0.7, reserve: 0.3 }, "need 1.1, available 0.7, Reserve 0.3"],
+])("the text never rounds a miss into a fit: %o", (amounts, expected) => {
+  const data: ResolveData = {
+    request: { band: "ordinary", deliverable: "change", bias: "balanced", tier: 4 },
+    candidates: [],
+    rejected: [{ backend: "mlx", family: "qwen", tier: 4, ...missing, ...amounts }],
+  };
+  expect(renderData("resolve", data)).toContain(expected);
 });
 
 test("backends gives the reason in place of the Candidate", async () => {

@@ -148,6 +148,32 @@ describe("Linux without a GPU that amdgpu drives", () => {
     expect(snapshot.ram).toEqual(ram(6, 8));
   });
 
+  const limit = (path: string, max: number, used: number) =>
+    level(path, `${max * GiB}`, used * GiB);
+  test.each([
+    [
+      "its own is tighter",
+      limit("/user.slice/app.scope", 4, 1),
+      limit("/user.slice", 16, 2),
+      ram(3, 4),
+    ],
+    [
+      "one above is tighter",
+      limit("/user.slice/app.scope", 16, 2),
+      limit("/user.slice", 4, 1),
+      ram(3, 4),
+    ],
+    // What is left and the size are each the least of any level.
+    [
+      "its own has less left",
+      limit("/user.slice/app.scope", 16, 14),
+      limit("/user.slice", 8, 1),
+      ram(2, 8),
+    ],
+  ])("reads the tightest of two cgroup limits, when %s", async (_name, own, above, expected) => {
+    expect((await cpuOnly({ ...own, ...above })).ram).toEqual(expected);
+  });
+
   test("reads no more than the machine has, under a generous limit", async () => {
     const snapshot = await cpuOnly(level("", `${64 * GiB}`, GiB));
     expect(snapshot.ram).toEqual(ram(20, 32));
@@ -188,6 +214,21 @@ describe("cpu", () => {
     ["more load than cores", "200000 100000", 2.5, cores(0, 2)],
   ])("counts the usable cores less the load, with %s", async (_name, cpuMax, load, expected) => {
     expect((await linux(cpuMax, load)).cpu).toEqual(expected);
+  });
+
+  test.each([
+    ["its own is tighter", "200000 100000", "600000 100000"],
+    ["one above is tighter", "600000 100000", "200000 100000"],
+  ])("takes the tightest of two cgroup quotas, when %s", async (_name, own, above) => {
+    const snapshot = await read({
+      platform: "linux",
+      files: {
+        "/proc/self/cgroup": "0::/user.slice/app.scope\n",
+        "/sys/fs/cgroup/user.slice/app.scope/cpu.max": `${own}\n`,
+        "/sys/fs/cgroup/user.slice/cpu.max": `${above}\n`,
+      },
+    });
+    expect(snapshot.cpu).toEqual(cores(2, 2));
   });
 
   test("is read on macOS too", async () => {

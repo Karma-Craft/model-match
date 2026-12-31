@@ -1,7 +1,14 @@
 import type { BackendsData, CliError, ResolveData, SchemaData, Warning } from "./envelope.ts";
 
-/** At most one decimal. */
-const rounded = (amount: number) => Number(amount.toFixed(1));
+// At most one decimal, and never to the other side of the amount: a rejection must not read as a fit.
+const roundedDown = (amount: number) => {
+  const near = Number(amount.toFixed(1));
+  return near > amount ? Number((near - 0.1).toFixed(1)) : near;
+};
+const roundedUp = (amount: number) => {
+  const near = Number(amount.toFixed(1));
+  return near < amount ? Number((near + 0.1).toFixed(1)) : near;
+};
 
 type Rejected = ResolveData["rejected"][number];
 
@@ -11,7 +18,7 @@ const why = ({ reason, resource, need, available, reserve }: Partial<Rejected>) 
   if (need === undefined || available === undefined || reserve === undefined) {
     return `${reason} (${resource})`;
   }
-  const amounts = `need ${rounded(need)}, available ${rounded(available)}, Reserve ${rounded(reserve)}`;
+  const amounts = `need ${roundedUp(need)}, available ${roundedDown(available)}, Reserve ${roundedUp(reserve)}`;
   return `${reason} (${resource}: ${amounts})`;
 };
 

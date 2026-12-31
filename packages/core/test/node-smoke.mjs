@@ -151,7 +151,15 @@ await Effect.runPromise(
 );
 assert.equal(Option.getOrThrow(shortfall({ disk: 1 }, free, {})).reason, "resource-unreadable");
 const read = (layer) => Effect.runPromise(Resources.use((r) => r.read).pipe(Effect.provide(layer)));
-assert.ok((await read(liveResources)).cpu.total > 0);
+const machine = await read(liveResources);
+assert.ok(machine.cpu.total > 0);
+// Only a Mac can show that its reader understands the real output of `sysctl` and `vm_stat`.
+if (process.platform === "darwin") {
+  const { unified } = machine;
+  assert.ok(unified, "unified memory is unreadable");
+  assert.ok(unified.total > 0 && unified.available > 0, JSON.stringify(unified));
+  assert.ok(unified.available <= unified.total, JSON.stringify(unified));
+}
 assert.deepEqual(liveReaders, [readUnified, readLinuxMemory, readCpu]);
 // On a system where every reading fails, only the cores are left.
 const fails = () => Promise.reject(new Error("unreadable"));
