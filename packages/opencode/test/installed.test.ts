@@ -56,8 +56,6 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
     const sessionID = await opencode.session(alias);
     const tui = await startTui(opencode, sessionID, folder);
     const answered = await opencode.prompt(sessionID, "Fix the typo");
-    if (answered.length === 0)
-      console.log(JSON.stringify(await opencode.messages(sessionID)), opencode.log());
     expect(answered).toMatchObject([{ model: "claude-haiku-4-5", effort: "low" }]);
     await tui.shows("claude-agent/claude-haiku-4-5 (low)");
     expect(opencode.classifier.requests).toHaveLength(1);
