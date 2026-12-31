@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "command": "config validate",
+  "status": "ok",
+  "data": {
+    "path": "<home>/config/model-match/config.json",
+    "valid": true
+  },
+  "errors": [],
+  "warnings": []
+}

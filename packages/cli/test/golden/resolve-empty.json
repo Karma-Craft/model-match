@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "command": "resolve",
+  "status": "error",
+  "data": {
+    "request": {
+      "band": "ordinary",
+      "deliverable": "change",
+      "bias": "balanced",
+      "tier": 4
+    },
+    "candidates": [],
+    "rejected": [
+      {
+        "backend": "claude",
+        "family": "haiku",
+        "reason": "not-in-agent-catalog",
+        "tier": 2
+      },
+      {
+        "backend": "claude",
+        "family": "sonnet",
+        "reason": "not-in-agent-catalog",
+        "tier": 4
+      },
+      {
+        "backend": "claude",
+        "family": "opus",
+        "reason": "disabled",
+        "tier": 5
+      },
+      {
+        "backend": "claude",
+        "family": "fable",
+        "reason": "not-in-agent-catalog",
+        "tier": 4
+      },
+      {
+        "backend": "mlx",
+        "family": "qwen",
+        "reason": "not-in-agent-catalog",
+        "tier": 3
+      }
+    ]
+  },
+  "errors": [
+    {
+      "code": "no-admissible-backend",
+      "message": "No Family of any Backend can take a Route",
+      "exit_code": 3,
+      "retryable": true,
+      "hint": "See rejected[] for the reason of each Family"
+    }
+  ],
+  "warnings": []
+}

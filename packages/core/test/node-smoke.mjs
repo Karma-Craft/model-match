@@ -39,6 +39,7 @@ import {
   isSettled,
   isTier,
   loadConfig,
+  poolFor,
   RouteDecision,
   Router,
   RouterAlias,
@@ -204,6 +205,7 @@ const selected = selectForBand(candidates, routing, { band: "routine" });
 assert.deepEqual([selected.candidate.id, selected.effort], ["claude-sonnet-5", "low"]);
 assert.equal(Option.getOrThrow(backingModel(claude, catalog, routing, {})).effort, "high");
 
+assert.equal(poolFor(candidates, [], "document"), candidates);
 assert.equal(isSettled(candidates, {}, []), false);
 assert.equal(isSettled(candidates, { explicitEffort: "low" }, []), true);
 

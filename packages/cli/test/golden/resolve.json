@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "command": "resolve",
+  "status": "ok",
+  "data": {
+    "request": {
+      "band": "ordinary",
+      "deliverable": "change",
+      "bias": "balanced",
+      "tier": 4
+    },
+    "route": {
+      "backend": "claude",
+      "family": "sonnet",
+      "providerID": "claude-agent",
+      "id": "claude-sonnet-5",
+      "variant": "medium",
+      "tier": 4,
+      "effort": "medium"
+    },
+    "candidates": [
+      {
+        "backend": "claude",
+        "family": "haiku",
+        "providerID": "claude-agent",
+        "id": "claude-haiku-4-5",
+        "location": "cloud",
+        "tier": 2,
+        "prose": false
+      },
+      {
+        "backend": "claude",
+        "family": "sonnet",
+        "providerID": "claude-agent",
+        "id": "claude-sonnet-5",
+        "location": "cloud",
+        "tier": 4,
+        "prose": false
+      },
+      {
+        "backend": "mlx",
+        "family": "qwen",
+        "providerID": "mlx",
+        "id": "org/Qwen4-35B",
+        "location": "local",
+        "tier": 3,
+        "prose": false
+      }
+    ],
+    "rejected": [
+      {
+        "backend": "claude",
+        "family": "opus",
+        "reason": "disabled",
+        "tier": 5
+      },
+      {
+        "backend": "claude",
+        "family": "fable",
+        "reason": "prose",
+        "tier": 4
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}

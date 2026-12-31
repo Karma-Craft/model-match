@@ -1,0 +1,1308 @@
+{
+  "schemaVersion": 1,
+  "command": "schema",
+  "status": "ok",
+  "data": {
+    "commandTree": {
+      "name": "modelmatch",
+      "description": "Routes coding-agent sessions across local and cloud Backends. Read-only.",
+      "flags": [],
+      "globalFlags": [
+        {
+          "name": "help",
+          "aliases": ["-h"],
+          "type": "boolean",
+          "description": "Show help information",
+          "required": false
+        },
+        {
+          "name": "version",
+          "aliases": ["-v"],
+          "type": "boolean",
+          "description": "Show version information",
+          "required": false
+        },
+        {
+          "name": "output",
+          "aliases": [],
+          "type": "choice",
+          "description": "Output mode: text or json (choices: text, json)",
+          "required": false
+        },
+        {
+          "name": "json",
+          "aliases": [],
+          "type": "boolean",
+          "description": "Short for --output json; --no-json for text",
+          "required": false
+        }
+      ],
+      "examples": [
+        {
+          "command": "modelmatch resolve",
+          "description": "Show the Route that would be picked"
+        },
+        {
+          "command": "modelmatch config validate",
+          "description": "Check the config"
+        }
+      ],
+      "subcommands": [
+        {
+          "name": "resolve",
+          "description": "Show the Route that would be picked",
+          "flags": [
+            {
+              "name": "band",
+              "aliases": [],
+              "type": "choice",
+              "description": "The task's Band (default ordinary): routine, ordinary, hard (choices: routine, ordinary, hard)",
+              "required": false
+            },
+            {
+              "name": "deliverable",
+              "aliases": [],
+              "type": "choice",
+              "description": "What the task produces (default change): change, answer, document (choices: change, answer, document)",
+              "required": false
+            },
+            {
+              "name": "bias",
+              "aliases": [],
+              "type": "choice",
+              "description": "Try another Bias than the config's: prefer-local, balanced, best (choices: prefer-local, balanced, best)",
+              "required": false
+            },
+            {
+              "name": "tier",
+              "aliases": [],
+              "type": "choice",
+              "description": "A target Tier, 1-5, instead of the Band's (choices: 1, 2, 3, 4, 5)",
+              "required": false
+            },
+            {
+              "name": "effort",
+              "aliases": [],
+              "type": "choice",
+              "description": "An Effort, as if chosen on the Router alias: none, low, medium, high, max (choices: none, low, medium, high, max)",
+              "required": false
+            },
+            {
+              "name": "models",
+              "aliases": [],
+              "type": "string",
+              "description": "A file of providerID/modelID lines to use instead of `opencode models`, or - for stdin",
+              "required": false
+            }
+          ],
+          "examples": [
+            {
+              "command": "modelmatch resolve",
+              "description": "The Route of an ordinary task"
+            },
+            {
+              "command": "modelmatch resolve --band hard --bias best",
+              "description": "Try a Band and a Bias"
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "name": "backends",
+          "description": "List the Backends, their Families, Candidates and Backing models",
+          "flags": [
+            {
+              "name": "models",
+              "aliases": [],
+              "type": "string",
+              "description": "A file of providerID/modelID lines to use instead of `opencode models`, or - for stdin",
+              "required": false
+            }
+          ],
+          "examples": [
+            {
+              "command": "modelmatch backends",
+              "description": "With the agent's own model list"
+            },
+            {
+              "command": "modelmatch backends --models models.txt --json",
+              "description": "Offline, as JSON"
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "name": "schema",
+          "description": "Print the commands, their output schemas and the agent detection rule",
+          "flags": [],
+          "examples": [
+            {
+              "command": "modelmatch schema",
+              "description": "Everything, as JSON"
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "name": "config",
+          "description": "Work with config.json",
+          "flags": [],
+          "examples": [
+            {
+              "command": "modelmatch config validate",
+              "description": "Check the config"
+            }
+          ],
+          "subcommands": [
+            {
+              "name": "validate",
+              "description": "Check a config file, offline",
+              "flags": [
+                {
+                  "name": "file",
+                  "aliases": [],
+                  "type": "string",
+                  "description": "The config to check, instead of the usual one",
+                  "required": false
+                }
+              ],
+              "examples": [
+                {
+                  "command": "modelmatch config validate",
+                  "description": "The config that would be used"
+                },
+                {
+                  "command": "modelmatch config validate --file config.json",
+                  "description": "Another file"
+                }
+              ],
+              "subcommands": []
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "resolve": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["resolve"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "band": {
+                        "type": "string",
+                        "enum": ["routine", "ordinary", "hard"]
+                      },
+                      "deliverable": {
+                        "type": "string",
+                        "enum": ["change", "answer", "document"]
+                      },
+                      "bias": {
+                        "type": "string",
+                        "enum": ["prefer-local", "balanced", "best"]
+                      },
+                      "tier": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "effort": {
+                        "type": "string",
+                        "enum": ["none", "low", "medium", "high", "max"]
+                      }
+                    },
+                    "required": ["band", "deliverable", "bias", "tier"],
+                    "additionalProperties": false
+                  },
+                  "route": {
+                    "type": "object",
+                    "properties": {
+                      "backend": {
+                        "type": "string"
+                      },
+                      "family": {
+                        "type": "string"
+                      },
+                      "providerID": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "tier": {
+                        "type": "number",
+                        "enum": [1, 2, 3, 4, 5]
+                      },
+                      "effort": {
+                        "type": "string",
+                        "enum": ["none", "low", "medium", "high", "max"]
+                      },
+                      "variant": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["backend", "family", "providerID", "id", "tier"],
+                    "additionalProperties": false
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "backend": {
+                          "type": "string"
+                        },
+                        "family": {
+                          "type": "string"
+                        },
+                        "providerID": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": "string",
+                          "enum": ["local", "cloud"]
+                        },
+                        "tier": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "prose": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "backend",
+                        "family",
+                        "providerID",
+                        "id",
+                        "location",
+                        "tier",
+                        "prose"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "rejected": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "backend": {
+                          "type": "string"
+                        },
+                        "family": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "disabled",
+                            "not-in-agent-catalog",
+                            "catalog-unavailable",
+                            "prose"
+                          ]
+                        },
+                        "tier": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        }
+                      },
+                      "required": ["backend", "family", "reason", "tier"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["request", "candidates", "rejected"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "backends": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["backends"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "backends": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": "string",
+                          "enum": ["local", "cloud"]
+                        },
+                        "providerID": {
+                          "type": "string"
+                        },
+                        "families": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "tier": {
+                                "type": "number",
+                                "enum": [1, 2, 3, 4, 5]
+                              },
+                              "efforts": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["none", "low", "medium", "high", "max"]
+                                }
+                              },
+                              "prose": {
+                                "type": "boolean"
+                              },
+                              "enable": {
+                                "type": "boolean"
+                              },
+                              "candidate": {
+                                "type": "object",
+                                "properties": {
+                                  "providerID": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["providerID", "id"],
+                                "additionalProperties": false
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "disabled",
+                                  "not-in-agent-catalog",
+                                  "catalog-unavailable",
+                                  "prose"
+                                ]
+                              }
+                            },
+                            "required": ["name", "tier", "efforts", "prose", "enable"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "backingModel": {
+                          "type": "object",
+                          "properties": {
+                            "providerID": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "variant": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["providerID", "id"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["name", "location", "providerID", "families"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["backends"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["schema"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "commandTree": {
+                    "$ref": "#/$defs/CommandNode"
+                  },
+                  "outputs": {
+                    "type": "object"
+                  },
+                  "agentDetection": {
+                    "type": "object",
+                    "properties": {
+                      "order": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "markers": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "unsetValues": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": ["order", "markers", "unsetValues"],
+                    "additionalProperties": false
+                  },
+                  "exitCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "meaning": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["code", "meaning"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["commandTree", "outputs", "agentDetection", "exitCodes"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {
+          "CommandNode": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "flags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "aliases": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["name", "aliases", "type", "required"],
+                  "additionalProperties": false
+                }
+              },
+              "globalFlags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "aliases": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["name", "aliases", "type", "required"],
+                  "additionalProperties": false
+                }
+              },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "command": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["command"],
+                  "additionalProperties": false
+                }
+              },
+              "subcommands": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CommandNode"
+                }
+              }
+            },
+            "required": ["name", "description", "flags", "examples", "subcommands"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "config validate": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["config validate"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "enum": [true]
+                  }
+                },
+                "required": ["path", "valid"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "config": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["config"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "modelmatch": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["modelmatch"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "help": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["help"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  },
+                  "help": {
+                    "type": "string"
+                  }
+                },
+                "required": ["command", "help"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "version": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["version"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": ["name", "version"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["config-warning", "catalog-unavailable"]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      }
+    },
+    "agentDetection": {
+      "order": ["--output", "--json/--no-json", "environment markers", "stdout is a TTY"],
+      "markers": ["AGENT", "CLAUDECODE", "CI", "AI_AGENT"],
+      "unsetValues": ["", "0", "false", "no", "off"]
+    },
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "ok"
+      },
+      {
+        "code": 1,
+        "meaning": "a check failed, or an unexpected error"
+      },
+      {
+        "code": 2,
+        "meaning": "usage or config error"
+      },
+      {
+        "code": 3,
+        "meaning": "resolve found no admissible Backend"
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}

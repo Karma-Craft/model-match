@@ -5,7 +5,15 @@
   "license": "MIT",
   "type": "module",
   "exports": "./src/index.ts",
+  "bin": {
+    "modelmatch": "./src/main.ts"
+  },
   "dependencies": {
-    "@model-match/core": "workspace:*"
+    "@model-match/core": "workspace:*",
+    "@model-match/opencode": "workspace:*",
+    "effect": "4.1.0"
+  },
+  "devDependencies": {
+    "ajv": "8.21.0"
   }
 }
