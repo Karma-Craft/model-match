@@ -28,6 +28,7 @@ nix develop .#ci -c bun ci/scripts/test.ts
 nix develop .#ci -c bun ci/scripts/node-smoke.ts
 nix develop .#ci -c bun ci/scripts/package-smoke.ts
 nix develop .#ci -c bun ci/scripts/flake-check.ts
+nix develop .#ci -c bun ci/scripts/audit.ts
 nix fmt
 ```
 

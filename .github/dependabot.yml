@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: chore}
+    cooldown: {default-days: 7} # zizmor requires at least a week
+    ignore: # moved by hand with OpenCode and the Nix dev shell (AGENTS.md); peerDependencies are not updated by Dependabot
+      - dependency-name: effect
+      - dependency-name: "@opencode/plugin"
+      - dependency-name: "@opencode/theme"
+      - dependency-name: "@types/bun"
+      - dependency-name: "@opentui/solid"
+      - dependency-name: solid-js
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: chore}
+    cooldown: {default-days: 7} # zizmor requires at least a week
+    groups: {actions: {patterns: ["*"]}}
+  - package-ecosystem: nix
+    directory: /
+    schedule: {interval: weekly}
+    commit-message: {prefix: chore}
+    cooldown: {default-days: 7} # zizmor requires at least a week
+    groups: {flake: {patterns: ["*"]}}

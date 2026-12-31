@@ -158,7 +158,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 - **Goal:** the MIT-123 must-haves that don't depend on code.
 - **Acceptance:**
   - CONTRIBUTING (with a test policy), CODE_OF_CONDUCT, SECURITY.md (private reporting, 14-day acknowledgment), issue forms.
-  - Renovate (npm, actions, Nix), CodeQL, the Scorecard action and badge, and a `main` ruleset.
+  - Dependabot (Bun, actions, Nix), a weekly `bun audit` workflow, CodeQL, the Scorecard action and badge, and a `main` ruleset.
   - The Best Practices badge application is started.
 - **Blocked by:** T1.
 
