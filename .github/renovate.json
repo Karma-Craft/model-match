@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "semanticCommits": "enabled",
+  "rangeStrategy": "pin",
+  "nix": { "enabled": true },
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Group npm updates, which also keeps commit subjects short",
+      "matchManagers": ["bun"],
+      "groupName": "npm packages"
+    },
+    {
+      "description": "Group action updates, which also keeps commit subjects short",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "These follow the OpenCode release and the Nix dev shell, so they are moved by hand (AGENTS.md)",
+      "matchPackageNames": ["effect", "@opencode/plugin", "@types/bun"],
+      "enabled": false
+    },
+    {
+      "description": "A flake.lock update can move tools that npm pins follow",
+      "matchManagers": ["nix"],
+      "prBodyNotes": [
+        "Before merging, check that `@types/bun`, the `biome.json` `$schema`, `effect` and `@opencode/plugin` still match the dev shell (see AGENTS.md)."
+      ]
+    }
+  ]
+}
