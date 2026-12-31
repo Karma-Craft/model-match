@@ -453,8 +453,16 @@ describe("a required Resource with no live reader", () => {
     const { warnings } = await loadJson(withRequires({ unified: 35, disk: 20, gpus: 1 }));
     const field = "backends.mlx.families.qwen.requires";
     expect(warnings).toEqual([
-      { field: `${field}.disk`, message: expect.stringContaining("no live reader") },
-      { field: `${field}.gpus`, message: expect.stringContaining("no live reader") },
+      {
+        field: `${field}.disk`,
+        message: expect.stringContaining("no live reader"),
+        resource: "disk",
+      },
+      {
+        field: `${field}.gpus`,
+        message: expect.stringContaining("no live reader"),
+        resource: "gpus",
+      },
     ]);
   });
 

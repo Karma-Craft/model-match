@@ -30,4 +30,5 @@ export * from "./services/resource-readers.ts";
 export * from "./services/resources-live.ts";
 export * from "./services/router.ts";
 export * from "./services/router-alias.ts";
+export * from "./services/run-probe.ts";
 export * from "./services/selection.ts";

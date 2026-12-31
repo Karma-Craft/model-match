@@ -56,6 +56,9 @@ import {
   maskedUrl,
   probeOf,
   probeTimeoutMs,
+  describeProbeFailure,
+  readableResources,
+  runProbe,
   nodeSystem,
   readCpu,
   readLinuxMemory,
@@ -197,6 +200,10 @@ try {
 } finally {
   probed.close();
 }
+const report = await Effect.runPromise(runProbe(derived, { probe: httpProbe }, {}));
+assert.equal(report.ok, false);
+assert.ok(describeProbeFailure(report).startsWith("GET http://127.0.0.1:9/v1/models: "));
+assert.deepEqual(readableResources, ["ram", "vram", "unified", "cpu"]);
 const mlx = { name: "mlx", location: "local", families: [], ...served };
 await Effect.runPromise(
   Effect.gen(function* () {

@@ -23,6 +23,8 @@ export const config = {
     mlx: {
       location: "local",
       baseURL: "http://127.0.0.1:8080/v1",
+      // Tests of the Probe declare a stub server of their own.
+      probe: false,
       families: { qwen: { tier: 3, match: "org/Qwen.*" } },
     },
   },
@@ -67,10 +69,11 @@ export const makeHome = async (written: unknown = config) => {
       env = {},
       stdin = "",
       preload,
-    }: { env?: Record<string, string>; stdin?: string; preload?: string } = {},
+      entry = main,
+    }: { env?: Record<string, string>; stdin?: string; preload?: string; entry?: string } = {},
   ) => {
     const preloaded = preload ? ["--preload", preload] : [];
-    const child = Bun.spawn([process.execPath, ...preloaded, main, ...args], {
+    const child = Bun.spawn([process.execPath, ...preloaded, entry, ...args], {
       cwd: home,
       env: {
         PATH: join(home, "bin"),

@@ -11,6 +11,7 @@ export const errorCodes = {
   "config-unreadable": { exit_code: 2, retryable: false },
   "config-parse": { exit_code: 2, retryable: false },
   "config-invalid": { exit_code: 2, retryable: false },
+  "check-failed": { exit_code: 1, retryable: true },
   "no-admissible-backend": { exit_code: 3, retryable: true },
   internal: { exit_code: 1, retryable: false },
 } as const;
@@ -19,7 +20,7 @@ export type ErrorCode = keyof typeof errorCodes;
 
 export const exitCodes = [
   [0, "ok"],
-  [1, "a check failed, or an unexpected error"],
+  [1, "doctor found a failed check, or an unexpected error"],
   [2, "usage or config error"],
   [3, "resolve found no admissible Backend"],
 ] as const;
@@ -32,12 +33,22 @@ export const deliverables = [
 ] as const satisfies readonly Deliverable[];
 export const biases = ["prefer-local", "balanced", "best"] as const;
 
-const warningCodes = ["config-warning", "catalog-unavailable"] as const;
+const warningCodes = [
+  "config-warning",
+  "catalog-unavailable",
+  "unset-reserve",
+  "unknown-resource",
+  "secret-in-nix-store",
+  "match-nothing",
+  "not-in-agent-catalog",
+  "never-fits",
+] as const;
 const reasons = [
   "disabled",
   "not-in-agent-catalog",
   "catalog-unavailable",
   "prose",
+  "probe-failed",
   "insufficient-resource",
   "resource-unreadable",
 ] as const satisfies readonly (Rejection["reason"] | "catalog-unavailable")[];
@@ -68,6 +79,15 @@ const shortfallFields = {
   available: Schema.optionalKey(Schema.Finite),
   reserve: Schema.optionalKey(Schema.Finite),
 };
+
+/** What a Probe found. They go with `probe-failed`. */
+const probeFields = {
+  url: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(Schema.Int),
+  error: Schema.optionalKey(Schema.String),
+};
+
+const ProbeReport = Schema.Struct({ ...probeFields, url: Schema.String, ok: Schema.Boolean });
 
 const modelFields = { providerID: Schema.String, id: Schema.String };
 const familyName = { backend: Schema.String, family: Schema.String };
@@ -101,7 +121,13 @@ const ResolveData = Schema.Struct({
     }),
   ),
   rejected: Schema.Array(
-    Schema.Struct({ ...familyName, reason: Reason, tier: Tier, ...shortfallFields }),
+    Schema.Struct({
+      ...familyName,
+      reason: Reason,
+      tier: Tier,
+      ...shortfallFields,
+      ...probeFields,
+    }),
   ),
 });
 export type ResolveData = typeof ResolveData.Type;
@@ -112,6 +138,8 @@ const BackendsData = Schema.Struct({
       name: Schema.String,
       location: Schema.Literals(["local", "cloud"]),
       providerID: Schema.String,
+      /** Set on a local Backend that has a Probe. */
+      probe: Schema.optionalKey(ProbeReport),
       families: Schema.Array(
         Schema.Struct({
           name: Schema.String,
@@ -123,6 +151,7 @@ const BackendsData = Schema.Struct({
           /** Set instead of `candidate`. */
           reason: Schema.optionalKey(Reason),
           ...shortfallFields,
+          ...probeFields,
         }),
       ),
       backingModel: Schema.optionalKey(
@@ -132,6 +161,46 @@ const BackendsData = Schema.Struct({
   ),
 });
 export type BackendsData = typeof BackendsData.Type;
+
+const DoctorData = Schema.Struct({
+  /** What `doctor` can't see. */
+  liveState: Schema.String,
+  probes: Schema.Array(Schema.Struct({ backend: Schema.String, ...ProbeReport.fields })),
+  resources: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      available: Schema.Finite,
+      total: Schema.Finite,
+      unit: Schema.String,
+      scope: Schema.optionalKey(Schema.String),
+      reserve: Schema.Finite,
+    }),
+  ),
+  /** The local Families. */
+  families: Schema.Array(
+    Schema.Struct({
+      ...familyName,
+      tier: Tier,
+      /** Why it is not a Candidate right now. */
+      reason: Schema.optionalKey(Reason),
+      requires: Schema.Array(
+        Schema.Struct({
+          resource: Schema.String,
+          need: Schema.Finite,
+          reserve: Schema.Finite,
+          /** Left out, like the next two, when the Resource can't be read. */
+          available: Schema.optionalKey(Schema.Finite),
+          total: Schema.optionalKey(Schema.Finite),
+          unit: Schema.optionalKey(Schema.String),
+          verdict: Schema.Literals(["fits", "insufficient-resource", "resource-unreadable"]),
+          /** `total − reserve < need`. */
+          neverFits: Schema.Boolean,
+        }),
+      ),
+    }),
+  ),
+});
+export type DoctorData = typeof DoctorData.Type;
 
 const ConfigValidateData = Schema.Struct({ path: Schema.String, valid: Schema.Literal(true) });
 
@@ -182,6 +251,7 @@ export type SchemaData = typeof SchemaData.Type;
 const data = {
   resolve: ResolveData,
   backends: BackendsData,
+  doctor: DoctorData,
   schema: SchemaData,
   "config validate": ConfigValidateData,
   config: Schema.Null,

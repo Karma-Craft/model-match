@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { validateHeaderValue } from "node:http";
 import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect";
 import type { Backend } from "../domain/backend.ts";
 import {
@@ -10,10 +8,10 @@ import {
   type ResolvedFailureKind,
 } from "../domain/failure-kind.ts";
 import { downUntil, loginFixed, type Outage } from "../domain/health.ts";
-import { maskedUrl, probeOf } from "../domain/probe.ts";
-import type { SecretRef } from "../domain/secret-ref.ts";
-import { Host, type ProbeResult } from "../ports/host.ts";
+import { probeOf } from "../domain/probe.ts";
+import { Host } from "../ports/host.ts";
 import type { Environment } from "./config-loader.ts";
+import { describeProbeFailure, runProbe } from "./run-probe.ts";
 
 /** How long a Probe's result stands before routing asks again. */
 const probeFreshMs = 5000;
@@ -25,36 +23,6 @@ export interface Classified {
   /** The outage this failure belongs to. Absent if its kind leaves the Backend in the pool. */
   readonly outage?: Outage;
 }
-
-/**
- * The bearer of a Probe, read each time so that a new one is used. None if it can't be read or
- * sent, which is logged by its source alone.
- */
-const bearerOf = (ref: SecretRef, env: Environment) => {
-  const source = "env" in ref ? `the environment variable ${ref.env}` : ref.file;
-  return Effect.tryPromise(async () => {
-    const value = "env" in ref ? (env[ref.env] ?? "") : await readFile(ref.file, "utf8");
-    const bearer = value.trim();
-    if (bearer === "") throw new Error("empty");
-    validateHeaderValue("Authorization", `Bearer ${bearer}`);
-    return bearer;
-  }).pipe(
-    Effect.catch(() =>
-      Effect.as(
-        Effect.logWarning(`Probing without a bearer: none can be sent from ${source}`),
-        undefined,
-      ),
-    ),
-  );
-};
-
-/** What a failed Probe is logged as. An agent's error may quote the request. */
-const probeFailure = (url: string, { status, error }: ProbeResult, bearer?: string) => {
-  const shown = maskedUrl(url);
-  const said = (error ?? "no reply").replaceAll(url, shown);
-  const reason = status === undefined ? said : `status ${status}`;
-  return `GET ${shown}: ${bearer ? reason.replaceAll(bearer, "***") : reason}`;
-};
 
 const make = (backends: readonly Backend[], env: Environment) =>
   Effect.gen(function* () {
@@ -148,11 +116,9 @@ const make = (backends: readonly Backend[], env: Environment) =>
       const outage = Option.getOrUndefined(yield* outageOf(backend));
       if (outage && outage.kind !== "unreachable") return;
       if ((yield* Clock.currentTimeMillis) - config.at <= probeFreshMs) return;
-      const { url, timeoutMs } = config;
-      const bearer = config.bearer && (yield* bearerOf(config.bearer, env));
       // A request that fails while this Probe is out is the newer news.
       const seen = outage?.unreachable;
-      const result = yield* host.probe({ url, timeoutMs, ...(bearer ? { bearer } : {}) });
+      const result = yield* runProbe(config, host, env);
       config.at = yield* Clock.currentTimeMillis;
       if (result.ok) {
         if (seen && outage?.unreachable === seen && outages.get(backend) === outage) {
@@ -162,7 +128,7 @@ const make = (backends: readonly Backend[], env: Environment) =>
         return;
       }
       yield* Effect.logWarning(
-        `The Probe of Backend ${backend} failed: ${probeFailure(url, result, bearer)}`,
+        `The Probe of Backend ${backend} failed: ${describeProbeFailure(result)}`,
       );
       const unreachable = kinds.get(backend)?.find(({ name }) => name === "unreachable");
       if (unreachable) yield* takeDown(backend, unreachable).pipe(serialized(backend));

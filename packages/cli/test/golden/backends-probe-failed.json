@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "command": "backends",
+  "status": "ok",
+  "data": {
+    "backends": [
+      {
+        "name": "claude",
+        "location": "cloud",
+        "providerID": "claude-agent",
+        "families": [
+          {
+            "name": "haiku",
+            "tier": 2,
+            "efforts": ["low", "medium"],
+            "prose": false,
+            "enable": true,
+            "candidate": {
+              "providerID": "claude-agent",
+              "id": "claude-haiku-4-5"
+            }
+          },
+          {
+            "name": "sonnet",
+            "tier": 4,
+            "efforts": ["low", "medium", "high"],
+            "prose": false,
+            "enable": true,
+            "candidate": {
+              "providerID": "claude-agent",
+              "id": "claude-sonnet-5"
+            }
+          },
+          {
+            "name": "opus",
+            "tier": 5,
+            "efforts": ["none"],
+            "prose": false,
+            "enable": false,
+            "reason": "disabled"
+          },
+          {
+            "name": "fable",
+            "tier": 4,
+            "efforts": ["low"],
+            "prose": true,
+            "enable": true,
+            "candidate": {
+              "providerID": "claude-agent",
+              "id": "claude-fable-5"
+            }
+          }
+        ],
+        "backingModel": {
+          "providerID": "claude-agent",
+          "id": "claude-sonnet-5",
+          "variant": "medium"
+        }
+      },
+      {
+        "name": "mlx",
+        "location": "local",
+        "providerID": "mlx",
+        "probe": {
+          "url": "http://127.0.0.1:<port>/v1/models",
+          "ok": false,
+          "status": 503
+        },
+        "families": [
+          {
+            "name": "qwen",
+            "tier": 3,
+            "efforts": ["none"],
+            "prose": false,
+            "enable": true,
+            "url": "http://127.0.0.1:<port>/v1/models",
+            "status": 503,
+            "reason": "probe-failed"
+          }
+        ],
+        "backingModel": {
+          "providerID": "mlx",
+          "id": "org/Qwen4-35B"
+        }
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}

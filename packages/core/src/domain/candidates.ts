@@ -14,7 +14,17 @@ export interface AgentCatalog {
 export type Rejection = {
   readonly backend: string;
   readonly family: string;
-} & ({ readonly reason: "disabled" | "not-in-agent-catalog" | "prose" } | Shortfall);
+} & (
+  | { readonly reason: "disabled" | "not-in-agent-catalog" | "prose" }
+  | Shortfall
+  /** The CLI's verdict on a Probe that didn't pass. The plugin takes the Backend Down instead. */
+  | {
+      readonly reason: "probe-failed";
+      readonly url: string;
+      readonly status?: number;
+      readonly error?: string;
+    }
+);
 
 export interface Resolution {
   /** In declaration order: by Backend, then by Family. */
