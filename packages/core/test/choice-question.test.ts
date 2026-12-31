@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, onTestFinished, test } from "bun:test";
+import http from "node:http";
+import type { NetConnectOpts } from "node:net";
 import { Effect } from "effect";
 // Not exported by the core: only its two fixed questions are, through the Classifier port.
 import { askQuestion } from "../src/services/choice-question.ts";
@@ -44,4 +46,26 @@ describe("a question", () => {
     );
     expect(criteria(classifier.requests[0]?.body)).toEqual({ o1: sent, o2: sent });
   });
+});
+
+// A proxy set up on Node's global agent must not see the prompt or the key.
+test("a question is sent past a global agent that proxies", async () => {
+  const classifier = await startClassifier();
+  const proxy = await startClassifier();
+  const proxying = new http.Agent();
+  const connect = proxying.createConnection.bind(proxying);
+  proxying.createConnection = (options, callback) =>
+    connect({ ...options, port: Number(new URL(proxy.url).port) } as NetConnectOpts, callback);
+  const previous = http.globalAgent;
+  http.globalAgent = proxying;
+  onTestFinished(() => {
+    http.globalAgent = previous;
+    proxying.destroy();
+  });
+
+  await Effect.runPromise(
+    askQuestion({ url: classifier.url, model, key: "k" }, "task", question(2)),
+  );
+  expect(proxy.requests).toEqual([]);
+  expect(classifier.requests).toHaveLength(1);
 });

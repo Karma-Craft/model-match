@@ -25,6 +25,7 @@ export interface ModelRef {
 interface Message {
   readonly type: string;
   readonly status?: string;
+  readonly outcome?: string;
   readonly model?: ModelRef;
 }
 

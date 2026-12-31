@@ -121,6 +121,16 @@ describe.skipIf(!binary)("a first prompt", () => {
     expect(await firstPrompt(opencode)).toMatchObject([{ effort: "minimal" }]);
   }, 60_000);
 
+  // What the README says of a Family's Efforts.
+  test("fails if OpenCode lists no variant for its Effort", async () => {
+    const opencode = await startOpenCode({
+      config: configWith({ efforts: { claude: { low: "minimal" } } }),
+    });
+    const session = await opencode.session(alias);
+    expect(await opencode.prompt(session, "Fix the typo")).toEqual([]);
+    expect((await opencode.messages(session)).at(-1)).toMatchObject({ outcome: "failed" });
+  }, 60_000);
+
   test("keeps the Effort that the user chose on the alias", async () => {
     const opencode = await startOpenCode();
     const answered = await firstPrompt(opencode, { ...alias, variant: "high" });
@@ -250,6 +260,12 @@ describe.skipIf(!binary)("routing is off, and OpenCode works", () => {
     expect(notices(opencode)).toMatchObject([
       { message: expect.stringMatching(/^There is no config file at .*config\.json$/) },
     ]);
+  }, 60_000);
+
+  test("without an adapters.opencode section, without a Notice", async () => {
+    const opencode = await startOpenCode({ config: { backends: config.backends } });
+    await works(opencode);
+    expect(notices(opencode)).toEqual([]);
   }, 60_000);
 
   test("when config.json disables the adapter, without a Notice", async () => {

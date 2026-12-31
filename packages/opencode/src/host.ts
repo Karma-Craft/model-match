@@ -91,7 +91,8 @@ export const hostLayer = (
         ctx.session.switchModel({ sessionID, model: ref } as SwitchModel),
       ).pipe(Effect.asVoid),
     notify,
-    // An integration has the ID of its provider, and lists its active connection first.
+    // An integration has the ID of its provider. The first connection is taken as the active one, as
+    // OpenCode 2.6.7 does. No test here checks OpenCode's order.
     activeConnection: (backend) =>
       ask("integration.get", () =>
         ctx.integration.get({ integrationID: providerFor(backend) as IntegrationID }),
