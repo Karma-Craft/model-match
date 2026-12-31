@@ -1,21 +1,34 @@
 // Runs the built core bundle under Node: a failed import, call or assertion fails CI.
 // Add a call here for each export the core gains.
 import assert from "node:assert/strict";
-import { Effect, Layer, Option, Stream } from "effect";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import {
   Classifier,
   ClassifierInvalidAnswer,
   ClassifierTimeout,
   ClassifierUnavailable,
   Clock,
+  ConfigInvalid,
+  ConfigNotFound,
+  ConfigParseError,
+  ConfigUnreadable,
+  configFile,
+  defaultTo,
+  Effort,
   effortScale,
   Host,
   HostError,
   isTier,
+  loadConfig,
   RouteDecision,
   Router,
   RouterAlias,
+  SecretRef,
   Selection,
+  Tier,
 } from "../dist/index.js";
 
 assert.equal(isTier(5), true);
@@ -62,3 +75,32 @@ const decision = await Effect.runPromise(
 );
 assert.deepEqual(Option.getOrThrow(decision), RouteDecision.Routed({ chosen }));
 assert.deepEqual(model, { providerID: "claude-agent", id: "claude-haiku-4-5" });
+
+// The config schemas, and the loader with each of its errors.
+const decode = (schema, value) => Schema.decodeUnknownSync(schema)(value);
+assert.equal(decode(Tier, 5), 5);
+assert.equal(decode(Effort, "max"), "max");
+assert.deepEqual(decode(SecretRef, { env: "KEY" }), { env: "KEY" });
+assert.deepEqual(decode(Schema.Struct({ a: Effort.pipe(defaultTo("low")) }), {}), { a: "low" });
+assert.equal(decode(configFile({}), { backends: {} }).routing.bias, "balanced");
+
+const dir = await mkdtemp(join(tmpdir(), "model-match-smoke-"));
+try {
+  const load = (path) => loadConfig({ adapters: {}, env: { MODELMATCH_CONFIG: path } });
+  const file = async (name, text) => {
+    await writeFile(join(dir, name), text);
+    return join(dir, name);
+  };
+  const loaded = await Effect.runPromise(load(await file("valid.json", '{ "backends": {} }')));
+  assert.equal(loaded.config.classifier.budgetMs, 5000);
+  for (const [path, ConfigError] of [
+    [join(dir, "missing.json"), ConfigNotFound],
+    [dir, ConfigUnreadable],
+    [await file("text.json", "text"), ConfigParseError],
+    [await file("empty.json", "{}"), ConfigInvalid],
+  ]) {
+    assert.ok((await Effect.runPromise(Effect.flip(load(path)))) instanceof ConfigError);
+  }
+} finally {
+  await rm(dir, { recursive: true });
+}

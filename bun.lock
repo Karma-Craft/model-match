@@ -28,6 +28,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@model-match/core": "workspace:*",
+        "effect": "4.1.0",
       },
     },
   },

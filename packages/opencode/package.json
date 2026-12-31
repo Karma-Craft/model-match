@@ -6,6 +6,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@model-match/core": "workspace:*"
+    "@model-match/core": "workspace:*",
+    "effect": "4.1.0"
   }
 }
