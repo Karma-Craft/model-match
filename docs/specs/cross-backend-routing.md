@@ -610,6 +610,7 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
   | --- | --- | --- | --- |
   | `usage` | 2 | false | Unknown command or flag, or a bad flag value. |
   | `config-not-found` | 2 | false | No file at the config path. |
+  | `config-unreadable` | 2 | false | The config file is there but can't be read (decided 2026-12-31, MIT-224). |
   | `config-parse` | 2 | false | The file isn't valid JSON. |
   | `config-invalid` | 2 | false | A schema or semantic rule failed. `hint` names the field path. |
   | `check-failed` | 1 | true | A `doctor` check failed. One error per failed check. |

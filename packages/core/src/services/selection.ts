@@ -1,4 +1,4 @@
-import { Array as Arr, Context, Effect, Layer, Option } from "effect";
+import { type Array as Arr, Context, Effect, Layer, Option } from "effect";
 import { type AgentNames, toRoute } from "../domain/agent-names.ts";
 import type { Backend } from "../domain/backend.ts";
 import { bandPool, resolveCandidates } from "../domain/candidates.ts";
@@ -6,7 +6,13 @@ import type { RoutingConfig } from "../domain/config.ts";
 import type { Deliverable } from "../domain/deliverable.ts";
 import type { Candidate, Route } from "../domain/model.ts";
 import type { Effort } from "../domain/effort.ts";
-import { effortFor, isSettled, type SelectionRequest, selectForBand } from "../domain/select.ts";
+import {
+  effortFor,
+  isSettled,
+  poolFor,
+  type SelectionRequest,
+  selectForBand,
+} from "../domain/select.ts";
 import { effortScale } from "../domain/effort.ts";
 import { failoverCandidate } from "../domain/failover.ts";
 import type { Tier } from "../domain/tier.ts";
@@ -86,9 +92,8 @@ export class Selection extends Context.Service<
             };
           }),
           select: ({ band, prose }, request) => {
-            const document =
-              request.deliverable === "document" && Arr.isReadonlyArrayNonEmpty(prose);
-            return toRoute(selectForBand(document ? prose : band, routing, request), names);
+            const picked = poolFor(band, prose, request.deliverable);
+            return toRoute(selectForBand(picked, routing, request), names);
           },
           // With a Prose Family, the Deliverable can still change the Route.
           isSettled: ({ band, prose }, request) =>

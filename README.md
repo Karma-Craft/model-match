@@ -11,10 +11,11 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Server plugin with the Router alias | Admission of local models by free memory |
 | Routing across local and cloud Backends by difficulty Band and Tier | Probes of local servers |
 | Effort per Band, or the one you pick on the alias | Failover, Divert and Recovery |
-| `bias`: `prefer-local`, `balanced` and `best` | Decision log, TUI plugin and `modelmatch` CLI |
+| `bias`: `prefer-local`, `balanced` and `best` | Decision log, TUI plugin and `modelmatch doctor` |
 | Prose Families for document tasks | Home Manager module, flake package and presets |
 | Fallback to the Backing model when there is no answer to route on | |
 | Strict validation of the whole config schema | |
+| Read-only [`modelmatch` CLI](#cli) | |
 
 **Local Backends are routed to with no memory or health check**, even when a Family sets `requires`. model-match can pick a model that doesn't fit in memory, or whose server is stopped.
 
@@ -77,6 +78,16 @@ To add a local Backend, first declare its provider and model IDs in OpenCode, be
 ### Classifier
 
 The Classifier is a local decision service that model-match does not ship or start. The plugin sends `POST /v1/systemone` to it with a bearer key, by default at `http://127.0.0.1:18791`, reading the key from `~/.local/state/model-match/classifier-key`. The [wire protocol](docs/specs/cross-backend-routing.md#wire-protocol) is in the spec. Without it, a session that needs classifying falls back to the Backing model.
+
+## CLI
+
+`modelmatch` shows what routing would do, without asking an LLM or changing a session. It is not packaged yet, so run it from a checkout:
+
+```sh
+nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
+```
+
+The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models`, or from `--models <file>`. It runs no Probe or resource check yet.
 
 ## Compatibility
 

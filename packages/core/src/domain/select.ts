@@ -2,6 +2,7 @@ import { Array as Arr, Order } from "effect";
 import type { Band } from "./band.ts";
 import type { Family } from "./backend.ts";
 import type { RoutingConfig } from "./config.ts";
+import type { Deliverable } from "./deliverable.ts";
 import { type Effort, effortScale } from "./effort.ts";
 import type { Candidate } from "./model.ts";
 import type { Tier } from "./tier.ts";
@@ -86,6 +87,17 @@ export const effortFor = (
   const effort = clamp(requested, allowedEfforts(family, disabledEfforts));
   return effort === "none" ? undefined : effort;
 };
+
+/**
+ * The Candidates a Route is picked from. A document is picked from the Prose Families, and by Band
+ * routing when they have no Candidate.
+ */
+export const poolFor = (
+  band: Arr.NonEmptyReadonlyArray<Candidate>,
+  prose: readonly Candidate[],
+  deliverable?: Deliverable,
+): Arr.NonEmptyReadonlyArray<Candidate> =>
+  deliverable === "document" && Arr.isReadonlyArrayNonEmpty(prose) ? prose : band;
 
 /** Picks by the rule of the Bias. The pool is in declaration order, which breaks the last ties. */
 export const selectForBand = (
