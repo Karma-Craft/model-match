@@ -12,4 +12,5 @@ Guidance for automated agents working on model-match.
 - The Router core also runs on Node: keep Bun APIs out of `packages/core/src`, and call each new core export in `packages/core/test/node-smoke.mjs`.
 - Nix pins the tools (`flake.lock`); npm holds only libraries and types. Pin npm versions exactly, and keep `@types/bun` and the `biome.json` `$schema` on the versions the dev shell has.
 - OpenCode makes its plugins run on its own Effect, so pin `effect` to the version it ships (4.1.0 in OpenCode 2.6.7).
+- The `overrides` in the root `package.json` exist only for `@opencode/plugin`'s dev dependencies (`bun audit` findings); remove them when a newer `@opencode/plugin` no longer needs them.
 - `packages/opencode/test` runs the built plugin in a real, isolated OpenCode. The Linux dev shells set `MODELMATCH_TEST_OPENCODE` to its binary; on macOS set it yourself, or those tests are skipped.

@@ -33,6 +33,11 @@
       "enabled": false
     },
     {
+      "description": "Overrides only serve the dev dependencies of @opencode/plugin and go away with them (AGENTS.md); security alerts still update them",
+      "matchDepTypes": ["overrides"],
+      "enabled": false
+    },
+    {
       "description": "A flake.lock update can move tools that npm pins follow",
       "matchManagers": ["nix"],
       "groupName": "flake inputs",
