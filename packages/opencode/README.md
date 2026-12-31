@@ -14,8 +14,8 @@ The plugin reads `~/.config/model-match/config.json`:
     "claude": {
       "location": "cloud",
       "families": {
-        "haiku": { "tier": 2, "match": "claude-haiku-.*", "efforts": ["low", "high"] },
-        "sonnet": { "tier": 4, "match": "claude-sonnet-.*", "efforts": ["low", "medium", "high"] }
+        "haiku": { "tier": 2, "match": "claude-haiku-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["low", "high"] },
+        "sonnet": { "tier": 4, "match": "claude-sonnet-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["low", "medium", "high"] }
       }
     }
   },

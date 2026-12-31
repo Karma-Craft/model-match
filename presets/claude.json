@@ -1,0 +1,26 @@
+{
+  "location": "cloud",
+  "families": {
+    "haiku": {
+      "tier": 2,
+      "match": "claude-haiku-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",
+      "efforts": ["low", "medium", "high"]
+    },
+    "sonnet": {
+      "tier": 4,
+      "match": "claude-sonnet-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",
+      "efforts": ["low", "medium", "high", "max"]
+    },
+    "opus": {
+      "tier": 5,
+      "match": "claude-opus-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",
+      "efforts": ["low", "medium", "high", "max"]
+    },
+    "fable": {
+      "tier": 4,
+      "match": "claude-fable-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",
+      "efforts": ["low", "medium", "high"],
+      "prose": true
+    }
+  }
+}

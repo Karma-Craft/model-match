@@ -10,7 +10,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | --- | --- |
 | Server plugin with the Router alias | Decision log, TUI plugin and `modelmatch doctor` |
 | Routing across local and cloud Backends by difficulty Band and Tier | Probes in the CLI |
-| Effort per Band, or the one you pick on the alias | Home Manager module, flake package and presets |
+| Effort per Band, or the one you pick on the alias | Home Manager module and flake package |
 | `bias`: `prefer-local`, `balanced` and `best` | |
 | Prose Families for document tasks | |
 | Fallback to the Backing model when there is no answer to route on | |
@@ -20,6 +20,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Strict validation of the whole config schema | |
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
+| [Presets](presets/README.md) and [local server recipes](docs/recipes/README.md) | |
 
 **The CLI runs no Probe**: it can show a local model whose server is stopped.
 
@@ -55,9 +56,9 @@ You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set 
        "claude": {
          "location": "cloud",
          "families": {
-           "haiku": { "tier": 2, "match": "claude-haiku-.*", "efforts": ["low", "high"] },
-           "sonnet": { "tier": 4, "match": "claude-sonnet-.*", "efforts": ["low", "medium", "high"] },
-           "opus": { "tier": 5, "match": "claude-opus-.*", "efforts": ["high", "max"] }
+           "haiku": { "tier": 2, "match": "claude-haiku-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["low", "high"] },
+           "sonnet": { "tier": 4, "match": "claude-sonnet-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["low", "medium", "high"] },
+           "opus": { "tier": 5, "match": "claude-opus-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["high", "max"] }
          }
        }
      },
@@ -69,13 +70,13 @@ You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set 
 
 4. Restart OpenCode and pick "Model Match".
 
-To add a local Backend, first declare its provider and model IDs in OpenCode, because model-match does not register models or start servers. Then add it under `backends`, and to `providers` if the provider ID differs from the Backend name:
+To add a local Backend, first declare its provider and model IDs in OpenCode, because model-match does not register models or start servers. Then add it under `backends`, and to `providers` if the provider ID differs from the Backend name. There are [Presets](presets/README.md) to copy and [recipes](docs/recipes/README.md) for the OpenCode side:
 
 ```json
 "mlx": {
   "location": "local",
   "baseURL": "http://127.0.0.1:8080/v1",
-  "families": { "qwen": { "tier": 3, "match": "Qwen.*" } }
+  "families": { "qwen": { "tier": 3, "match": "(?:[^/]+/)?Qwen.*" } }
 }
 ```
 
