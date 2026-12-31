@@ -15,6 +15,7 @@ export const OpenCodeConfig = Schema.Struct({
     /** Backend names, by priority. Every other Backend follows, in declaration order. */
     hosts: Schema.Array(Schema.String).pipe(defaultTo([])),
   }).pipe(defaultTo({})),
+  /** Accepted, but nothing reads it yet: the plugin writes no decision log. */
   decisionLog: Schema.Struct({
     enable: Schema.Boolean.pipe(defaultTo(true)),
     /** Also stores the text of each prompt. */

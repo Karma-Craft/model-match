@@ -33,6 +33,7 @@ The plugin reads `~/.config/model-match/config.json`:
 - `enable` turns the plugin on. Without an `adapters.opencode` section it does nothing.
 - `providers` maps a Backend to OpenCode's provider ID. A Backend that is left out has its own name as the ID.
 - `efforts` maps an Effort to OpenCode's variant name, by Backend. An Effort that is left out is sent as the variant of the same name, and `none` sends no variant. A Family's `efforts` must be variants that OpenCode lists for its models: a request with an unknown variant fails.
+- `decisionLog.enable` and `decisionLog.promptText` are accepted but not used yet. The plugin writes no decision log.
 - `alias.hosts` says which Backends are tried first as the Alias host, whose provider holds the Router alias. The other Backends follow in declaration order.
 
 ## When it doesn't route
