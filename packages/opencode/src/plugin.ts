@@ -26,6 +26,7 @@ import {
 } from "effect";
 import { Alias } from "./alias.ts";
 import { agentNames, aliasHostOrder, OpenCodeConfig } from "./config.ts";
+import { decisionLog } from "./decision-log.ts";
 import { hostLayer } from "./host.ts";
 import {
   compactionMark,
@@ -276,7 +277,10 @@ const setup = async (ctx: Plugin.Context) => {
   );
   if (Option.isNone(loaded)) return;
   const { config } = loaded.value;
-  const { opencode } = config.adapters;
+  const {
+    classifier,
+    adapters: { opencode },
+  } = config;
   if (!opencode?.enable) return;
 
   const names = agentNames(opencode);
@@ -293,9 +297,18 @@ const setup = async (ctx: Plugin.Context) => {
   const backends = config.backends.map(({ name }) => name);
   runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));
   runtime.runFork(contain(reportCompletions(ctx, backends, names.providerFor, alias, events)));
+  const record = opencode.decisionLog.enable
+    ? decisionLog({ classifier: classifier.model, promptText: opencode.decisionLog.promptText })
+    : undefined;
   // Only a real user prompt runs this hook, and the prompt waits for it.
   await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
-    runtime.runPromise(contain(Router.use((router) => router.route(sessionID, prompt.text)))),
+    runtime.runPromise(
+      contain(
+        Router.use((router) =>
+          router.route(sessionID, prompt.text, record?.(sessionID, prompt.text)),
+        ),
+      ),
+    ),
   );
   const lastKind = await watchRequests(ctx, backends.map(names.providerFor));
   // Runs for a failed LLM request, before OpenCode decides whether to send it again.

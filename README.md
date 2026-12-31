@@ -8,8 +8,8 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Decision log |
-| Routing across local and cloud Backends by difficulty Band and Tier | Home Manager module and flake package |
+| Server plugin with the Router alias | Home Manager module and flake package |
+| Routing across local and cloud Backends by difficulty Band and Tier | |
 | Effort per Band, or the one you pick on the alias | |
 | `bias`: `prefer-local`, `balanced` and `best` | |
 | Prose Families for document tasks | |
@@ -22,6 +22,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
 | [Presets](presets/README.md) and [local server recipes](docs/recipes/README.md) | |
+| Local [decision log](#decision-log) | |
 
 ## Home Manager quick start
 
@@ -120,6 +121,12 @@ A loaded model already counts against free memory, so the plugin skips this chec
 
 The cgroup limit is read from the router's own process, which runs inside OpenCode or the CLI, not from the local model server. A memory limit set on OpenCode alone doesn't bind the server's memory, so it can wrongly reject local models.
 
+## Decision log
+
+The plugin appends one JSON line for each routing decision to `$XDG_STATE_HOME/model-match/decisions.jsonl` (default `~/.local/state/model-match/decisions.jsonl`), readable only by you. It says which model was chosen and why, what the Classifier answered and how long it took. The prompt is stored as a fingerprint salted with `fingerprint-salt`, beside the log, and as its length. Its text is stored only with `decisionLog.promptText`. Failovers are not logged. The [line format](docs/specs/cross-backend-routing.md#line-format) is in the spec.
+
+The log never leaves the machine and is never trimmed. `MODELMATCH_DECISION_LOG=<file>` moves it, and its salt to `<file>.salt`. [`outcome_join.py`](tools/README.md#outcome-join) joins it to what happened in each session.
+
 ## Compatibility
 
 | Component | Supported | Notes |
@@ -178,8 +185,8 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 | `adapters.opencode.providers` | Backend name | OpenCode provider ID of each Backend. |
 | `adapters.opencode.efforts` | Effort name | OpenCode variant name of an Effort, by Backend. |
 | `adapters.opencode.alias.hosts` | `[]` | Declared Backends tried first as the Alias host, then the rest in declaration order. |
-| `adapters.opencode.decisionLog.enable` | `true` | _Unused._ No log is written yet. |
-| `adapters.opencode.decisionLog.promptText` | `false` | _Unused._ No log is written yet. |
+| `adapters.opencode.decisionLog.enable` | `true` | `false` writes no [decision log](#decision-log). |
+| `adapters.opencode.decisionLog.promptText` | `false` | `true` also stores the text of each prompt in the log. |
 
 ### Bias and Prose Families
 

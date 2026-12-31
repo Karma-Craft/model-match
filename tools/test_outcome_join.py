@@ -191,6 +191,29 @@ class Fixture(unittest.TestCase):
 
 
 class TestJoin(Fixture):
+    def append(self, entry):
+        with open(self.log_path, "a", encoding="utf8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+    def test_old_failure_kinds_are_read_under_their_new_names(self):
+        renamed = {"AuthExpired": "auth", "Unavailable": "overloaded", "RateLimited": "rate-limit", "Other": "other"}
+        for old, new in renamed.items():
+            with self.subTest(old=old):
+                self.append(_entry("ses_clean", "sonnet", why="Diverted", cause=old))
+                self.assertEqual(self.rows()[0]["ses_clean"]["cause"], new)
+
+    def test_a_schema_2_cause_is_kept_as_configured(self):
+        self.append(_entry("ses_clean", "sonnet", schema=2, why="Diverted", cause="Other"))
+        self.assertEqual(self.rows()[0]["ses_clean"]["cause"], "Other")
+
+    def test_a_schema_2_line_without_a_chosen_model_joins(self):
+        entry = _entry("ses_switched", "haiku", schema=2, why="Skipped", cause="UserHistory", questions=[])
+        del entry["chosen"]
+        self.append(entry)
+        row = self.rows()[0]["ses_switched"]
+        self.assertIsNone(row["chosen"])
+        self.assertNotIn("switched-away", [name for name, _ in row["signals"]])
+
     def test_each_session_raises_exactly_the_expected_signals(self):
         rows, skipped = self.rows()
         self.assertEqual(skipped, 0)
@@ -515,18 +538,11 @@ class TestFamilies(unittest.TestCase):
 
 
 class TestDefaults(unittest.TestCase):
-    def test_the_log_defaults_into_the_xdg_state_directory_and_honours_the_override(self):
-        previous = os.environ.pop("MODEL_ROUTER_DECISION_LOG", None)
-        try:
-            os.environ["XDG_STATE_HOME"] = "/tmp/fixture-state"
-            self.assertEqual(outcome_join.default_log(), "/tmp/fixture-state/model-router/decisions.jsonl")
-            os.environ["MODEL_ROUTER_DECISION_LOG"] = "/tmp/fixture-state/elsewhere.jsonl"
-            self.assertEqual(outcome_join.default_log(), "/tmp/fixture-state/elsewhere.jsonl")
-        finally:
-            os.environ.pop("XDG_STATE_HOME", None)
-            os.environ.pop("MODEL_ROUTER_DECISION_LOG", None)
-            if previous is not None:
-                os.environ["MODEL_ROUTER_DECISION_LOG"] = previous
+    def test_the_log_is_the_plugins_and_honours_the_override(self):
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": "/state"}, clear=True):
+            self.assertEqual(outcome_join.default_log(), "/state/model-match/decisions.jsonl")
+        with mock.patch.dict(os.environ, {"MODELMATCH_DECISION_LOG": "/elsewhere/log"}, clear=True):
+            self.assertEqual(outcome_join.default_log(), "/elsewhere/log")
 
     def test_the_log_lives_outside_the_repository(self):
         repository = pathlib.Path(__file__).resolve().parent.parent

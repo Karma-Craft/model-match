@@ -376,6 +376,18 @@ def _facts_v1(db, wanted):
 
 # --- the join ----------------------------------------------------------------
 
+# Schema 1 named the Failure kind of a Divert or Failover differently.
+OLD_CAUSES = {"AuthExpired": "auth", "Unavailable": "overloaded", "RateLimited": "rate-limit", "Other": "other"}
+
+
+def cause_of(entry):
+    """The entry's cause, with schema 1's Failure kinds under their names of today."""
+    cause = entry.get("cause")
+    # From schema 2 on, a cause is a kind's name as configured, which may be anything.
+    if entry.get("schema") == 2 or entry.get("why") not in ("Diverted", "FailedOver"):
+        return cause
+    return OLD_CAUSES.get(cause, cause)
+
 
 def read_log(path):
     """Entries from the decision log, newest last. A torn final line is skipped, not fatal."""
@@ -416,7 +428,7 @@ def signals_for(entry, facts):
     # A switch away from the pick. A move back to the alias re-commits to routing instead.
     away = [
         (before, after) for before, after in facts["switches"]
-        if before == chosen_ref and after != chosen_ref and not (after or "").endswith(f"/{ALIAS}")
+        if chosen_ref and before == chosen_ref and after != chosen_ref and not (after or "").endswith(f"/{ALIAS}")
     ]
     if away:
         before, after = away[0]
@@ -452,7 +464,7 @@ def join(entries, databases, since=None):
             "sessionID": entry["sessionID"],
             "at": entry.get("at"),
             "why": entry.get("why"),
-            "cause": entry.get("cause"),
+            "cause": cause_of(entry),
             "chosen": ref(entry.get("chosen") or {}),
             "classifier": (entry.get("classifier") or {}).get("name"),
             "confidence": [question.get("confidence") for question in entry.get("questions") or []],
@@ -606,7 +618,9 @@ def render_backward(result):
 
 def default_log():
     state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(pathlib.Path.home(), ".local/state")
-    return os.environ.get("MODEL_ROUTER_DECISION_LOG") or os.path.join(state_home, "model-router", "decisions.jsonl")
+    if not os.path.isabs(state_home):
+        state_home = os.path.join(pathlib.Path.home(), ".local/state")
+    return os.environ.get("MODELMATCH_DECISION_LOG") or os.path.join(state_home, "model-match", "decisions.jsonl")
 
 
 def main(argv=None):

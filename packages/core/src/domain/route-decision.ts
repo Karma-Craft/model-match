@@ -25,3 +25,24 @@ export type RouteDecision = Data.TaggedEnum<{
 }>;
 
 export const RouteDecision = Data.taggedEnum<RouteDecision>();
+
+/** What one question to the Classifier came to. What it did not report is absent. */
+export interface QuestionReading {
+  readonly question: "difficulty" | "deliverable";
+  /** The zero-based position of the option answered. */
+  readonly index?: number;
+  /** The share of each option, in the order they were asked. */
+  readonly shares?: readonly number[];
+  readonly confidence?: number;
+  /** How long the question took. */
+  readonly ms: number;
+}
+
+/** A decision, with how it was made. */
+export interface DecisionReport {
+  readonly decision: RouteDecision;
+  /** One for each question asked, in order. */
+  readonly questions: readonly QuestionReading[];
+  /** How long the whole decision took. */
+  readonly ms: number;
+}
