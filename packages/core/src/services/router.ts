@@ -43,9 +43,14 @@ const make = Effect.gen(function* () {
   const aliasChoice = (sessionID: string) =>
     Effect.map(host.effectiveModel(sessionID), Option.flatMap(alias.read));
 
-  /** The outages of the pool's Backends that are Down, by Backend name. */
-  const downIn = Effect.fnUntraced(function* ({ band, prose }: Pool) {
+  /**
+   * The outages of the pool's Backends that are Down, by Backend name, after any Probe that is due.
+   * The Backend that just failed a request is not asked.
+   */
+  const downIn = Effect.fnUntraced(function* ({ band, prose }: Pool, failed?: string) {
     const names = new Set([...band, ...prose].map(({ backend }) => backend.name));
+    if (failed !== undefined) names.delete(failed);
+    yield* health.probe(names);
     const outages = yield* Effect.forEach(names, (name) =>
       Effect.map(
         health.outageOf(name),
@@ -178,6 +183,8 @@ const make = Effect.gen(function* () {
    * Backend that is no longer Down, with every move made after one of them.
    */
   const keptMoves = Effect.fnUntraced(function* (moves: SessionState["moves"]) {
+    // A Probe may Recover a Backend the session moved from, or find its server still stopped.
+    yield* health.probe(moves.filter(({ held }) => held).map(({ backend }) => backend));
     const released = yield* Effect.forEach(moves, ({ backend, held }) =>
       Effect.map(health.outageOf(backend), (outage) => !held || Option.isNone(outage)),
     );
@@ -279,7 +286,7 @@ const make = Effect.gen(function* () {
     // A request of another model says nothing about the session's.
     if (from.backend !== backend || from.id !== model) return false;
     const pool = yield* selection.pool;
-    const down = yield* downIn(pool);
+    const down = yield* downIn(pool, backend);
     // The target is measured from the pinned Route, so that moves never add up to a Tier drift.
     const target = selection.failover(
       pool,

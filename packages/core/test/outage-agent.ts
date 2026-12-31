@@ -1,4 +1,4 @@
-import { Deferred, Effect, Layer, Option, Queue, Stream } from "effect";
+import { Deferred, Effect, Layer, Logger, Option, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import {
   Admission,
@@ -12,6 +12,8 @@ import {
   type HostEvent,
   type ModelRef,
   type Notice,
+  type ProbeRequest,
+  type ProbeResult,
   type Route,
   Resources,
   Router,
@@ -61,6 +63,13 @@ export class OutageAgent {
   /** How often the machine was read. */
   reads = 0;
   reserve: Readonly<Record<string, number>> = {};
+  /** How a Probe is run. It passes unless a test says otherwise. */
+  probe: (request: ProbeRequest) => Effect.Effect<ProbeResult> = () => Effect.succeed({ ok: true });
+  /** Where a Probe's bearer is read from. */
+  env: Readonly<Record<string, string>> = {};
+  readonly logs: string[] = [];
+  /** Which of the models the agent lists. */
+  listed: (model: { readonly providerID: string }) => boolean = () => true;
   /** Runs when the core lists the models. */
   onList = () => {};
   /** Holds back the next reading of a login, which answers what it was when asked. */
@@ -153,7 +162,7 @@ export class OutageAgent {
     const host = Layer.succeed(Host, {
       listModels: Effect.sync(() => {
         this.onList();
-        return fullCatalog(this.backends).models;
+        return fullCatalog(this.backends).models.filter(this.listed);
       }),
       effectiveModel: (sessionID) =>
         Effect.sync(() => Option.fromUndefinedOr(this.sessions.get(sessionID)?.model)),
@@ -175,7 +184,7 @@ export class OutageAgent {
           this.holdLogin = undefined;
           return held ? Effect.as(Deferred.await(held), connection) : Effect.succeed(connection);
         }),
-      probe: () => Effect.succeed({ ok: true }),
+      probe: (request) => Effect.suspend(() => this.probe(request)),
       report: Stream.fromQueue(this.#events),
     });
     const classifier = Layer.succeed(Classifier, {
@@ -206,11 +215,12 @@ export class OutageAgent {
         classifier,
         routerAlias,
         Selection.layer({ routing, backends: this.backends }, names),
-        Health.layer(this.backends),
+        Health.layer(this.backends, this.env),
       ]),
       // After the services that use it, so that the Router and Selection share what is resident.
       Layer.provide(Layer.suspend(() => Admission.layer(this.reserve))),
       Layer.provide([host, resources]),
+      Layer.merge(Logger.layer([Logger.map(Logger.formatLogFmt, (line) => this.logs.push(line))])),
     );
   }
 }

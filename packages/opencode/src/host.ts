@@ -3,10 +3,10 @@ import {
   Host,
   HostError,
   type HostEvent,
+  httpProbe,
   type ModelRef,
   modelRef,
   type Notice,
-  type ProbeRequest,
 } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin";
 import { Effect, Layer, Option, type Stream } from "effect";
@@ -24,20 +24,6 @@ const ask = <A>(operation: string, run: () => Promise<A>) =>
     try: run,
     catch: (error) => new HostError({ operation, message: messageOf(error) }),
   });
-
-const probe = ({ url, timeoutMs, bearer }: ProbeRequest) =>
-  Effect.tryPromise({
-    try: async (signal) => {
-      const headers = bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` };
-      const { ok, status, body } = await fetch(url, {
-        headers,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
-      });
-      await body?.cancel();
-      return { ok, status };
-    },
-    catch: messageOf,
-  }).pipe(Effect.catch((error) => Effect.succeed({ ok: false, error })));
 
 /** The Host port, on OpenCode's plugin API. */
 export const hostLayer = (
@@ -104,7 +90,7 @@ export const hostLayer = (
           })),
         ),
       ),
-    probe,
+    probe: httpProbe,
     report,
   });
 };

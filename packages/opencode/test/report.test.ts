@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compactionMark, failedRequest } from "../src/report.ts";
+import { compactionMark, completedRequests, failedRequest } from "../src/report.ts";
 
 const failed = (error: { type: string; message: string; status?: number }) =>
   failedRequest({ sessionID: "ses_1", model: { id: "claude-sonnet-5" }, error }, "claude");
@@ -67,4 +67,40 @@ describe("whether a failed request was a compaction", () => {
       expect(compaction(error, "primary")).toBeUndefined();
     },
   );
+});
+
+describe("a successful request from OpenCode", () => {
+  const model = { providerID: "mlx", id: "qwen" };
+  const served = ({ providerID, id }: { providerID: string; id: string }) =>
+    providerID === "mlx" ? { backend: "mlx", model: id } : undefined;
+  const started = (assistantMessageID: string, of = model) =>
+    ({
+      type: "session.step.started",
+      data: { sessionID: "ses_1", assistantMessageID, model: of },
+    }) as const;
+  const ended = (assistantMessageID: string, finish = "stop") =>
+    ({ type: "session.step.ended", data: { assistantMessageID, finish } }) as const;
+
+  test("is a step that ended, with the model that it started with", () => {
+    const completed = completedRequests(served);
+    expect(completed(started("msg_1"))).toBeUndefined();
+    expect(completed(ended("msg_1", "tool-calls"))).toEqual({
+      type: "request.completed",
+      sessionID: "ses_1",
+      backend: "mlx",
+      model: "qwen",
+    });
+    expect(completed(ended("msg_1"))).toBeUndefined();
+  });
+
+  test("is not a step that failed, or one of no Backend", () => {
+    const completed = completedRequests(served);
+    completed(started("msg_1"));
+    completed({ type: "session.step.failed", data: { assistantMessageID: "msg_1" } });
+    completed(started("msg_2"));
+    completed(started("msg_3", { providerID: "openai", id: "gpt" }));
+    expect(completed(ended("msg_1"))).toBeUndefined();
+    expect(completed(ended("msg_2", "error"))).toBeUndefined();
+    expect(completed(ended("msg_3"))).toBeUndefined();
+  });
 });

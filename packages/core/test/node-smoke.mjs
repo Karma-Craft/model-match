@@ -50,8 +50,12 @@ import {
   Selection,
   selectForBand,
   shortfall,
+  httpProbe,
   liveReaders,
   liveResources,
+  maskedUrl,
+  probeOf,
+  probeTimeoutMs,
   nodeSystem,
   readCpu,
   readLinuxMemory,
@@ -177,6 +181,41 @@ const failed = await Effect.runPromise(
   ),
 );
 assert.equal(Option.getOrThrow(failed).kind, "auth");
+
+// A local Backend's Probe: derived, run over HTTP, and masked before it is shown.
+const served = { server: { api: "openai-compatible", baseURL: "http://127.0.0.1:9/v1" } };
+const derived = Option.getOrThrow(probeOf(served));
+assert.deepEqual(derived, { url: "http://127.0.0.1:9/v1/models", timeoutMs: probeTimeoutMs });
+assert.equal(maskedUrl("http://127.0.0.1:9/a?key=s"), "http://127.0.0.1:9/a?***");
+assert.equal((await Effect.runPromise(httpProbe(derived))).ok, false);
+const probed = createServer((_request, response) => response.end("{}"));
+await new Promise((resolve) => probed.listen(0, "127.0.0.1", resolve));
+try {
+  const url = `http://127.0.0.1:${probed.address().port}`;
+  const ran = await Effect.runPromise(httpProbe({ url, timeoutMs: 1000, bearer: "b" }));
+  assert.deepEqual(ran, { ok: true, status: 200 });
+} finally {
+  probed.close();
+}
+const mlx = { name: "mlx", location: "local", families: [], ...served };
+await Effect.runPromise(
+  Effect.gen(function* () {
+    const health = yield* Health;
+    yield* health.probe(["mlx"]);
+    assert.equal(Option.getOrThrow(yield* health.outageOf("mlx")).kind, "unreachable");
+  }).pipe(
+    Effect.provide(
+      Health.layer([mlx]).pipe(
+        Layer.provide(
+          Layer.succeed(Host, {
+            activeConnection: () => Effect.succeed(Option.none()),
+            probe: httpProbe,
+          }),
+        ),
+      ),
+    ),
+  ),
+);
 
 // The Classifier client, with each way a request can end.
 assert.equal(cutPrompt("🔥".repeat(1001)), `${"🔥".repeat(600)}\n…\n${"🔥".repeat(400)}`);

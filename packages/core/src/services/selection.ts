@@ -86,6 +86,15 @@ export class Selection extends Context.Service<
               providerFor: names.providerFor,
             });
             const { candidates } = yield* admit(resolution.candidates);
+            // A local server's models are declared in the agent, so this is likely a mistake.
+            for (const { backend, family, reason } of resolution.rejected) {
+              const local = backends.some(
+                ({ name, location }) => name === backend && location === "local",
+              );
+              if (local && reason === "not-in-agent-catalog") {
+                yield* Effect.logWarning(`backends.${backend}.families.${family}: ${reason}`);
+              }
+            }
             return {
               band: bandPool({ ...resolution, candidates }).candidates,
               prose: candidates.filter(({ family }) => family.prose),
