@@ -10,7 +10,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 
 ## Destination
 
-**model-match** is a generic, MIT-licensed router. Its repository stays private for now, and v1 ships only as a Nix flake (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)). A single Router alias (`<host-provider>/auto`, MIT-117) routes each session across local and cloud Backends declared in one config file. It admits a local Backend's Family only when the machine can run the model right now (MIT-109, MIT-120). The first consumer is a Nix Home Manager configuration. Nix is one way to generate the config, not the only one (MIT-109).
+**model-match** is a generic, MIT-licensed router. Its repository is public (decided 2026-12-31), and v1 ships only as a Nix flake, with nothing published to npm (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)). A single Router alias (`<host-provider>/auto`, MIT-117) routes each session across local and cloud Backends declared in one config file. It admits a local Backend's Family only when the machine can run the model right now (MIT-109, MIT-120). The first consumer is a Nix Home Manager configuration. Nix is one way to generate the config, not the only one (MIT-109).
 
 ## Goals
 
@@ -20,8 +20,8 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 - An offline Classifier that makes no cloud LLM call (MIT-140).
 - Backends declared as pure data, so a new local or cloud LLM needs config only, no code change (MIT-112).
 - Config usable without Nix (JSON), with a Home Manager module as a first-class generator (MIT-116).
-- v1 ships privately as the flake: `homeModules.default` plus `packages`, marked by a manual `v1.0.0` tag and GitHub Release (decided 2026-12-24, MIT-240).
-- Deferred until the repo is public (decided 2026-12-24, MIT-240): a repo that meets the quality bar in MIT-123 (Scorecard about 8, Best Practices passing badge), plus npm publishing, a docs site and signed release assets (MIT-109).
+- v1 ships as the flake: `homeModules.default` plus `packages`, marked by a manual `v1.0.0` tag and GitHub Release (decided 2026-12-24, MIT-240).
+- A repo that meets the quality bar in MIT-123 (Scorecard about 8, Best Practices passing badge), with community files, supply-chain hardening and a public docs site (MIT-109; no longer deferred since 2026-12-31).
 
 ## Non-goals
 
@@ -33,7 +33,7 @@ Out of scope for v1 (MIT-109 unless noted):
 - A proxy or gateway (MIT-109, MIT-121).
 - CLI session pinning or re-pinning (MIT-109, MIT-117).
 - Auto-ranking tiers from an online source. This is deferred until after v1, not rejected (MIT-113, MIT-139 cancelled).
-- Publishing to npm, release automation with provenance, Scorecard and Best Practices badges, community files and supply-chain hardening, the public docs site and a hosted `$schema` URL. These are deferred until the repo is public, not rejected, and are tracked in Linear's "Public release (deferred)" milestone (decided 2026-12-24, MIT-240).
+- Publishing to npm, with trusted publishing and npm provenance. The owner does not want it for now (decided 2026-12-31). It is deferred, not rejected, and is tracked with the release pipeline (T17) in Linear's "npm publishing (deferred)" milestone.
 
 Also not planned for v1, though not map decisions: a per-session `bias` override (MIT-114 left it for later), and fine-tuning the Classifier (the upstream Classifier measurement, MIT-170, dropped fine-tuning for its own work).
 
@@ -463,7 +463,7 @@ Example:
   - **Build:** the Home Manager module builds config.json through `modelmatch config validate --file` in a derivation, so a bad config fails `switch`.
   - **CLI:** `config validate` is offline (exit 2 on error). `doctor` adds live checks.
   - **Plugin load:** an invalid config turns routing off and shows one Notice naming the path and field. It never breaks the agent.
-- **Presets** are Backend fragments in `presets/<name>.json`, each one `backends.<name>` value. They are CI-validated, shipped in the flake package (and in the npm package once it is published; decided 2026-12-24, MIT-240), exposed to Nix as `lib.presets.<name>` and rendered in the docs. They are never applied by default (decision 8).
+- **Presets** are Backend fragments in `presets/<name>.json`, each one `backends.<name>` value. They are CI-validated, shipped in the flake package (and in the npm package if it is ever published; decided 2026-12-24, MIT-240), exposed to Nix as `lib.presets.<name>` and rendered in the docs. They are never applied by default (decision 8).
 
 ### JSON example
 
@@ -529,7 +529,7 @@ Example:
 - `options.gen.nix` is generated from the JSON Schema by an in-repo generator and committed. `nix flake check` fails if it is stale, and nobody edits it by hand (MIT-116, decision 2 and resolution 1).
 - `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path as a read-only option (MIT-124, decision 3).
 - A SecretRef `file` is a string option with an absolute-path check, never a Nix `path` and never `readFile`, so a secret never enters the store. `doctor` warns about `/nix/store` paths (decision 9).
-- Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v1 artifact, the same bundle the npm package will carry once published, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
+- Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v1 artifact, the same bundle an npm package would carry, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
 
 ```nix
 { inputs, lib, ... }:
@@ -626,7 +626,7 @@ A state file that the plugin writes and the CLI reads may be added after v1 as a
 ## Repo shape (MIT-109, MIT-112)
 
 ```text
-package.json         The `model-match` package (built bundle, exports, bin). Not published in v1.
+package.json         The `model-match` package (built bundle, exports, bin). Not published to npm.
 packages/core/       Router core: schema, domain, services, Resources live impls. No agent imports. Private.
 packages/opencode/   OpenCode Agent adapter: server plugin, TUI plugin, adapter sub-schema. Private.
 packages/cli/        modelmatch CLI (read-only Agent adapter). Private.
@@ -638,7 +638,7 @@ docs/                adr/, specs/, agents/, docs site sources.
 GLOSSARY.md          Domain terms (Pocock format).
 ```
 
-- Bun workspaces with a single root component (MIT-109). v1 is versioned by a manual tag; release-please in manifest mode is deferred until the repo is public (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
+- Bun workspaces with a single root component (MIT-109). v1 is versioned by a manual tag; release-please in manifest mode comes with the release pipeline (T17), which is not part of v1 (see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
 - No devenv. The flake provides `devShells.default` (local) and `devShells.ci` (CI installs everything through Nix) (MIT-109).
 
 **Effect in the bundles.** OpenCode replaces a plugin's `effect` and `@opencode/plugin` imports with its own copies and refuses to load them from the plugin's `node_modules`. The plugin bundle keeps `effect`, `effect/*` and `@opencode/plugin` external; the CLI bundle inlines Effect.
@@ -646,14 +646,14 @@ GLOSSARY.md          Domain terms (Pocock format).
 ## Testing strategy
 
 - **Domain unit tests** (`bun test`) for Family matching, newest-version ordering, effort clamping, Failure-kind classification and composition, the health state machine, the Recovery rule, Failover tier selection and Admission arithmetic.
-- **Property and table tests** (fast-check) for the pure mapping from Band × Deliverable × `bias` × pool to a Candidate, including every tie-break and empty-pool case in [Selection rule](#selection-rule). The same tests cover Failover's "same Tier, else one away, preferring higher" rule and Admission's `available − reserve ≥ need` rule (MIT-140, decision 4; MIT-123). Once the repo is public they also count toward Scorecard's Fuzzing check.
+- **Property and table tests** (fast-check) for the pure mapping from Band × Deliverable × `bias` × pool to a Candidate, including every tie-break and empty-pool case in [Selection rule](#selection-rule). The same tests cover Failover's "same Tier, else one away, preferring higher" rule and Admission's `available − reserve ≥ need` rule (MIT-140, decision 4; MIT-123). They also count toward Scorecard's Fuzzing check.
 - **Classifier tests:** a loopback fake classifier covers every row of the [error table](#wire-protocol), absent versus invalid shares, the shared deadline and Fallback. A separate acceptance stub checks the installed artifact (MIT-140, decision 4).
 - **Integration tests:** a stub OpenAI-compatible Backend started in-process with `Bun.serve()` on a random port, plus a fake `Resources` reader in place of live memory (MIT-109). These cover Probe derivation, `unreachable` → Down → Probe Recovery, Divert, Admission and the resident rule.
 - **Acceptance tests** run the real agent with the installed plugin, a stub cloud provider and the fake classifier. See [Acceptance scenarios](#acceptance-scenarios).
 - **CLI:** golden tests of every command's JSON envelope (using `--models`), plus conformance checks for exit codes, stdout/stderr separation and the absence of ANSI codes in JSON (MIT-112).
 - **Config:** every preset is validated, wrapped in a minimal config. A semantic-rule table covers each rejection.
 - **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix`, preset validation and the `packages` build (MIT-109, MIT-116).
-- **Packaging:** in v1 the `packages` build in `nix flake check` is the packaging test. A smoke test that installs the `npm pack` tarball (MIT-123) is deferred until the repo is public, with npm publishing (decided 2026-12-24, MIT-240).
+- **Packaging:** in v1 the `packages` build in `nix flake check` is the packaging test. A smoke test that installs the `npm pack` tarball (MIT-123) is deferred with npm publishing (decided 2026-12-24, MIT-240).
 - **Node guard** (decided 2026-12-24, MIT-213). Every test runs under `bun test`. The core must also run on Node, so `packages/core/test/node-smoke.mjs` runs the built core bundle under Node, `packages/core/src` type-checks without Bun types, and lint rejects `bun:` imports and the `Bun` global there. Running the whole suite under two runners would double test upkeep for little gain.
 - **Not in CI:** the Classifier benchmark runner on a hand-labelled set. It runs by hand, and its prompts and labels never enter this repo (MIT-140, MIT-170).
 
@@ -670,7 +670,7 @@ v1 must pass all of these against the installed plugin (decided 2026-12-24, deri
 7. **Decision log written.** The log has a `Routed` line with the classifier name, the chosen model and variant, a fingerprint matching `^sha256:[0-9a-f]{32}$`, no prompt text, and a `difficulty` reading with `index`, three `percentages`, `confidence` and `ms`. The invalid-answer case wrote a `Fallback` line.
 8. **Alias host failover.** Disconnect the alias host. The alias moves to the next host in [alias host order](#router-alias-mit-117), and moves back when the host reconnects (MIT-117).
 9. **Local Backend.** With a stub local Backend and a fake Resources reader: a Family that fits is routed to; one that doesn't is rejected with `insufficient-resource`; a stopped server causes a Divert; a passing Probe Recovers it.
-10. **Installed artifact.** Scenarios 1 and 2 pass with the plugin installed from the flake package. The same check against the `npm pack` tarball is deferred until the repo is public (decided 2026-12-24, MIT-240).
+10. **Installed artifact.** Scenarios 1 and 2 pass with the plugin installed from the flake package. The same check against the `npm pack` tarball is deferred with npm publishing (decided 2026-12-24, MIT-240).
 
 ## CI (MIT-123, MIT-125)
 
@@ -679,39 +679,46 @@ See [ADR 0001](../adr/0001-typescript-ci-scripts.md).
 - CI runs lint, typecheck and tests on ubuntu and macOS. Every test runs under `bun test`, with no second runner or shim. Node covers the core through a smoke run of the built core bundle (`packages/core/test/node-smoke.mjs`), plus the [Node guard](#testing-strategy) (decided 2026-12-24, MIT-213). It also runs `nix flake check` on x86_64-linux and aarch64-darwin.
 - Each `run:` step is one line: `nix develop .#ci -c bun ci/scripts/<x>.ts`. There is no Bash in CI.
 - Hardening in v1: top-level `permissions: {}` (read-only), SHA-pinned third-party actions, and untrusted context passed only through `env:`. actionlint and zizmor run on every change.
-- v1 keeps LICENSE (MIT), the README (quick start for Home Manager with a private flake input, compatibility matrix, config reference) and the PR template (decided 2026-12-24, MIT-240).
+- v1 has LICENSE (MIT), the README (quick start for Home Manager, compatibility matrix, config reference) and the PR template (decided 2026-12-24, MIT-240).
 
-### CI deferred until the repo is public
+### Hardening and community files
 
-Decided 2026-12-24 (MIT-240): this design stays, but none of it is in v1. Its tickets (T12, and the CI parts of T17) are in Linear's "Public release (deferred)" milestone.
+The repository is public (decided 2026-12-31), so this work is no longer deferred. It is part of v1.0.0 (T12, MIT-219) and is not built yet:
 
-- The `npm pack` smoke test in CI.
-- `id-token: write` only on the publish job, and SHA pins for release-please, CodeQL, Scorecard and attest.
 - Renovate (npm, GitHub Actions, Nix), CodeQL, the Scorecard action and badge, and a `main` ruleset.
-- Community files: an npm quick start in the README, CONTRIBUTING with a test policy, CODE_OF_CONDUCT, SECURITY.md (private vulnerability reporting, 14-day acknowledgment) and issue forms. Plus the Best Practices passing badge.
+- SHA pins for the CodeQL and Scorecard actions.
+- Community files: CONTRIBUTING with a test policy, CODE_OF_CONDUCT and SECURITY.md (private vulnerability reporting, 14-day acknowledgment). Plus the Best Practices passing badge. Issues stay in Linear, so no GitHub issue forms are added, and CONTRIBUTING and SECURITY.md name a contact route that works for outsiders.
+
+### CI deferred with the release pipeline
+
+The `npm pack` smoke test in CI and an npm quick start in the README wait for npm publishing. `id-token: write` on the publish job only, and SHA pins for release-please and attest, come with the release pipeline (T17).
 
 ## Distribution (MIT-109, MIT-121, MIT-122, MIT-123)
 
-### v1: a private flake
+### v1: a flake
 
-Decided 2026-12-24 (MIT-240), superseding the public npm release, provenance and docs site that MIT-123 and MIT-109 put in v1:
+Decided 2026-12-24 (MIT-240) and updated 2026-12-31, when the repository became public:
 
-- The repository stays private for now. v1 is not published to npm.
+- The repository is public. v1 is not published to npm.
 - v1 ships as the flake: `homeModules.default` plus `packages.<system>.default` (and the other [flake outputs](#nix-module)). The package carries the server plugin, the TUI plugin, the `modelmatch` binary, `schema.json` and `presets/`.
-- Nix consumers pin it as a private flake input, authenticated with a GitHub token (see [Pinning and import](#pinning-and-import)).
-- A manual `v1.0.0` git tag and a GitHub Release mark the version. There is no release automation in v1.
+- Nix consumers pin it as an ordinary flake input, with no token (see [Pinning and import](#pinning-and-import)).
+- A manual `v1.0.0` git tag and GitHub Release mark the version. v1.0.0 does not depend on release automation.
 - `$schema` is a `file://` URL to the package's `schema.json`, written by the Nix module (see [Config](#config-mit-116)). A hosted URL replaces it when the docs site (T18) ships.
-- Non-Nix users can build the package from a checkout, but v1 offers them no published artifact.
+- Non-Nix users can build the package from a checkout, but v1 offers them no published npm package.
 
-### Deferred until the repo is public
+### Docs site
 
-Decided 2026-12-24 (MIT-240): the design below is kept, but it waits until the repo goes public. Its tickets (T17 release pipeline, T12 hardening, T18 docs site) are in Linear's "Public release (deferred)" milestone.
+A docs site with generated Home Manager option docs, which also hosts the `$schema` URL (T18, MIT-235). It is no longer deferred (decided 2026-12-31) and is part of v1.0.0.
+
+### npm publishing and the release pipeline
+
+The design below is kept in T17 (MIT-234), in Linear's "npm publishing (deferred)" milestone. The npm parts wait until the owner wants to publish (decided 2026-12-31). release-please and signed release assets need only the public repository, so they no longer wait on anything but scheduling (see [Open items](#open-items)).
 
 - **One npm package** (decided 2026-12-24, replacing open item 6). Only `model-match`, licensed MIT, is published to npm. It is built from the repository root, which is the single release-please component (`.`) in manifest mode (MIT-109), so every commit, including core-only changes, counts toward its version. The workspaces `packages/core`, `packages/opencode` and `packages/cli` are `private: true` and are bundled into the published build.
 - **Exports:** `model-match` (the OpenCode server plugin, plugin ID `model-match`), `model-match/tui` (the TUI plugin), `model-match/schema.json` (the composed config JSON Schema), and `presets/`. It declares `bin: { "modelmatch": … }` (MIT-122). Users add `model-match` to `opencode.json` `plugin`, and `model-match/tui` to their TUI plugins.
 - One package means one version for the core and its adapters, one npm trusted publisher, one provenance attestation and one `npm pack` smoke test (MIT-123). The flake's `packages.<system>.default` builds the same bundle. A separate `@model-match/core` is published only when an adapter outside this repository needs it, by adding a manifest component, without changing this package.
 - Releases use release-please, with npm trusted publishing (OIDC, automatic provenance) in a protected environment. After the first release, npm is set to disallow tokens. Publish jobs run no repo build code, and the trusted publisher is bound to the workflow filename.
-- Signed GitHub release assets (Sigstore/SLSA provenance plus an SBOM) and a docs site with generated Home Manager option docs, which also hosts the `$schema` URL (T18). The map promoted both from MIT-123's "Later" list into v1 (MIT-109); MIT-240 moved them back out of v1.
+- Signed GitHub release assets (Sigstore/SLSA provenance plus an SBOM). The map promoted these and the docs site from MIT-123's "Later" list into v1 (MIT-109).
 - Before the first npm publish, open an issue with vimtor/opencode-plugins to coordinate (MIT-121). This moves with T17.
 
 ## Migrating a Nix consumer (MIT-124)
@@ -720,7 +727,7 @@ This section describes how a Nix Home Manager consumer moves from an in-tree rou
 
 ### Pinning and import
 
-- **Pin** model-match as a private flake input (a `github:` URL, fetched with a GitHub token that can read the repo, such as Nix's `access-tokens` setting; decided 2026-12-24, MIT-240) that tracks the default branch, with `inputs.nixpkgs.follows = "nixpkgs"` so there is only one nixpkgs evaluation. The consumer's normal input update brings in new releases. To hold back a bad release, freeze the input at a known-good revision. To test a local branch, point the input at a local checkout temporarily, and never commit that (MIT-124, decision 1).
+- **Pin** model-match as a flake input (a `github:` URL; the repository is public, so no token is needed) that tracks the default branch, with `inputs.nixpkgs.follows = "nixpkgs"` so there is only one nixpkgs evaluation. The consumer's normal input update brings in new releases. To hold back a bad release, freeze the input at a known-good revision. To test a local branch, point the input at a local checkout temporarily, and never commit that (MIT-124, decision 1).
 - **Import** `inputs.model-match.homeModules.default` from one portable Home Manager module. Per-machine settings go in platform layers (MIT-124, decision 2).
   - **Common settings:** `enable`, `routing` (the defaults), `classifier.key.file` (a string under the user's state directory, never a Nix path), `classifier.model` (see [What stays with the consumer](#what-stays-with-the-consumer)), `backends.claude = presets.claude`, and `adapters.opencode = { enable = true; providers.claude = "claude-agent"; alias.hosts = [ "claude" ]; }`.
   - **Per-machine settings** are only Reserves and local Backends. Example Reserves: `reserve = { vram = 2; ram = 8; }` on a machine with a discrete GPU, and `reserve.unified = 16` on a machine with unified memory. These numbers are illustrations, not recommendations.
@@ -791,8 +798,9 @@ Each conflict is resolved in favour of the newer decision.
 | MIT-112: CLI agent auto-detection "leaning no". | MIT-112 (later comment), MIT-128 | Auto-detect, with the `AI_AGENT` marker and a single `resolveMode`. |
 | MIT-113 amendment: a ranking snapshot supplies tiers. | MIT-113 (final amendment) | `tier` is a required literal. MIT-139 is cancelled. |
 | MIT-121: three-level tiers, "best admitted" default. | MIT-113, MIT-114 | Five levels, default `bias: balanced`. |
-| MIT-123: signed release assets and a docs site come "Later". | MIT-109 Notes, then MIT-240 | MIT-109 put both in v1; MIT-240 defers them again (next row). |
-| MIT-123 and MIT-109: v1 is a public npm package with trusted publishing and provenance, signed release assets, a docs site with a hosted `$schema`, and the Scorecard / Best Practices quality bar. | [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123) (decided 2026-12-24, MIT-240) | The repo stays private. v1 ships as the flake (`homeModules.default` plus `packages`), pinned as a private flake input with a GitHub token, and marked by a manual `v1.0.0` tag and GitHub Release. `$schema` is a `file://` URL to the package's `schema.json`. npm publishing, release automation (T17), hardening and community files (T12) and the docs site (T18) are deferred until the repo is public, with the design kept. |
+| MIT-123: signed release assets and a docs site come "Later". | MIT-109 Notes, then MIT-240 | MIT-109 put both in v1; MIT-240 deferred them while the repo was private (next row). |
+| MIT-123 and MIT-109: v1 is a public npm package with trusted publishing and provenance, signed release assets, a docs site with a hosted `$schema`, and the Scorecard / Best Practices quality bar. | [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123) (decided 2026-12-24, MIT-240) | v1 ships as the flake (`homeModules.default` plus `packages`), marked by a manual `v1.0.0` tag and GitHub Release. `$schema` is a `file://` URL to the package's `schema.json`. npm publishing and release automation (T17) are deferred, with the design kept. The visibility parts of this decision are superseded by the next row. |
+| MIT-240: the repo stays private, v1 is pinned with a GitHub token, and hardening (T12) and the docs site (T18) are deferred. | The repository is public (decided 2026-12-31) | No token is needed. T12 and T18 are part of v1.0.0 again. npm publishing stays deferred. Release automation and signed release assets are unblocked but not scheduled. v1.0.0 is still a manual tag and GitHub Release. |
 | MIT-116: alias settings go "later, under `adapters.opencode`". MIT-117 and MIT-124 write `alias.hosts` without naming a parent key. | Derived from MIT-116 | The field is `adapters.opencode.alias.hosts`. Strict top-level keys, and the rule that the core never reads `adapters`, rule out a top-level key. |
 | MIT-116 decision 6: "the module adds the plugin to OpenCode" (no mechanism). | MIT-124 decision 3 | A store-path file in OpenCode's plugins directory, plus a read-only TUI plugin path option. Nix users never fetch from npm at runtime. |
 | Map: "the `omlx` provider" is removed by the migration. | MIT-124 decision 5 | Already removed from the first consumer. Nothing to do. |
@@ -808,6 +816,8 @@ Each conflict is resolved in favour of the newer decision.
 
 Items 1-6 of the earlier draft are decided above (decided 2026-12-24): Band → Effort in [Band → Effort](#band--effort), the Backing model in [Backing model](#backing-model), Failure-kind defaults in [Default parameters](#default-parameters), local model registration in [Registering local models](#registering-local-models), the log format in [Line format](#line-format), and the package layout in [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123).
 
-One item remains open:
+These items remain open:
 
 7. **d3 speed** on small CPU-only machines and on Apple silicon (MIT-140 caveat, MIT-178). On a NixOS CPU machine, with the [Prompt cut](#prompt-cut), the whole two-question decision on real first prompts had a p95 of 1.9 s with d3-lite and 2.6 s with d3.1-nano, within the 5 s budget (MIT-212). Small CPU-only machines and Apple silicon are still unmeasured. It decides which machines need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.
+8. **Does v1.0.0 wait for T12 and T18?** Both are v1.0.0 work, but neither blocks the acceptance gate (T20, MIT-236), so the first consumer's cutover does not wait for them unless the owner adds those blockers.
+9. **Release automation before npm?** release-please and signed release assets could be split out of T17 and built without npm publishing. Until then they stay with it.

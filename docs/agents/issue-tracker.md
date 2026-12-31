@@ -1,6 +1,6 @@
 # Issue tracker: Linear
 
-Issues for this repo live in Linear: the **Model Match** project (`P-MIT-18`) of the **Mitra Mejia** team (key `MIT`). The repository is private, so GitHub Issues is not used. Wayfinder planning (maps, grilling, research) lives in the same project.
+Issues for this repo live in Linear: the **Model Match** project (`P-MIT-18`) of the **Mitra Mejia** team (key `MIT`). The repository is public, but GitHub Issues is not used. Wayfinder planning (maps, grilling, research) lives in the same project.
 
 Use the Linear MCP tools:
 
