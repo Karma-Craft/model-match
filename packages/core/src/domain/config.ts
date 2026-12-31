@@ -2,7 +2,7 @@ import { Effect, Record, Schema } from "effect";
 import type { Backend } from "./backend.ts";
 import { Effort } from "./effort.ts";
 import { FailureKinds } from "./failure-kind.ts";
-import { Amounts, HttpUrl, Pattern, PositiveInt } from "./scalar.ts";
+import { Amounts, HttpBaseUrl, HttpUrl, Pattern, PositiveInt } from "./scalar.ts";
 import { SecretRef } from "./secret-ref.ts";
 import { Tier } from "./tier.ts";
 
@@ -66,7 +66,7 @@ const CloudBackend = Schema.Struct({
 const LocalBackend = Schema.Struct({
   location: Schema.Literal("local"),
   api: Schema.Literal("openai-compatible").pipe(defaultTo("openai-compatible")),
-  baseURL: HttpUrl,
+  baseURL: HttpBaseUrl,
   /** Left out, the Probe is derived from `baseURL`. */
   probe: Schema.optionalKey(Schema.Union([Schema.Literal(false), Probe])),
   families: Schema.Record(
@@ -78,6 +78,7 @@ const LocalBackend = Schema.Struct({
 
 const BackendSchema = Schema.Union([CloudBackend, LocalBackend]).annotate({
   discriminator: "location",
+  expected: "an object",
 });
 
 /** A place in an adapter's section that names a Backend. */

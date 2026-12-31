@@ -40,8 +40,9 @@ const amendment = Schema.Struct({
 });
 const NewKind = Schema.Struct({ match: FailureMatch, ...effects });
 
+// JavaScript lists all-digit keys first, which would break the declaration order.
 const addedName = Schema.String.check(
-  Schema.isPattern(new RegExp(`^(?!(?:${defaultFailureKindNames.join("|")})$)`)),
+  Schema.isPattern(new RegExp(`^(?!(?:${defaultFailureKindNames.join("|")}|\\d+)$)`)),
 );
 
 /** `backends.<name>.failureKinds`: amendments to the default kinds, and new kinds in full. */

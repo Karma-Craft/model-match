@@ -72,6 +72,13 @@ describe("backends", () => {
   });
 });
 
+test.each([[5], ["local"], [null], [true], [[]]])(
+  "a Backend that is %p is reported as itself",
+  async (m) => {
+    expect(await issuesOf({ backends: { m } })).toEqual(["backends.m: Expected an object"]);
+  },
+);
+
 describe("routing", () => {
   test("keeps the defaults of the Bands it does not set", async () => {
     const { config } = await loadJson(
@@ -282,6 +289,41 @@ describe("a local Backend", () => {
   });
 
   test.each([
+    ["a username", "http://sk-pasted@127.0.0.1:8080/v1"],
+    ["a password", "http://:sk-pasted@127.0.0.1:8080/v1"],
+    ["a username and password", "https://user:sk-pasted@example.com/v1"],
+    ["a query", "http://127.0.0.1:8080/v1?key=sk-pasted"],
+    ["an empty query", "http://127.0.0.1:8080/v1?"],
+    ["a fragment", "http://127.0.0.1:8080/v1#sk-pasted"],
+    ["an empty fragment", "http://127.0.0.1:8080/v1#"],
+    ["leading whitespace", " http://127.0.0.1:8080/sk-pasted"],
+    ["trailing whitespace", "http://127.0.0.1:8080/sk-pasted "],
+    ["a trailing newline", "http://127.0.0.1:8080/sk-pasted\n"],
+    ["a space inside", "http://127.0.0.1:8080/sk-pasted v1"],
+    ["a tab inside", "http://127.0.0.1:8080/sk-pasted\tv1"],
+    ["a leading control character", "\u0001http://127.0.0.1:8080/sk-pasted"],
+  ])("rejects a baseURL with %s, without repeating it", async (_name, baseURL) => {
+    const issues = await issuesOf(withLocal({ baseURL }));
+    expect(issues).toEqual([expect.stringContaining("backends.mlx.baseURL: ")]);
+    expect(issues.join("\n")).not.toContain("sk-pasted");
+  });
+
+  test.each([
+    ["a username", "http://sk-pasted@127.0.0.1:8080/health"],
+    ["a password", "http://:sk-pasted@127.0.0.1:8080/health"],
+    ["a username and password", "https://user:sk-pasted@example.com/health"],
+  ])("rejects a probe url with %s, without repeating it", async (_name, url) => {
+    const issues = await issuesOf(withLocal({ probe: { url } }));
+    expect(issues).toEqual([expect.stringContaining("backends.mlx.probe.url: ")]);
+    expect(issues.join("\n")).not.toContain("sk-pasted");
+  });
+
+  test("keeps the query of a probe url", async () => {
+    const probe = { url: "http://127.0.0.1:8080/health?deep=1" };
+    expect((await loadedLocal({ probe }))?.server?.probe).toMatchObject(probe);
+  });
+
+  test.each([
     ["a negative amount", { ram: -1 }, "requires.ram"],
     ["an amount in quotes", { ram: "35" }, "requires.ram"],
   ])("rejects a Family that requires %s", async (_name, requires, field) => {
@@ -362,6 +404,7 @@ describe("failureKinds", () => {
     ],
     ["an unknown failover", { auth: { failover: "twice" } }, "auth.failover"],
     ["an unknown key", { auth: { retries: 1 } }, "auth.retries"],
+    ["a new kind with an all-digit name", { "429": complete }, "429"],
   ])("rejects %s", async (_name, failureKinds, field) => {
     const issues = await issuesOf(withKinds(failureKinds));
     expect(issues).toEqual([expect.stringContaining(`backends.claude.failureKinds.${field}: `)]);

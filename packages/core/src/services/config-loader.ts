@@ -110,27 +110,36 @@ const formatField = (path: readonly PropertyKey[]) =>
 
 const formatLeaf = SchemaIssue.makeFormatterStandardSchemaV1();
 
+const isObject = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const valueAt = (json: unknown, path: readonly PropertyKey[]) =>
+  path.reduce<unknown>((value, key) => (value as Record<PropertyKey, unknown>)?.[key], json);
+
 const toIssues = (
+  json: unknown,
   issue: SchemaIssue.Issue,
   path: readonly PropertyKey[] = [],
 ): readonly ConfigIssue[] => {
   switch (issue._tag) {
     case "Pointer":
-      return toIssues(issue.issue, [...path, ...issue.path]);
+      return toIssues(json, issue.issue, [...path, ...issue.path]);
     case "Encoding":
-      return toIssues(issue.issue, path);
+      return toIssues(json, issue.issue, path);
     case "Composite":
-      return issue.issues.flatMap((child) => toIssues(child, path));
+      return issue.issues.flatMap((child) => toIssues(json, child, path));
     case "AnyOf": {
       // No form takes the value: say which field tells the forms apart.
       const discriminator = issue.ast.annotations?.discriminator;
-      if (issue.issues.length === 0 && typeof discriminator === "string") {
+      // A value that is not an object is wrong as a whole.
+      const lacksForm = issue.issues.length === 0 && isObject(valueAt(json, path));
+      if (lacksForm && typeof discriminator === "string") {
         const field = formatField([...path, discriminator]);
         return [{ field, message: `Expected a supported ${discriminator}` }];
       }
       // Every form the value could take has its own issues. Report the form it is closest to.
       const [closest] = issue.issues
-        .map((member) => toIssues(member, path))
+        .map((member) => toIssues(json, member, path))
         .sort((a, b) => a.length - b.length);
       if (closest) return closest;
     }
@@ -213,7 +222,9 @@ export const loadConfig = Effect.fn("loadConfig")(function* <
   const file = yield* Schema.decodeUnknownEffect(configFile(options.adapters))(
     json,
     decodeOptions,
-  ).pipe(Effect.mapError((error) => new ConfigInvalid({ path, issues: toIssues(error.issue) })));
+  ).pipe(
+    Effect.mapError((error) => new ConfigInvalid({ path, issues: toIssues(json, error.issue) })),
+  );
   const undeclared = undeclaredBackends(options.adapters, file.adapters, file.backends);
   if (undeclared.length > 0) return yield* new ConfigInvalid({ path, issues: undeclared });
   const backends = Object.entries(file.backends).map(toBackend);
