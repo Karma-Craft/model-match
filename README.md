@@ -123,7 +123,7 @@ The Classifier is a local decision service that model-match does not ship or sta
 ~/.local/share/model-match/package/bin/modelmatch resolve --band hard
 ```
 
-The commands are `resolve`, `backends`, `doctor`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) and runs each [Probe](#probes) on the machine it runs on. It sees none of the plugin's requests, so it never shows a Down Backend, a resident model or a Failover.
+The commands are `resolve`, `backends`, `doctor`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. So that a cloned repository can't run its code, OpenCode lists them in an empty directory with project config off: a provider declared only in a project is not listed, and `--models` covers it. It checks [Admission](#admission) and runs each [Probe](#probes) on the machine it runs on. It sees none of the plugin's requests, so it never shows a Down Backend, a resident model or a Failover.
 
 `modelmatch doctor` checks this machine against the config. For each local Family it shows need, free, Reserve and verdict. It exits 1 if a check fails, and 0 with warnings only:
 
