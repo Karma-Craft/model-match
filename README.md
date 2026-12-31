@@ -8,15 +8,15 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Local Backends, and Admission by free memory |
-| Routing across cloud Backends by difficulty Band and Tier | Failover, Divert and Recovery |
-| Effort per Band, or the one you pick on the alias | Decision log, TUI plugin and `modelmatch` CLI |
-| `bias`: `balanced` and `best` | Home Manager module, flake package and presets |
-| Prose Families for document tasks | |
-| Fallback when the Classifier can't answer | |
-| Strict config validation | |
+| Server plugin with the Router alias | Admission of local models by free memory |
+| Routing across local and cloud Backends by difficulty Band and Tier | Probes of local servers |
+| Effort per Band, or the one you pick on the alias | Failover, Divert and Recovery |
+| `bias`: `prefer-local`, `balanced` and `best` | Decision log, TUI plugin and `modelmatch` CLI |
+| Prose Families for document tasks | Home Manager module, flake package and presets |
+| Fallback to the Backing model when there is no answer to route on | |
+| Strict validation of the whole config schema | |
 
-`prefer-local` is accepted, but [matches `balanced`](#bias-and-prose-families) until local Backends exist.
+**Local Backends are routed to with no memory or health check**, even when a Family sets `requires`. model-match can pick a model that doesn't fit in memory, or whose server is stopped.
 
 ## Home Manager quick start
 
@@ -24,7 +24,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 ## Manual quick start
 
-You need Nix with flakes, OpenCode 2.6.7 with a cloud provider already set up, and a Classifier service (see below). model-match is not published to npm.
+You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set up, and a Classifier service (see below). model-match is not published to npm.
 
 1. Build the plugin from a checkout:
 
@@ -64,6 +64,16 @@ You need Nix with flakes, OpenCode 2.6.7 with a cloud provider already set up, a
 
 4. Restart OpenCode and pick "Model Match".
 
+To add a local Backend, first declare its provider and model IDs in OpenCode, because model-match does not register models or start servers. Then add it under `backends`, and to `providers` if the provider ID differs from the Backend name:
+
+```json
+"mlx": {
+  "location": "local",
+  "baseURL": "http://127.0.0.1:8080/v1",
+  "families": { "qwen": { "tier": 3, "match": "Qwen.*" } }
+}
+```
+
 ### Classifier
 
 The Classifier is a local decision service that model-match does not ship or start. The plugin sends `POST /v1/systemone` to it with a bearer key, by default at `http://127.0.0.1:18791`, reading the key from `~/.local/state/model-match/classifier-key`. The [wire protocol](docs/specs/cross-backend-routing.md#wire-protocol) is in the spec. Without it, a session that needs classifying falls back to the Backing model.
@@ -82,28 +92,44 @@ The Classifier is a local decision service that model-match does not ship or sta
 
 The file is `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model-match/config.json`), or the path in `MODELMATCH_CONFIG`. An unknown key is an error, except a section for an adapter that is not installed, which is a warning. An invalid config turns routing off.
 
+Fields marked _unused_ are validated, but nothing reads them yet.
+
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `$schema` | none | Editor hint. The router never reads it. |
 | `routing.bias` | `"balanced"` | `prefer-local`, `balanced` or `best`. See [Bias and Prose Families](#bias-and-prose-families). |
-| `routing.bands` | `{ "routine": 2, "ordinary": 4, "hard": 5 }` | Target Tier of each Band. |
+| `routing.bands.routine`, `.ordinary`, `.hard` | `2`, `4`, `5` | Target Tier of each Band, 1 to 5. |
 | `routing.disabledEfforts` | `[]` | Efforts never used. |
+| `reserve` | `{}` | _Unused._ Amount of each Resource, by id, to keep free: numbers of 0 or more. |
 | `classifier.url` | `"http://127.0.0.1:18791"` | Loopback origin, without a path. |
 | `classifier.model` | `"vllm-sr/d3.1-nano"` | Model name the service must answer with. |
-| `classifier.key` | `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }` | `{ "env": "NAME" }` or `{ "file": "/abs/path" }`, never the key itself. The default is resolved to an absolute path; variables in your own `file` are not expanded. |
+| `classifier.key` | `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }` | `{ "env": "NAME" }` or `{ "file": "/abs/path" }`, never the key itself. `$XDG_STATE_HOME` defaults to `~/.local/state`. Variables in your own `file` are not expanded. |
 | `classifier.budgetMs` | `5000` | Deadline for the whole classification. |
-| `backends.<name>.location` | required | Only `"cloud"` today. |
-| `backends.<name>.families.<family>.tier` | required | 1 to 5, 5 most capable. |
-| `….families.<family>.match` | required | Regular expression matching a whole model ID. The newest match is used. |
-| `….families.<family>.efforts` | `["none"]` | Any of `none`, `low`, `medium`, `high`, `max`. Each except `none` must match a variant OpenCode lists for the model. |
+| `backends` | required | Backends by name. A name can't be all digits, here or for a Family or Failure kind. |
+| `backends.<name>.location` | required | `"local"` or `"cloud"`. |
+| `backends.<name>.families` | required | Families by name. Declaration order breaks ties. |
+| `….families.<family>.tier` | required | 1 to 5, 5 most capable. |
+| `….families.<family>.match` | required | Regular expression matching a whole model ID. The newest match is used, by the digits in a `version` named group if the expression has one, else by all digits in the ID. |
+| `….families.<family>.efforts` | `["none"]` | Any of `none`, `low`, `medium`, `high`, `max`. Each except `none` should have a variant that OpenCode lists for the model. This is not checked. |
 | `….families.<family>.prose` | `false` | Marks a Prose Family. See [Bias and Prose Families](#bias-and-prose-families). |
 | `….families.<family>.enable` | `true` | `false` removes the Family. |
-| `adapters.opencode.enable` | required in the section | Turns the plugin on. |
+| `….families.<family>.requires` | none | _Unused._ Local only. Amount of each Resource the Family needs, by id. An id other than `ram`, `vram`, `unified` or `cpu` logs a warning. |
+| `backends.<name>.api` | `"openai-compatible"` | _Unused._ Local only. No other value is accepted. |
+| `backends.<name>.baseURL` | required if local | _Unused._ Local only. HTTP(S) URL without a username, password, query, fragment or space. |
+| `backends.<name>.probe` | none | _Unused._ Local only. `false`, or an object with `url`, and optionally `timeoutMs` and `bearer`. |
+| `….probe.url` | required in the object | _Unused._ HTTP(S) URL without a username or password. |
+| `….probe.timeoutMs` | `2000` | _Unused._ Whole number above 0. |
+| `….probe.bearer` | none | _Unused._ `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. |
+| `backends.<name>.failureKinds` | none | _Unused._ Changes to the kinds `auth`, `quota`, `rate-limit`, `overloaded`, `unreachable` and `other`, and new kinds, by name. |
+| `….failureKinds.<kind>.match` | required in a new kind | _Unused._ At least one of `status` (list of integers), `message` (regular expression) and `connection` (`["refused"]`). Lists can't be empty. `other` takes no `match`. |
+| `….failureKinds.<kind>.down` | required in a new kind | _Unused._ `"none"`, `"untilRecovered"` or `{ "cooldownSeconds": <whole number above 0> }`. |
+| `….failureKinds.<kind>.failover` | required in a new kind | _Unused._ `true`, `false` or `"once"`. |
+| `adapters.opencode.enable` | required in the section | Turns the plugin on. Without the section, the plugin is off. |
 | `adapters.opencode.providers` | Backend name | OpenCode provider ID of each Backend. |
 | `adapters.opencode.efforts` | Effort name | OpenCode variant name of an Effort, by Backend. |
-| `adapters.opencode.alias.hosts` | `[]` | Backends tried first as the Alias host, then the rest in declaration order. |
-| `adapters.opencode.decisionLog.enable` | `true` | Accepted, but no log is written yet. |
-| `adapters.opencode.decisionLog.promptText` | `false` | Accepted, but no log is written yet. |
+| `adapters.opencode.alias.hosts` | `[]` | Declared Backends tried first as the Alias host, then the rest in declaration order. |
+| `adapters.opencode.decisionLog.enable` | `true` | _Unused._ No log is written yet. |
+| `adapters.opencode.decisionLog.promptText` | `false` | _Unused._ No log is written yet. |
 
 ### Bias and Prose Families
 
@@ -111,11 +137,11 @@ The [Selection rule](docs/specs/cross-backend-routing.md#selection-rule) picks a
 
 - `balanced` picks the lowest Tier at or above that target, or else the highest Tier below it.
 - `best` picks the highest Tier, whatever the Band. The Band still sets the Effort.
-- `prefer-local` picks the same as `balanced` for now, because there are no local Backends yet.
+- `prefer-local` picks a local model from one Tier below the target up to the Tier `balanced` would pick, taking the lowest. With none in that range, it picks the same as `balanced`.
 
-A Prose Family serves only document tasks: those whose result is a document written for people, such as a README or guide. `bias` applies among the Prose Families as it does elsewhere. Other tasks skip them, and with no Prose Family available, documents route like other tasks. If the Classifier gives a Band but can't say whether the task is a document, the session routes like other tasks. The Backing model is never a Prose Family, and is always the `balanced` pick.
+At the same Tier a local model wins over a cloud one, then declaration order decides.
 
-The spec also defines `reserve`, local Backend fields (`api`, `baseURL`, `probe`), `requires` and `failureKinds`. They are planned, and today they make the config invalid.
+A Prose Family serves only document tasks: those whose result is a document written for people, such as a README or guide. `bias` applies among the Prose Families as it does elsewhere. Other tasks skip them, and with no Prose Family available, documents route like other tasks. If the Classifier gives a Band but can't say whether the task is a document, the session routes like other tasks. The Backing model is never a Prose Family: it is the `balanced` pick for an ordinary task among the Alias host's models, whatever `bias` is.
 
 ## Contributing and security
 
