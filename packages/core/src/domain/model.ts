@@ -8,6 +8,13 @@ export interface ModelRef {
   readonly variant?: string;
 }
 
+/** Only what names the model: a Route also says what it was picked from. */
+export const modelRef = ({ providerID, id, variant }: ModelRef): ModelRef => ({
+  providerID,
+  id,
+  ...(variant === undefined ? {} : { variant }),
+});
+
 /** One entry of the agent's model list. */
 export interface ListedModel {
   readonly providerID: string;

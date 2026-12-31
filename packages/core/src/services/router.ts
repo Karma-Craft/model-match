@@ -1,25 +1,19 @@
 import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore } from "effect";
 import type { Band } from "../domain/band.ts";
-import type { ModelRef, Route } from "../domain/model.ts";
+import { modelRef } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
 import { Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError } from "../ports/host.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
 import { Selection } from "./selection.ts";
-import { SessionPins } from "./session-pins.ts";
-
-const modelRef = ({ providerID, id, variant }: Route): ModelRef => ({
-  providerID,
-  id,
-  ...(variant === undefined ? {} : { variant }),
-});
+import { SessionDecisions } from "./session-decisions.ts";
 
 const make = Effect.gen(function* () {
   const host = yield* Host;
   const classifier = yield* Classifier;
   const selection = yield* Selection;
   const alias = yield* RouterAlias;
-  const pins = new SessionPins();
+  const decisions = new SessionDecisions();
   // One lock per session with a prompt in progress, so concurrent first prompts share one decision.
   const locks = yield* RcMap.make({ lookup: (_sessionID: string) => Semaphore.make(1) });
 
@@ -68,22 +62,22 @@ const make = Effect.gen(function* () {
 
   const routeLocked = Effect.fnUntraced(function* (sessionID: string, promptText: string) {
     const choice = yield* aliasChoice(sessionID);
-    const pinned = pins.get(sessionID);
+    const earlier = decisions.get(sessionID);
     // On its Route there is nothing to do, and on any other model the session is not ours.
     if (Option.isNone(choice)) return Option.none<RouteDecision>();
-    const made = pinned ?? (yield* decide(sessionID, promptText, choice.value));
+    const made = earlier ?? (yield* decide(sessionID, promptText, choice.value));
     const { explicitEffort } = choice.value;
     // An Effort chosen when the alias is picked again applies to the pinned model.
     const decision =
-      pinned && made._tag !== "Skipped" && explicitEffort !== undefined
+      earlier && made._tag !== "Skipped" && explicitEffort !== undefined
         ? { ...made, chosen: selection.withEffort(made.chosen, explicitEffort) }
         : made;
-    pins.set(sessionID, decision);
+    decisions.set(sessionID, decision);
     // The user may have picked another model while the Classifier was answering. That choice wins.
     if (decision._tag !== "Skipped" && Option.isSome(yield* aliasChoice(sessionID))) {
       yield* host.switchModel(sessionID, modelRef(decision.chosen));
     }
-    return pinned ? Option.none<RouteDecision>() : Option.some(decision);
+    return earlier ? Option.none<RouteDecision>() : Option.some(decision);
   });
 
   const route = Effect.fn("Router.route")(

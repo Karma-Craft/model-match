@@ -245,9 +245,9 @@ describe("an Effort chosen on the alias", () => {
   });
 });
 
-describe("session pins", () => {
-  // Every session is pinned in order, s1 first. `used` is prompted again before the last one is pinned.
-  const pinned = async (count: number, used?: string) => {
+describe("session decisions", () => {
+  // Every session gets its decision in order, s1 first. `used` is prompted again before the last one gets one.
+  const kept = async (count: number, used?: string) => {
     const agent = new Agent();
     const sessions = Array.from({ length: count }, (_, index) => `s${index + 1}`);
     const last = sessions.at(-1) as string;
@@ -260,7 +260,7 @@ describe("session pins", () => {
         for (const session of sessions.slice(0, -1)) yield* repick(session);
         if (used) yield* agent.prompt(used);
         yield* repick(last);
-        // A dropped pin shows as a new decision when the session is put back on the alias.
+        // A dropped decision shows as a new decision when the session is put back on the alias.
         return { s2: yield* repick("s2"), s1: yield* repick("s1") };
       }),
     );
@@ -268,15 +268,15 @@ describe("session pins", () => {
   const dropped = RouteDecision.Skipped({ cause: "UserHistory" });
 
   test("256 sessions are all kept", async () => {
-    expect(await pinned(256)).toEqual({ s1: undefined, s2: undefined });
+    expect(await kept(256)).toEqual({ s1: undefined, s2: undefined });
   });
 
   test("the 257th drops the least recently used", async () => {
-    expect(await pinned(257)).toEqual({ s1: dropped, s2: undefined });
+    expect(await kept(257)).toEqual({ s1: dropped, s2: undefined });
   });
 
   test("a prompt on the pinned Route counts as a use", async () => {
-    expect(await pinned(257, "s1")).toEqual({ s1: undefined, s2: dropped });
+    expect(await kept(257, "s1")).toEqual({ s1: undefined, s2: dropped });
   });
 });
 

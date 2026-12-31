@@ -43,6 +43,6 @@ export const aliasHostOrder = (
   { alias: { hosts } }: OpenCodeConfig,
   backends: readonly Backend[],
 ): readonly Backend[] => [
-  ...hosts.flatMap((host) => backends.filter(({ name }) => name === host)),
+  ...hosts.flatMap((aliasHost) => backends.filter(({ name }) => name === aliasHost)),
   ...backends.filter(({ name }) => !hosts.includes(name)),
 ];

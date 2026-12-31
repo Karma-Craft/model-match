@@ -383,7 +383,7 @@ Carried from current behaviour:
 - **Effort on a pinned session** (decided 2026-12-31). Picking the alias again with an explicit Effort keeps the pinned Backend and model and applies that Effort, clamped to what the Family allows. The result is the session's Route from then on. Picking the alias again without an Effort restores the Route as it is.
 - **User history.** A session that already had user prompts and is then switched to the alias is not classified. It runs on the Backing model like any un-pinned request, and the decision is `Skipped` with reason `UserHistory`.
 - **Synthetic messages** never trigger classification.
-- **Pinned sessions** are held in memory, at most 256 at a time; the least recently used pin is dropped first.
+- **Session decisions**, both pinned Routes and `Skipped` ones, are held in memory, at most 256 at a time; the least recently used one is dropped first.
 
 ## Registering local models
 

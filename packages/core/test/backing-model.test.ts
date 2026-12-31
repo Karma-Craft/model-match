@@ -6,13 +6,13 @@ import { backend, catalog, fullCatalog } from "./pool.ts";
 const routing = { bands: { routine: 2, ordinary: 4, hard: 5 }, disabledEfforts: [] } as const;
 
 const backing = (
-  host: Backend,
+  aliasHost: Backend,
   explicitEffort?: Effort,
   changes: Partial<Parameters<typeof backingModel>[2]> = {},
 ) =>
   backingModel(
-    host,
-    fullCatalog([host]),
+    aliasHost,
+    fullCatalog([aliasHost]),
     { ...routing, ...changes },
     explicitEffort === undefined ? {} : { explicitEffort },
   ).pipe(
@@ -42,19 +42,21 @@ describe("the Backing model", () => {
   });
 
   test("follows the Tier config gives the ordinary Band", () => {
-    const host = backend("claude", { haiku: { tier: 2 }, sonnet: { tier: 4 } });
+    const aliasHost = backend("claude", { haiku: { tier: 2 }, sonnet: { tier: 4 } });
     const bands = { routine: 4, ordinary: 2, hard: 4 } as const;
-    expect(backing(host, undefined, { bands })?.[0]).toBe("haiku");
+    expect(backing(aliasHost, undefined, { bands })?.[0]).toBe("haiku");
   });
 
-  test("is none when the host has no such Family", () => {
+  test("is none when the Alias host has no such Family", () => {
     const families = { opus: { enable: false }, fable: { prose: true }, haiku: { match: "gpt" } };
     expect(backing(backend("claude", families))).toBeUndefined();
   });
 
   test("is none when only another Backend lists the model", () => {
-    const host = backend("claude", { sonnet: {} });
-    expect(backingModel(host, catalog({ other: ["sonnet"] }), routing, {})).toEqual(Option.none());
+    const aliasHost = backend("claude", { sonnet: {} });
+    expect(backingModel(aliasHost, catalog({ other: ["sonnet"] }), routing, {})).toEqual(
+      Option.none(),
+    );
   });
 
   test.each<[string, readonly Effort[], Effort | undefined, readonly Effort[], string]>([
@@ -65,7 +67,7 @@ describe("the Backing model", () => {
     ["the explicit one if it is allowed", ["low", "medium", "max"], "max", [], "max"],
     ["the explicit one, clamped, if it is not", ["low", "medium", "high"], "max", [], "high"],
   ])("runs at %s", (_name, efforts, explicitEffort, disabledEfforts, expected) => {
-    const host = backend("claude", { sonnet: { efforts } });
-    expect(backing(host, explicitEffort, { disabledEfforts })).toEqual(["sonnet", expected]);
+    const aliasHost = backend("claude", { sonnet: { efforts } });
+    expect(backing(aliasHost, explicitEffort, { disabledEfforts })).toEqual(["sonnet", expected]);
   });
 });

@@ -3,6 +3,7 @@ import {
   Host,
   HostError,
   type ModelRef,
+  modelRef,
   type Notice,
   type ProbeRequest,
 } from "@model-match/core";
@@ -22,12 +23,6 @@ const ask = <A>(operation: string, run: () => Promise<A>) =>
     try: run,
     catch: (error) => new HostError({ operation, message: messageOf(error) }),
   });
-
-const modelRef = ({ providerID, id, variant }: ModelRef): ModelRef => ({
-  providerID,
-  id,
-  ...(variant === undefined ? {} : { variant }),
-});
 
 const probe = ({ url, timeoutMs, bearer }: ProbeRequest) =>
   Effect.tryPromise({
