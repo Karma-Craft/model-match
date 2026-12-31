@@ -8,21 +8,19 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Decision log, TUI plugin and `modelmatch doctor` |
-| Routing across local and cloud Backends by difficulty Band and Tier | Probes in the CLI |
-| Effort per Band, or the one you pick on the alias | Home Manager module and flake package |
+| Server plugin with the Router alias | Decision log and TUI plugin |
+| Routing across local and cloud Backends by difficulty Band and Tier | Home Manager module and flake package |
+| Effort per Band, or the one you pick on the alias | |
 | `bias`: `prefer-local`, `balanced` and `best` | |
 | Prose Families for document tasks | |
 | Fallback to the Backing model when there is no answer to route on | |
 | Failover, Divert and Recovery | |
 | The Router alias moving to another Backend when its [provider signs out](packages/opencode/README.md#alias-host) | |
-| [Probes](#probes) of local servers in the plugin | |
+| [Probes](#probes) of local servers in the plugin and the CLI | |
 | Strict validation of the whole config schema | |
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
 | [Presets](presets/README.md) and [local server recipes](docs/recipes/README.md) | |
-
-**The CLI runs no Probe**: it can show a local model whose server is stopped.
 
 ## Home Manager quick start
 
@@ -92,7 +90,17 @@ The Classifier is a local decision service that model-match does not ship or sta
 nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
 ```
 
-The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) on the machine it runs on, and runs no Probe yet.
+The commands are `resolve`, `backends`, `doctor`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) and runs each [Probe](#probes) on the machine it runs on. It sees none of the plugin's requests, so it never shows a Down Backend, a resident model or a Failover.
+
+`modelmatch doctor` checks this machine against the config. For each local Family it shows need, free, Reserve and verdict. It exits 1 if a check fails, and 0 with warnings only:
+
+| Fails | Only warns |
+| --- | --- |
+| A Probe that didn't pass | A required Resource with no Reserve |
+| A SecretRef file that is missing or can't be read | A SecretRef file under `/nix/store` |
+| A required Resource that can't be read | A Resource id with no reader |
+| | A `match` that finds no model (`match-nothing`), or only under another provider (`not-in-agent-catalog`) |
+| | A Family that never fits this machine: its total less `reserve` is below the need |
 
 ## Admission
 
@@ -124,6 +132,8 @@ The cgroup limit is read from the router's own process, which runs inside OpenCo
 ## Probes
 
 Before it routes to a local Backend, the plugin asks its server for `GET <baseURL>/models`, unless a result from the last 5 seconds stands. A reply that is not a 2xx within 2000 ms takes the Backend Down as `unreachable`, for 30 seconds by default, and a new session is diverted from it. A Probe that passes ends such a Down early. There are no timers, so an idle plugin sends nothing.
+
+`modelmatch` runs the same Probe on each command that looks at models: `resolve` rejects the Families of a server that fails it as `probe-failed`, `backends` shows each result, and `doctor` fails on it.
 
 `probe` replaces the URL, the timeout or adds a bearer, and `"probe": false` turns it off. A Probe goes straight to the server, never through a proxy. A bearer that can't be read is left out with a warning.
 

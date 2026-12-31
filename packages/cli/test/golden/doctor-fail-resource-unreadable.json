@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "command": "doctor",
+  "status": "error",
+  "data": {
+    "liveState": "Live routing state (Down Backends, resident Families, Failovers) is visible only in the agent, through its Notices and the decision log.",
+    "probes": [
+      {
+        "backend": "mlx",
+        "url": "http://127.0.0.1:<port>/v1/models",
+        "ok": true,
+        "status": 200
+      }
+    ],
+    "resources": [
+      {
+        "id": "unified",
+        "available": 47,
+        "total": 48,
+        "unit": "GiB",
+        "reserve": 0
+      }
+    ],
+    "families": [
+      {
+        "backend": "mlx",
+        "family": "qwen",
+        "tier": 3,
+        "reason": "resource-unreadable",
+        "requires": [
+          {
+            "resource": "vram",
+            "need": 8,
+            "reserve": 2,
+            "verdict": "resource-unreadable",
+            "neverFits": false
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [
+    {
+      "code": "check-failed",
+      "message": "resource-unreadable: vram, required by mlx/qwen",
+      "exit_code": 1,
+      "retryable": true,
+      "hint": "Require a Resource that this machine can read"
+    }
+  ],
+  "warnings": []
+}

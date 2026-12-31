@@ -132,6 +132,30 @@
           "subcommands": []
         },
         {
+          "name": "doctor",
+          "description": "Check the Probes, the Resources and the config on this machine",
+          "flags": [
+            {
+              "name": "models",
+              "aliases": [],
+              "type": "string",
+              "description": "A file of providerID/modelID lines to use instead of `opencode models`, or - for stdin",
+              "required": false
+            }
+          ],
+          "examples": [
+            {
+              "command": "modelmatch doctor",
+              "description": "With the agent's own model list"
+            },
+            {
+              "command": "modelmatch doctor --models models.txt --json",
+              "description": "With a listed catalog, as JSON"
+            }
+          ],
+          "subcommands": []
+        },
+        {
           "name": "schema",
           "description": "Print the commands, their output schemas and the agent detection rule",
           "flags": [],
@@ -321,6 +345,7 @@
                             "not-in-agent-catalog",
                             "catalog-unavailable",
                             "prose",
+                            "probe-failed",
                             "insufficient-resource",
                             "resource-unreadable"
                           ]
@@ -340,6 +365,17 @@
                         },
                         "reserve": {
                           "type": "number"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "string"
                         }
                       },
                       "required": ["backend", "family", "reason", "tier"],
@@ -368,6 +404,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -397,7 +434,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -452,6 +498,27 @@
                         "providerID": {
                           "type": "string"
                         },
+                        "probe": {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "error": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["url", "ok"],
+                          "additionalProperties": false
+                        },
                         "families": {
                           "type": "array",
                           "items": {
@@ -497,6 +564,7 @@
                                   "not-in-agent-catalog",
                                   "catalog-unavailable",
                                   "prose",
+                                  "probe-failed",
                                   "insufficient-resource",
                                   "resource-unreadable"
                                 ]
@@ -512,6 +580,17 @@
                               },
                               "reserve": {
                                 "type": "number"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "error": {
+                                "type": "string"
                               }
                             },
                             "required": ["name", "tier", "efforts", "prose", "enable"],
@@ -561,6 +640,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -590,7 +670,242 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "hint"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["schemaVersion", "command", "status", "data", "errors", "warnings"],
+        "additionalProperties": false,
+        "$defs": {}
+      },
+      "doctor": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "command": {
+            "type": "string",
+            "enum": ["doctor"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "warn", "error"]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "liveState": {
+                    "type": "string"
+                  },
+                  "probes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "backend": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["backend", "url", "ok"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "resources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "available": {
+                          "type": "number"
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "string"
+                        },
+                        "reserve": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["id", "available", "total", "unit", "reserve"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "families": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "backend": {
+                          "type": "string"
+                        },
+                        "family": {
+                          "type": "string"
+                        },
+                        "tier": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "disabled",
+                            "not-in-agent-catalog",
+                            "catalog-unavailable",
+                            "prose",
+                            "probe-failed",
+                            "insufficient-resource",
+                            "resource-unreadable"
+                          ]
+                        },
+                        "requires": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "resource": {
+                                "type": "string"
+                              },
+                              "need": {
+                                "type": "number"
+                              },
+                              "reserve": {
+                                "type": "number"
+                              },
+                              "available": {
+                                "type": "number"
+                              },
+                              "total": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "verdict": {
+                                "type": "string",
+                                "enum": ["fits", "insufficient-resource", "resource-unreadable"]
+                              },
+                              "neverFits": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["resource", "need", "reserve", "verdict", "neverFits"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["backend", "family", "tier", "requires"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["liveState", "probes", "resources", "families"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "usage",
+                    "config-not-found",
+                    "config-unreadable",
+                    "config-parse",
+                    "config-invalid",
+                    "check-failed",
+                    "no-admissible-backend",
+                    "internal"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "exit_code": {
+                  "type": "number",
+                  "enum": [1, 2, 3]
+                },
+                "retryable": {
+                  "type": "boolean"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message", "exit_code", "retryable", "hint"],
+              "additionalProperties": false
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -710,6 +1025,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -739,7 +1055,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -900,6 +1225,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -929,7 +1255,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -987,6 +1322,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -1016,7 +1352,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -1074,6 +1419,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -1103,7 +1449,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -1171,6 +1526,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -1200,7 +1556,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -1268,6 +1633,7 @@
                     "config-unreadable",
                     "config-parse",
                     "config-invalid",
+                    "check-failed",
                     "no-admissible-backend",
                     "internal"
                   ]
@@ -1297,7 +1663,16 @@
               "properties": {
                 "code": {
                   "type": "string",
-                  "enum": ["config-warning", "catalog-unavailable"]
+                  "enum": [
+                    "config-warning",
+                    "catalog-unavailable",
+                    "unset-reserve",
+                    "unknown-resource",
+                    "secret-in-nix-store",
+                    "match-nothing",
+                    "not-in-agent-catalog",
+                    "never-fits"
+                  ]
                 },
                 "message": {
                   "type": "string"
@@ -2552,7 +2927,7 @@
       },
       {
         "code": 1,
-        "meaning": "a check failed, or an unexpected error"
+        "meaning": "doctor found a failed check, or an unexpected error"
       },
       {
         "code": 2,

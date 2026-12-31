@@ -17,6 +17,8 @@ export interface ConfigIssue {
   /** The field's path, such as `backends.claude.families.haiku.tier`. */
   readonly field: string;
   readonly message: string;
+  /** Set on the warning about a Resource id that has no live reader. */
+  readonly resource?: string;
 }
 
 /** There is no file at the config path. */
@@ -176,16 +178,17 @@ const toServer = ({
 });
 
 /** The Resource ids that a live reader can read. */
-const liveResources: readonly string[] = ["ram", "vram", "unified", "cpu"];
+export const readableResources: readonly string[] = ["ram", "vram", "unified", "cpu"];
 
 const unreadableRequirements = (backends: readonly Backend[]): readonly ConfigIssue[] =>
   backends.flatMap((backend) =>
     backend.families.flatMap((family) =>
       Object.keys(family.requires ?? {})
-        .filter((id) => !liveResources.includes(id))
+        .filter((id) => !readableResources.includes(id))
         .map((id) => ({
           field: formatField(["backends", backend.name, "families", family.name, "requires", id]),
           message: "This Resource has no live reader, so it cannot be checked",
+          resource: id,
         })),
     ),
   );

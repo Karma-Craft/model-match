@@ -59,7 +59,7 @@ describe("errors and exit codes", () => {
     ["config-invalid", { backends: {}, extra: 1 }],
   ])("%s", async (code, written) => {
     const home = await makeHome(written ?? null);
-    for (const args of [["config", "validate"], ["backends"], ["resolve"]]) {
+    for (const args of [["config", "validate"], ["backends"], ["resolve"], ["doctor"]]) {
       const { exitCode, envelope } = await home.json(args);
       expect(errorOf(envelope)).toEqual([`${code} 2`]);
       expect(exitCode).toBe(2);
@@ -104,6 +104,7 @@ describe("errors and exit codes", () => {
   test.each([
     ["resolve", ["resolve"]],
     ["backends", ["backends"]],
+    ["doctor", ["doctor"]],
     ["config validate", ["config", "validate"]],
   ])("an unexpected failure of %s is internal", async (command, args) => {
     const { write, json } = await makeHome();
@@ -225,6 +226,7 @@ describe("output", () => {
     [["--help"]],
     [["resolve", "--help"]],
     [["backends", "--help"]],
+    [["doctor", "--help"]],
     [["schema", "--help"]],
     [["config", "validate", "--help"]],
   ])("%p shows examples and the exit codes", async (args) => {

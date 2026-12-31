@@ -1,8 +1,8 @@
 // The one file that touches `effect/cli`, whose declarations are unstable.
-import { Cause, Effect, FileSystem, Layer, Option, Path, Stdio, Terminal } from "effect";
+import { Cause, Effect, FileSystem, Layer, Logger, Option, Path, Stdio, Terminal } from "effect";
 import { CliConfig, CliOutput, Command, Flag, GlobalFlag, type HelpDoc } from "effect/cli";
 import { ChildProcessSpawner } from "effect/process";
-import { configJsonSchema, effortScale, liveResources } from "@model-match/core";
+import { configJsonSchema, effortScale, liveResources, type Resources } from "@model-match/core";
 import {
   adapters,
   backends,
@@ -12,6 +12,7 @@ import {
   type Outcome,
   resolve,
 } from "./commands.ts";
+import { doctor } from "./doctor.ts";
 import {
   bands,
   biases,
@@ -93,6 +94,8 @@ const internal = (command: string, cause: Cause.Cause<unknown>): Result => {
 const commandOf = (path: readonly string[]) => path.slice(1).join(" ") || commandName;
 
 const environment = Layer.mergeAll(
+  // stdout holds the envelope alone.
+  Layer.succeed(Logger.LogToStderr, true),
   CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Version] }),
   // Parsing asks for these, and no command reaches them: nothing prompts, and nothing is spawned.
   FileSystem.layerNoop({}),
@@ -115,7 +118,10 @@ const environment = Layer.mergeAll(
   ),
 );
 
-const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
+const makeRoot = (
+  emit: (result: Result) => Effect.Effect<void>,
+  resources: Layer.Layer<Resources>,
+) => {
   const run = <R>(command: string, effect: Effect.Effect<Outcome, Failure, R>) =>
     effect.pipe(
       Effect.catch(({ errors }) => Effect.succeed({ data: null, errors, warnings: [] })),
@@ -140,7 +146,7 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
       run(
         "resolve",
         resolve({ ...flags, tier: tier && (Number(tier) as 1 | 2 | 3 | 4 | 5) }).pipe(
-          Effect.provide(liveResources),
+          Effect.provide(resources),
         ),
       ),
   ).pipe(
@@ -151,11 +157,20 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
   );
 
   const backendsCommand = Command.make("backends", { models }, (flags) =>
-    run("backends", backends(flags).pipe(Effect.provide(liveResources))),
+    run("backends", backends(flags).pipe(Effect.provide(resources))),
   ).pipe(
     documented("List the Backends, their Families, Candidates and Backing models", [
       ["modelmatch backends", "With the agent's own model list"],
       ["modelmatch backends --models models.txt --json", "Offline, as JSON"],
+    ]),
+  );
+
+  const doctorCommand = Command.make("doctor", { models }, (flags) =>
+    run("doctor", doctor(flags).pipe(Effect.provide(resources))),
+  ).pipe(
+    documented("Check the Probes, the Resources and the config on this machine", [
+      ["modelmatch doctor", "With the agent's own model list"],
+      ["modelmatch doctor --models models.txt --json", "With a listed catalog, as JSON"],
     ]),
   );
 
@@ -204,7 +219,13 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
       ["modelmatch resolve", "Show the Route that would be picked"],
       ["modelmatch config validate", "Check the config"],
     ]),
-    Command.withSubcommands([resolveCommand, backendsCommand, schemaCommand, configCommand]),
+    Command.withSubcommands([
+      resolveCommand,
+      backendsCommand,
+      doctorCommand,
+      schemaCommand,
+      configCommand,
+    ]),
     Command.withGlobalFlags(outputFlags),
   );
   return root;
@@ -276,7 +297,7 @@ const usage = (command: string, message: string) => ({
 });
 
 /** Turns every event of `effect/cli`, help and usage errors too, into one result. */
-const collect = (args: readonly string[], colors: boolean) => {
+const collect = (args: readonly string[], colors: boolean, resources: Layer.Layer<Resources>) => {
   let result: Result | undefined;
   const emit = (next: Result) =>
     Effect.sync(() => {
@@ -302,9 +323,9 @@ const collect = (args: readonly string[], colors: boolean) => {
         return yield* emit({ command: "help", data, errors: [], warnings: [] });
       }),
   });
-  return Command.runWith(makeRoot(emit) as Command.Command<string, unknown>, { version })(
-    args,
-  ).pipe(
+  return Command.runWith(makeRoot(emit, resources) as Command.Command<string, unknown>, {
+    version,
+  })(args).pipe(
     // The presenter has the usage error already.
     Effect.catchTag("ShowHelp", () => Effect.void),
     // A defect of no command's own, such as one while parsing.
@@ -331,12 +352,15 @@ const write = ({ command, data, errors, warnings }: Result, mode: OutputMode) =>
   if (problems) process.stderr.write(`${problems}\n`);
 };
 
-/** Runs one command and sets the process's exit code. */
-export const main = async (args: readonly string[]): Promise<void> => {
+/** Runs one command and sets the process's exit code. Tests give their own Resources. */
+export const main = async (
+  args: readonly string[],
+  resources: Layer.Layer<Resources> = liveResources,
+): Promise<void> => {
   const isTTY = process.stdout.isTTY === true;
   const mode = resolveMode({ args, env: process.env, isTTY });
   const colors = mode === "text" && isTTY && !process.env.NO_COLOR;
-  const result = await Effect.runPromise(collect(args, colors));
+  const result = await Effect.runPromise(collect(args, colors, resources));
   if (!result) return;
   write(result, mode);
   process.exitCode = result.errors[0]?.exit_code ?? 0;

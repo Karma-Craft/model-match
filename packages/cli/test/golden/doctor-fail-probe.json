@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "command": "doctor",
+  "status": "error",
+  "data": {
+    "liveState": "Live routing state (Down Backends, resident Families, Failovers) is visible only in the agent, through its Notices and the decision log.",
+    "probes": [
+      {
+        "backend": "mlx",
+        "url": "http://127.0.0.1:<port>/v1/models",
+        "ok": false,
+        "status": 503
+      }
+    ],
+    "resources": [
+      {
+        "id": "unified",
+        "available": 47,
+        "total": 48,
+        "unit": "GiB",
+        "reserve": 12
+      }
+    ],
+    "families": [
+      {
+        "backend": "mlx",
+        "family": "qwen",
+        "tier": 3,
+        "reason": "probe-failed",
+        "requires": [
+          {
+            "resource": "unified",
+            "need": 35,
+            "reserve": 12,
+            "available": 47,
+            "total": 48,
+            "unit": "GiB",
+            "verdict": "fits",
+            "neverFits": false
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [
+    {
+      "code": "check-failed",
+      "message": "probe-failed: Backend mlx: GET http://127.0.0.1:<port>/v1/models: status 503",
+      "exit_code": 1,
+      "retryable": true,
+      "hint": "Start the server, or fix baseURL or probe"
+    }
+  ],
+  "warnings": []
+}

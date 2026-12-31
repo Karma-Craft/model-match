@@ -8,16 +8,20 @@ import {
   type Config,
   type ConfigError,
   type Effort,
+  httpProbe,
   loadConfig,
   modelRef,
   poolFor,
+  probeOf,
+  type ProbeReport,
   type Resolution,
   resolveCandidates,
+  runProbe,
   selectForBand,
   toRoute,
 } from "@model-match/core";
 import { agentNames, aliasHostOrder, OpenCodeConfig } from "@model-match/opencode";
-import { Data, Effect, Option, Schema } from "effect";
+import { Array as Arr, Data, Effect, Option, Schema } from "effect";
 import { listModels, readModels } from "./catalog.ts";
 import {
   type BackendsData,
@@ -81,6 +85,7 @@ const load = (file?: string) =>
     Effect.mapError((error) => new Failure({ errors: configErrors(error) })),
     Effect.map((loaded) => ({
       ...loaded,
+      issues: loaded.warnings,
       warnings: loaded.warnings.map(
         ({ field, message }): Warning => ({
           code: "config-warning",
@@ -92,8 +97,8 @@ const load = (file?: string) =>
   );
 
 /** The config, the agent's names for it, and its model list: what routing is worked out from. */
-const loadCatalog = Effect.fnUntraced(function* (modelsFile: string | undefined) {
-  const { config, warnings } = yield* load();
+export const loadCatalog = Effect.fnUntraced(function* (modelsFile: string | undefined) {
+  const { config, warnings, issues } = yield* load();
   const opencode =
     config.adapters.opencode ?? Schema.decodeUnknownSync(OpenCodeConfig)({ enable: true });
   const names = agentNames(opencode);
@@ -139,6 +144,9 @@ const loadCatalog = Effect.fnUntraced(function* (modelsFile: string | undefined)
     config,
     names,
     catalog,
+    /** The config's warnings, as the loader gave them. */
+    issues,
+    available,
     warnings: available ? warnings : [...warnings, unavailable],
     /** Without a list, no Family can be said to be missing from it. */
     reasonOf: (reason: Exclude<Reason, "catalog-unavailable">): Reason =>
@@ -166,21 +174,56 @@ const candidateRow = ({ backend, family, providerID, id }: Candidate) => ({
 });
 
 /**
- * The Families' Candidates, as far as Admission lets them through, as Selection has them. The CLI
- * sees no requests, so no Family is resident here: it is the plain resource check.
+ * The Probe of each local Backend that has one, run now, by Backend name. The CLI is a separate
+ * process from the plugin, so this is all it knows about health.
  */
-const resolveAdmitted = Effect.fnUntraced(function* (
+export const probeBackends = (backends: Config<typeof adapters>["backends"]) =>
+  Effect.map(
+    Effect.forEach(
+      backends,
+      (backend) =>
+        Effect.forEach(Option.toArray(probeOf(backend)), (probe) =>
+          Effect.map(
+            runProbe(probe, { probe: httpProbe }, process.env),
+            (report) => [backend.name, report] as const,
+          ),
+        ),
+      { concurrency: "unbounded" },
+    ),
+    (found) => new Map<string, ProbeReport>(Arr.flatten(found)),
+  );
+
+/**
+ * The Families' Candidates of the Backends that pass their Probe, as far as Admission lets them
+ * through, as Selection has them. The CLI sees no requests, so no Family is resident here: it is
+ * the plain resource check.
+ */
+export const resolveAdmitted = Effect.fnUntraced(function* (
   { backends, reserve }: Pick<Config<typeof adapters>, "backends" | "reserve">,
   catalog: AgentCatalog,
+  probes: ReadonlyMap<string, ProbeReport>,
 ) {
   const listed = resolveCandidates(backends, catalog);
-  const admitted = yield* Admission.use(({ admit }) => admit(listed.candidates)).pipe(
-    Effect.provide(Admission.layer(reserve)),
-  );
+  const failed = ({ backend }: Candidate) => {
+    const report = probes.get(backend.name);
+    return report && !report.ok ? report : undefined;
+  };
+  const unprobed = listed.candidates.flatMap((candidate) => {
+    const report = failed(candidate);
+    if (!report) return [];
+    const { ok: _, ...found } = report;
+    const { backend, family } = candidate;
+    return [
+      { backend: backend.name, family: family.name, reason: "probe-failed" as const, ...found },
+    ];
+  });
+  const admitted = yield* Admission.use(({ admit }) =>
+    admit(listed.candidates.filter((candidate) => !failed(candidate))),
+  ).pipe(Effect.provide(Admission.layer(reserve)));
   return {
     candidates: admitted.candidates,
-    rejected: [...listed.rejected, ...admitted.rejected],
-  } satisfies Resolution;
+    rejected: [...listed.rejected, ...unprobed, ...admitted.rejected],
+  };
 });
 
 export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
@@ -190,7 +233,8 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
   const tier = options.tier ?? config.routing.bands[band];
   const routing = { ...config.routing, bias, bands: { ...config.routing.bands, [band]: tier } };
 
-  const resolution = yield* resolveAdmitted(config, catalog);
+  const probes = yield* probeBackends(config.backends);
+  const resolution = yield* resolveAdmitted(config, catalog, probes);
   const forBands = bandPool(resolution);
   const prose = resolution.candidates.filter(({ family }) => family.prose);
   // The pool is empty without a Band Candidate, even for a document.
@@ -238,7 +282,8 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
 
 export const backends = Effect.fnUntraced(function* (options: { models: string | undefined }) {
   const { config, names, catalog, warnings, reasonOf } = yield* loadCatalog(options.models);
-  const { candidates, rejected } = yield* resolveAdmitted(config, catalog);
+  const probes = yield* probeBackends(config.backends);
+  const { candidates, rejected } = yield* resolveAdmitted(config, catalog, probes);
   const data: BackendsData = {
     backends: config.backends.map((backend) => {
       const backing = backingModel(backend, catalog, config.routing, {});
@@ -246,6 +291,10 @@ export const backends = Effect.fnUntraced(function* (options: { models: string |
         name: backend.name,
         location: backend.location,
         providerID: names.providerFor(backend.name),
+        ...Option.match(Option.fromUndefinedOr(probes.get(backend.name)), {
+          onNone: () => ({}),
+          onSome: (probe) => ({ probe }),
+        }),
         families: backend.families.map(({ name, tier, efforts, prose, enable }) => {
           const candidate = candidates.find(
             (found) => found.backend === backend && found.family.name === name,

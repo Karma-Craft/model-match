@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "command": "doctor",
+  "status": "warn",
+  "data": {
+    "liveState": "Live routing state (Down Backends, resident Families, Failovers) is visible only in the agent, through its Notices and the decision log.",
+    "probes": [
+      {
+        "backend": "mlx",
+        "url": "http://127.0.0.1:<port>/v1/models",
+        "ok": true,
+        "status": 200
+      }
+    ],
+    "resources": [
+      {
+        "id": "unified",
+        "available": 47,
+        "total": 48,
+        "unit": "GiB",
+        "reserve": 12
+      }
+    ],
+    "families": [
+      {
+        "backend": "mlx",
+        "family": "qwen",
+        "tier": 3,
+        "requires": [
+          {
+            "resource": "unified",
+            "need": 35,
+            "reserve": 12,
+            "available": 47,
+            "total": 48,
+            "unit": "GiB",
+            "verdict": "fits",
+            "neverFits": false
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "code": "unknown-resource",
+      "message": "reserve.gpu: This Resource has no live reader",
+      "hint": "Check the field reserve.gpu"
+    }
+  ]
+}
