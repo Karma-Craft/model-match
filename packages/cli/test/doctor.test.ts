@@ -220,10 +220,8 @@ describe("a Probe in resolve and backends", () => {
   });
 
   test("gives the error of a server that is stopped", async () => {
-    const stopped = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-    const url = `http://127.0.0.1:${stopped.port}/v1`;
-    await stopped.stop(true);
-    const { run } = await on({ backend: { baseURL: url } });
+    // The discard port, where nothing listens: a port a server just freed can be taken again.
+    const { run } = await on({ backend: { baseURL: "http://127.0.0.1:9/v1" } });
     const { envelope } = await run("resolve");
     const rejected = envelope.data.rejected.find(
       ({ family }: { family: string }) => family === "qwen",
