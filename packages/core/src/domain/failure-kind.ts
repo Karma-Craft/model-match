@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Pattern, PositiveInt } from "./scalar.ts";
+import { nameExcept, nameMessage, Pattern, PositiveInt } from "./scalar.ts";
 
 /** The kinds that ship with the core. `other` matches everything that no other kind does. */
 export const defaultFailureKindNames = [
@@ -40,11 +40,6 @@ const amendment = Schema.Struct({
 });
 const NewKind = Schema.Struct({ match: FailureMatch, ...effects });
 
-// JavaScript lists all-digit keys first, which would break the declaration order.
-const addedName = Schema.String.check(
-  Schema.isPattern(new RegExp(`^(?!(?:${defaultFailureKindNames.join("|")}|\\d+)$)`)),
-);
-
 /** `backends.<name>.failureKinds`: amendments to the default kinds, and new kinds in full. */
 export const FailureKinds = Schema.StructWithRest(
   Schema.Struct({
@@ -58,8 +53,8 @@ export const FailureKinds = Schema.StructWithRest(
       Schema.Struct({ down: Schema.optionalKey(Down), failover: Schema.optionalKey(Failover) }),
     ),
   }),
-  [Schema.Record(addedName, NewKind)],
-);
+  [Schema.Record(nameExcept(defaultFailureKindNames), NewKind)],
+).annotate(nameMessage);
 
 /**
  * One entry of a Backend's `failureKinds`. A new kind sets all of `match`, `down` and `failover`.
