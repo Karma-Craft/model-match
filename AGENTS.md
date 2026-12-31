@@ -7,3 +7,6 @@ Guidance for automated agents working on model-match.
 - Destination spec: `docs/specs/cross-backend-routing.md`.
 - Issue tracker: `docs/agents/issue-tracker.md` (Linear, Model Router project).
 - Commit messages: Conventional Commits. First line imperative and at most 50 characters; then a blank line and at most three sentences.
+- Commands: every CI step is a script in `ci/scripts/`. Run one with `nix develop .#ci -c bun ci/scripts/<x>.ts` (`install` first, then `lint`, `typecheck`, `test`, `node-smoke`, `flake-check`). Format with `nix fmt`.
+- The Router core also runs on Node: keep Bun APIs out of `packages/core/src`, and call each new core export in `packages/core/test/node-smoke.mjs`.
+- Nix pins the tools (`flake.lock`); npm holds only libraries and types. Pin npm versions exactly, and keep `@types/bun` and the `biome.json` `$schema` on the versions the dev shell has.
