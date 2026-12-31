@@ -6,12 +6,15 @@ import { loadConfig } from "@model-match/core";
 import { Effect } from "effect";
 import { OpenCodeConfig, providerFor } from "../src/index.ts";
 
+const cloud = { location: "cloud", families: {} };
+const backends = { claude: cloud, mlx: cloud };
+
 /** Loads a config whose `adapters.opencode` is this section, the way the plugin does. */
 const load = async (opencode: unknown) => {
   const dir = await mkdtemp(join(tmpdir(), "model-match-opencode-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "config.json");
-  await writeFile(path, JSON.stringify({ backends: {}, adapters: { opencode } }));
+  await writeFile(path, JSON.stringify({ backends, adapters: { opencode } }));
   return loadConfig({ adapters: { opencode: OpenCodeConfig }, env: { MODELMATCH_CONFIG: path } });
 };
 const section = async (opencode: unknown) =>
@@ -68,4 +71,16 @@ test("a Backend's provider ID is its own name unless config maps it", async () =
   expect(providerFor(config, "claude")).toBe("claude-agent");
   expect(providerFor(config, "openai")).toBe("openai");
   expect(providerFor(config, "constructor")).toBe("constructor");
+});
+
+describe("adapters.opencode.alias.hosts", () => {
+  test("names only declared Backends", async () => {
+    const error = await Effect.runPromise(
+      Effect.flip(await load({ enable: true, alias: { hosts: ["nope"] } })),
+    );
+    expect(error).toMatchObject({
+      _tag: "ConfigInvalid",
+      issues: [{ field: "adapters.opencode.alias.hosts[0]" }],
+    });
+  });
 });

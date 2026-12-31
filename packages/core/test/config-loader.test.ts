@@ -19,6 +19,7 @@ describe("a config that sets nothing", () => {
           bands: { routine: 2, ordinary: 4, hard: 5 },
           disabledEfforts: [],
         },
+        reserve: {},
         classifier: {
           url: "http://127.0.0.1:18791",
           model: "vllm-sr/d3.1-nano",

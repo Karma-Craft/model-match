@@ -206,3 +206,180 @@ test("every problem is reported at once, and a name that is not a word is quoted
   expect(issues).toHaveLength(3);
   expect(issues.join("\n")).toContain('backends["my.backend"].families["haiku 4"].tier: ');
 });
+
+const local = { location: "local", baseURL: "http://127.0.0.1:8080/v1", families: {} };
+const withLocal = (fields: Record<string, unknown>) => ({
+  backends: { mlx: { ...local, ...fields } },
+});
+const loadedLocal = async (fields: Record<string, unknown>) =>
+  (await loadJson(withLocal(fields))).config.backends[0];
+const qwen = { tier: 3, match: "Qwen.*" };
+const withRequires = (requires: unknown) =>
+  withLocal({ families: { qwen: { ...qwen, requires } } });
+const withKinds = (failureKinds: unknown) => ({
+  backends: { claude: { ...cloud({}), failureKinds } },
+});
+const complete = { match: { status: [400] }, down: "none", failover: "once" };
+
+describe("reserve", () => {
+  test("is empty by default, and keeps any Resource id", async () => {
+    expect((await loadJson({ backends: {} })).config.reserve).toEqual({});
+    const reserve = { unified: 12, ram: 1.5, "my-resource": 0 };
+    expect((await loadJson({ reserve, backends: {} })).config.reserve).toEqual(reserve);
+  });
+
+  test.each([
+    ["a negative amount", { ram: -1 }, "reserve.ram"],
+    ["an amount in quotes", { ram: "12" }, "reserve.ram"],
+    ["a list", [12], "reserve"],
+  ])("rejects %s", async (_name, reserve, field) => {
+    expect(await issuesOf({ reserve, backends: {} })).toEqual([
+      expect.stringContaining(`${field}: `),
+    ]);
+  });
+});
+
+describe("a local Backend", () => {
+  test("is OpenAI-compatible by default, and leaves its Probe to be derived", async () => {
+    expect((await loadedLocal({}))?.server).toEqual({
+      api: "openai-compatible",
+      baseURL: local.baseURL,
+    });
+  });
+
+  test("keeps probe: false", async () => {
+    expect((await loadedLocal({ probe: false }))?.server?.probe).toBe(false);
+  });
+
+  test("gives a declared probe 2000 ms by default", async () => {
+    const probe = { url: "http://127.0.0.1:8080/health", bearer: { env: "MLX_KEY" } };
+    expect((await loadedLocal({ probe }))?.server?.probe).toEqual({ ...probe, timeoutMs: 2000 });
+  });
+
+  test("keeps what its Families require", async () => {
+    const requires = { unified: 35, disk: 20 };
+    const families = { qwen: { ...qwen, requires } };
+    expect((await loadedLocal({ families }))?.families[0]?.requires).toEqual(requires);
+  });
+
+  const url = "http://127.0.0.1:8080/health";
+  test.each([
+    ["no baseURL", { baseURL: undefined }, "baseURL"],
+    ["a baseURL that is not a URL", { baseURL: "127.0.0.1:8080" }, "baseURL"],
+    ["a baseURL that is not HTTP", { baseURL: "file:///models" }, "baseURL"],
+    ["an unknown api", { api: "ollama" }, "api"],
+    ["probe: true", { probe: true }, "probe"],
+    ["a probe without a url", { probe: {} }, "probe.url"],
+    ["a probe url that is not a URL", { probe: { url: "/health" } }, "probe.url"],
+    ["a probe timeout of 0", { probe: { url, timeoutMs: 0 } }, "probe.timeoutMs"],
+    ["an unknown probe key", { probe: { url, timeout: 1 } }, "probe.timeout"],
+    ["a probe bearer as text", { probe: { url, bearer: "sk-pasted" } }, "probe.bearer"],
+    ["a secret outside probe.bearer", { key: { env: "KEY" } }, "key"],
+  ])("rejects %s", async (_name, fields, field) => {
+    expect(await issuesOf(withLocal(fields))).toEqual([
+      expect.stringContaining(`backends.mlx.${field}: `),
+    ]);
+  });
+
+  test.each([
+    ["a negative amount", { ram: -1 }, "requires.ram"],
+    ["an amount in quotes", { ram: "35" }, "requires.ram"],
+  ])("rejects a Family that requires %s", async (_name, requires, field) => {
+    expect(await issuesOf(withRequires(requires))).toEqual([
+      expect.stringContaining(`backends.mlx.families.qwen.${field}: `),
+    ]);
+  });
+});
+
+describe("a cloud Backend", () => {
+  test.each([
+    ["api", { api: "openai-compatible" }, "api"],
+    ["baseURL", { baseURL: local.baseURL }, "baseURL"],
+    ["probe", { probe: false }, "probe"],
+    [
+      "requires",
+      { families: { haiku: { ...haiku, requires: { ram: 1 } } } },
+      "families.haiku.requires",
+    ],
+  ])("rejects %s", async (_name, fields, field) => {
+    expect(await issuesOf({ backends: { claude: { ...cloud({}), ...fields } } })).toEqual([
+      expect.stringContaining(`backends.claude.${field}: `),
+    ]);
+  });
+});
+
+describe("failureKinds", () => {
+  test("load amendments first, then the new kinds in declaration order", async () => {
+    const failureKinds = {
+      "context-overflow": { ...complete, match: { status: [400], message: "context length" } },
+      quota: { match: { message: "usage limit reached" } },
+      unreachable: { down: { cooldownSeconds: 15 }, failover: false },
+      auth: {},
+      other: { down: "untilRecovered", failover: true },
+      gone: { ...complete, match: { connection: ["refused"] } },
+    };
+    const { config } = await loadJson(withKinds(failureKinds));
+    const names = ["quota", "unreachable", "auth", "other", "context-overflow", "gone"] as const;
+    const loaded = config.backends[0]?.failureKinds ?? [];
+    expect(loaded.map(({ name }) => name).slice(-2)).toEqual(["context-overflow", "gone"]);
+    expect(loaded).toHaveLength(names.length);
+    for (const name of names) {
+      expect(loaded).toContainEqual({ name, ...failureKinds[name] } as never);
+    }
+  });
+
+  test.each([
+    ["a new kind without match", { mine: { ...complete, match: undefined } }, "mine.match"],
+    ["a new kind without down", { mine: { ...complete, down: undefined } }, "mine.down"],
+    [
+      "a new kind without failover",
+      { mine: { ...complete, failover: undefined } },
+      "mine.failover",
+    ],
+    ["a match for other", { other: { match: { status: [500] } } }, "other.match"],
+    ["a match with no field", { auth: { match: {} } }, "auth.match"],
+    ["a new kind's match with no field", { mine: { ...complete, match: {} } }, "mine.match"],
+    ["an empty status list", { auth: { match: { status: [] } } }, "auth.match.status"],
+    ["a status that is not whole", { auth: { match: { status: [4.5] } } }, "auth.match.status[0]"],
+    [
+      "a message that does not compile",
+      { auth: { match: { message: "(" } } },
+      "auth.match.message",
+    ],
+    [
+      "an unknown connection",
+      { auth: { match: { connection: ["reset"] } } },
+      "auth.match.connection[0]",
+    ],
+    ["an empty connection list", { auth: { match: { connection: [] } } }, "auth.match.connection"],
+    ["an unknown match field", { auth: { match: { body: "x" } } }, "auth.match.body"],
+    ["an unknown down", { auth: { down: "forever" } }, "auth.down"],
+    ["a Cooldown of 0", { auth: { down: { cooldownSeconds: 0 } } }, "auth.down.cooldownSeconds"],
+    [
+      "a Cooldown that is not whole",
+      { auth: { down: { cooldownSeconds: 1.5 } } },
+      "auth.down.cooldownSeconds",
+    ],
+    ["an unknown failover", { auth: { failover: "twice" } }, "auth.failover"],
+    ["an unknown key", { auth: { retries: 1 } }, "auth.retries"],
+  ])("rejects %s", async (_name, failureKinds, field) => {
+    const issues = await issuesOf(withKinds(failureKinds));
+    expect(issues).toEqual([expect.stringContaining(`backends.claude.failureKinds.${field}: `)]);
+  });
+});
+
+describe("a required Resource with no live reader", () => {
+  test("is a warning, not an error", async () => {
+    const { warnings } = await loadJson(withRequires({ unified: 35, disk: 20, gpus: 1 }));
+    const field = "backends.mlx.families.qwen.requires";
+    expect(warnings).toEqual([
+      { field: `${field}.disk`, message: expect.stringContaining("no live reader") },
+      { field: `${field}.gpus`, message: expect.stringContaining("no live reader") },
+    ]);
+  });
+
+  test("is not warned about when it has one", async () => {
+    const requires = { ram: 1, vram: 1, unified: 1, cpu: 1 };
+    expect((await loadJson(withRequires(requires))).warnings).toEqual([]);
+  });
+});

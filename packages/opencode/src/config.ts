@@ -1,4 +1,10 @@
-import { type AgentNames, type Backend, defaultTo, Effort } from "@model-match/core";
+import {
+  type AgentNames,
+  type Backend,
+  type BackendReferences,
+  defaultTo,
+  Effort,
+} from "@model-match/core";
 import { Schema } from "effect";
 
 /** OpenCode's variant name for each Effort. One that is left out has the Effort's own name. */
@@ -21,6 +27,12 @@ export const OpenCodeConfig = Schema.Struct({
     /** Also stores the text of each prompt. */
     promptText: Schema.Boolean.pipe(defaultTo(false)),
   }).pipe(defaultTo({})),
+}).annotate({
+  backendReferences: (({ alias }) =>
+    alias.hosts.map((backend, index) => ({
+      path: ["alias", "hosts", index],
+      backend,
+    }))) satisfies BackendReferences<{ alias: { hosts: readonly string[] } }>,
 });
 export type OpenCodeConfig = typeof OpenCodeConfig.Type;
 
