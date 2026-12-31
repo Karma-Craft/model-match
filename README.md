@@ -8,7 +8,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Admission of local models by free memory |
+| Server plugin with the Router alias | Keeping a loaded local model admitted in the plugin |
 | Routing across local and cloud Backends by difficulty Band and Tier | Probes of local servers |
 | Effort per Band, or the one you pick on the alias | Failover, Divert and Recovery |
 | `bias`: `prefer-local`, `balanced` and `best` | Decision log, TUI plugin and `modelmatch doctor` |
@@ -16,8 +16,9 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Fallback to the Backing model when there is no answer to route on | |
 | Strict validation of the whole config schema | |
 | Read-only [`modelmatch` CLI](#cli) | |
+| [Admission](#admission) of local models by free Resources | |
 
-**Local Backends are routed to with no memory or health check**, even when a Family sets `requires`. model-match can pick a model that doesn't fit in memory, or whose server is stopped.
+**Local Backends are routed to with no health check**: model-match can pick a model whose server is stopped. A model that is already loaded counts against free memory, so one that needs most of it can be rejected while it is loaded.
 
 ## Home Manager quick start
 
@@ -87,7 +88,20 @@ The Classifier is a local decision service that model-match does not ship or sta
 nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
 ```
 
-The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It runs no Probe or resource check yet.
+The commands are `resolve`, `backends`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) on the machine it runs on, and runs no Probe yet.
+
+## Admission
+
+A local Family that sets `requires` is picked only while, for each Resource it names, what is free less `reserve` covers the need. A Family that doesn't fit is reported by `modelmatch resolve` and `backends` as `insufficient-resource`, and one that names a Resource the machine can't read as `resource-unreadable`. It is checked at a session's first prompt and at each Failover or Divert, so a running session keeps its model.
+
+| Resource | Unit | Read on |
+| --- | --- | --- |
+| `unified` | GiB | macOS, capped at what the GPU may wire |
+| `vram` | GiB | Linux with amdgpu: the card with the most VRAM |
+| `ram` | GiB | Linux, held to the cgroup limit on a machine without amdgpu |
+| `cpu` | logical cores | Linux and macOS: usable cores less the 1-minute load |
+
+`disk`, and `vram` on other GPUs, have no reader.
 
 ## Compatibility
 
@@ -111,7 +125,7 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 | `routing.bias` | `"balanced"` | `prefer-local`, `balanced` or `best`. See [Bias and Prose Families](#bias-and-prose-families). |
 | `routing.bands.routine`, `.ordinary`, `.hard` | `2`, `4`, `5` | Target Tier of each Band, 1 to 5. |
 | `routing.disabledEfforts` | `[]` | Efforts never used. |
-| `reserve` | `{}` | _Unused._ Amount of each Resource, by id, to keep free: numbers of 0 or more. |
+| `reserve` | `{}` | Amount of each Resource, by id, to keep free: numbers of 0 or more. See [Admission](#admission). |
 | `classifier.url` | `"http://127.0.0.1:18791"` | Loopback origin, without a path. |
 | `classifier.model` | `"vllm-sr/d3.1-nano"` | Model name the service must answer with. |
 | `classifier.key` | `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }` | `{ "env": "NAME" }` or `{ "file": "/abs/path" }`, never the key itself. `$XDG_STATE_HOME` defaults to `~/.local/state`. Variables in your own `file` are not expanded. |
@@ -124,7 +138,7 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 | `….families.<family>.efforts` | `["none"]` | Any of `none`, `low`, `medium`, `high`, `max`. Each except `none` should have a variant that OpenCode lists for the model. This is not checked. |
 | `….families.<family>.prose` | `false` | Marks a Prose Family. See [Bias and Prose Families](#bias-and-prose-families). |
 | `….families.<family>.enable` | `true` | `false` removes the Family. |
-| `….families.<family>.requires` | none | _Unused._ Local only. Amount of each Resource the Family needs, by id. An id other than `ram`, `vram`, `unified` or `cpu` logs a warning. |
+| `….families.<family>.requires` | none | Local only. Amount of each Resource the Family needs, by id. See [Admission](#admission). An id other than `ram`, `vram`, `unified` or `cpu` logs a warning. |
 | `backends.<name>.api` | `"openai-compatible"` | _Unused._ Local only. No other value is accepted. |
 | `backends.<name>.baseURL` | required if local | _Unused._ Local only. HTTP(S) URL without a username, password, query, fragment or space. |
 | `backends.<name>.probe` | none | _Unused._ Local only. `false`, or an object with `url`, and optionally `timeoutMs` and `bearer`. |

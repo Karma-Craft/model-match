@@ -320,12 +320,26 @@
                             "disabled",
                             "not-in-agent-catalog",
                             "catalog-unavailable",
-                            "prose"
+                            "prose",
+                            "insufficient-resource",
+                            "resource-unreadable"
                           ]
                         },
                         "tier": {
                           "type": "number",
                           "enum": [1, 2, 3, 4, 5]
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "need": {
+                          "type": "number"
+                        },
+                        "available": {
+                          "type": "number"
+                        },
+                        "reserve": {
+                          "type": "number"
                         }
                       },
                       "required": ["backend", "family", "reason", "tier"],
@@ -482,8 +496,22 @@
                                   "disabled",
                                   "not-in-agent-catalog",
                                   "catalog-unavailable",
-                                  "prose"
+                                  "prose",
+                                  "insufficient-resource",
+                                  "resource-unreadable"
                                 ]
+                              },
+                              "resource": {
+                                "type": "string"
+                              },
+                              "need": {
+                                "type": "number"
+                              },
+                              "available": {
+                                "type": "number"
+                              },
+                              "reserve": {
+                                "type": "number"
                               }
                             },
                             "required": ["name", "tier", "efforts", "prose", "enable"],

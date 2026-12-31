@@ -1,4 +1,5 @@
 import { Array as Arr, Option, Order } from "effect";
+import type { Shortfall } from "./admission.ts";
 import type { Backend, Family } from "./backend.ts";
 import type { Candidate, ListedModel } from "./model.ts";
 
@@ -10,11 +11,10 @@ export interface AgentCatalog {
 }
 
 /** A Family that has no part in routing, by name, and why. */
-export interface Rejection {
+export type Rejection = {
   readonly backend: string;
   readonly family: string;
-  readonly reason: "disabled" | "not-in-agent-catalog" | "prose";
-}
+} & ({ readonly reason: "disabled" | "not-in-agent-catalog" | "prose" } | Shortfall);
 
 export interface Resolution {
   /** In declaration order: by Backend, then by Family. */
@@ -59,7 +59,7 @@ const newestMatch = ({ match }: Family, ids: readonly string[]): Option.Option<s
 
 const rejection = (
   { backend, family }: Pick<Candidate, "backend" | "family">,
-  reason: Rejection["reason"],
+  reason: "disabled" | "not-in-agent-catalog" | "prose",
 ): Rejection => ({ backend: backend.name, family: family.name, reason });
 
 /** Resolves every Family, Prose Families too, to its Candidate or to why it has none. */

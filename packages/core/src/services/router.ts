@@ -6,6 +6,7 @@ import { type ModelRef, modelRef, type Route } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
 import { Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError, type HostEvent } from "../ports/host.ts";
+import { Admission } from "./admission.ts";
 import { Health } from "./health.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
 import { type Pool, type RoutablePool, Selection } from "./selection.ts";
@@ -28,6 +29,7 @@ const make = Effect.gen(function* () {
   const selection = yield* Selection;
   const alias = yield* RouterAlias;
   const health = yield* Health;
+  const admission = yield* Admission;
   const sessions = new SessionStates();
   // One lock per session with work in progress, so concurrent first prompts share one decision.
   const locks = yield* RcMap.make({ lookup: (_sessionID: string) => Semaphore.make(1) });
@@ -310,7 +312,7 @@ const make = Effect.gen(function* () {
         // In order, so that each reading of the login is compared with the one before it.
         return health.loginChanged(event.backend);
       case "request.completed":
-        return Effect.void;
+        return admission.completed(event.backend, event.model);
     }
   };
 

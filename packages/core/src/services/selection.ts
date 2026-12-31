@@ -74,7 +74,7 @@ export class Selection extends Context.Service<
       this,
       Effect.gen(function* () {
         const { listModels } = yield* Host;
-        const admit = yield* Admission;
+        const { admit } = yield* Admission;
         const familyOf = (route: Route) =>
           backends
             .find(({ name }) => name === route.backend)
@@ -85,7 +85,7 @@ export class Selection extends Context.Service<
               models: yield* listModels,
               providerFor: names.providerFor,
             });
-            const candidates = yield* admit(resolution.candidates);
+            const { candidates } = yield* admit(resolution.candidates);
             return {
               band: bandPool({ ...resolution, candidates }).candidates,
               prose: candidates.filter(({ family }) => family.prose),

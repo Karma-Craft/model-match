@@ -1,14 +1,31 @@
 import { expect, onTestFinished, test } from "bun:test";
 import { join } from "node:path";
-import { Admission } from "@model-match/core";
+import { Resources, type Snapshot } from "@model-match/core";
 import { Effect } from "effect";
 import { backends, resolve } from "../src/commands.ts";
 import type { BackendsData, ResolveData } from "../src/envelope.ts";
-import { makeHome } from "./modelmatch.ts";
+import { config, makeHome } from "./modelmatch.ts";
 
-/** Runs a command in this process, with an Admission that rejects the Family `sonnet`. */
-const withoutSonnet = async <A, E>(command: (models: string) => Effect.Effect<A, E>) => {
-  const { home, modelsFile } = await makeHome();
+/** The config with a local Family that requires these, and a Reserve. */
+const requiring = (requires: Record<string, number>) => ({
+  ...config,
+  reserve: { unified: 12 },
+  backends: {
+    ...config.backends,
+    mlx: {
+      ...config.backends.mlx,
+      families: { qwen: { tier: 4, match: "org/Qwen.*", requires } },
+    },
+  },
+});
+
+/** Runs a command in this process, on a machine that has this free. */
+const on = async <A, E>(
+  snapshot: Snapshot,
+  requires: Record<string, number>,
+  command: (models: string) => Effect.Effect<A, E, Resources>,
+) => {
+  const { home, modelsFile } = await makeHome(requiring(requires));
   const before = process.env.MODELMATCH_CONFIG;
   onTestFinished(() => {
     if (before === undefined) delete process.env.MODELMATCH_CONFIG;
@@ -16,34 +33,68 @@ const withoutSonnet = async <A, E>(command: (models: string) => Effect.Effect<A,
   });
   process.env.MODELMATCH_CONFIG = join(home, "config/model-match/config.json");
   return Effect.runPromise(
-    command(modelsFile).pipe(
-      Effect.provideService(Admission, (candidates) =>
-        Effect.succeed(candidates.filter(({ family }) => family.name !== "sonnet")),
-      ),
-    ),
+    command(modelsFile).pipe(Effect.provideService(Resources, { read: Effect.succeed(snapshot) })),
   );
 };
 
-test("resolve shows no Route or Candidate of a Family that Admission rejects", async () => {
-  const outcome = await withoutSonnet((models) =>
-    resolve({
-      models,
-      band: "hard",
-      deliverable: undefined,
-      bias: undefined,
-      tier: undefined,
-      effort: undefined,
-    }),
+const unified = (available: number) => ({ unified: { available, total: 48, unit: "GiB" } });
+
+const request = {
+  band: "ordinary",
+  deliverable: undefined,
+  bias: undefined,
+  tier: undefined,
+  effort: undefined,
+} as const;
+
+const missing = {
+  reason: "insufficient-resource",
+  resource: "unified",
+  need: 35,
+  available: 40,
+  reserve: 12,
+} as const;
+
+test("resolve routes to a local Family that fits", async () => {
+  const outcome = await on(unified(47), { unified: 35 }, (models) =>
+    resolve({ ...request, models }),
   );
-  const { route, candidates } = outcome.data as ResolveData;
-  expect(route?.family).toBeDefined();
-  expect(route?.family).not.toBe("sonnet");
-  expect(candidates.map(({ family }) => family)).toEqual(["haiku", "qwen"]);
+  expect((outcome.data as ResolveData).route?.family).toBe("qwen");
 });
 
-test("backends shows no Candidate of a Family that Admission rejects", async () => {
-  const outcome = await withoutSonnet((models) => backends({ models }));
-  const families = (outcome.data as BackendsData).backends.flatMap((backend) => backend.families);
-  const withCandidate = families.filter(({ candidate }) => candidate).map(({ name }) => name);
-  expect(withCandidate).toEqual(["haiku", "fable", "qwen"]);
+test("resolve says what a local Family that doesn't fit is missing", async () => {
+  const outcome = await on(unified(40), { unified: 35 }, (models) =>
+    resolve({ ...request, models }),
+  );
+  const { route, candidates, rejected } = outcome.data as ResolveData;
+  expect(route?.family).toBe("sonnet");
+  expect(candidates.map(({ family }) => family)).toEqual(["haiku", "sonnet"]);
+  expect(rejected).toContainEqual({ backend: "mlx", family: "qwen", tier: 4, ...missing });
+});
+
+test("backends gives the reason in place of the Candidate", async () => {
+  const outcome = await on(unified(40), { unified: 35 }, (models) => backends({ models }));
+  const [, mlx] = (outcome.data as BackendsData).backends;
+  expect(mlx?.families).toEqual([
+    { name: "qwen", tier: 4, efforts: ["none"], prose: false, enable: true, ...missing },
+  ]);
+});
+
+test("a Family that requires a Resource nothing reads is rejected", async () => {
+  const outcome = await on({}, { disk: 20 }, (models) => resolve({ ...request, models }));
+  expect((outcome.data as ResolveData).rejected).toContainEqual({
+    backend: "mlx",
+    family: "qwen",
+    tier: 4,
+    reason: "resource-unreadable",
+    resource: "disk",
+  });
+});
+
+test("the binary checks the machine it runs on", async () => {
+  // No machine has a reader for `disk`, so this holds wherever the test runs.
+  const { modelsFile, run } = await makeHome(requiring({ cpu: 0, disk: 1 }));
+  const { stdout, exitCode } = await run(["resolve", "--models", modelsFile, "--output", "text"]);
+  expect(exitCode).toBe(0);
+  expect(stdout).toContain("mlx/qwen  Tier 4  resource-unreadable (disk)");
 });

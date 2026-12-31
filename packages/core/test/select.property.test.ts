@@ -11,8 +11,9 @@ import {
   Selection,
   selectForBand,
   type Tier,
+  Admission,
 } from "../src/index.ts";
-import { fullCatalog, lister } from "./pool.ts";
+import { fullCatalog, lister, noResources } from "./pool.ts";
 
 const biases = ["prefer-local", "balanced", "best"] as const;
 const tier = fc.constantFrom<Tier>(1, 2, 3, 4, 5);
@@ -148,7 +149,13 @@ describe("with Prose Families", () => {
           });
           const host = lister(fullCatalog(declared).models);
           const { route, hasProse } = Effect.runSync(
-            Effect.provide(picked, Selection.layer(config, names).pipe(Layer.provide(host))),
+            Effect.provide(
+              picked,
+              Selection.layer(config, names).pipe(
+                Layer.provide(Admission.layer({})),
+                Layer.provide([host, noResources]),
+              ),
+            ),
           );
           const family = declared
             .find(({ name }) => name === route.backend)

@@ -5,6 +5,7 @@ import {
   type Family,
   Host,
   type ListedModel,
+  Resources,
 } from "../src/index.ts";
 
 /** A Backend from its Families, each matching the model ID that is its own name. */
@@ -52,3 +53,6 @@ export const lister = (models: readonly ListedModel[]) =>
     probe: () => Effect.succeed({ ok: true }),
     report: Stream.empty,
   });
+
+/** A machine where nothing can be read, for Backends that require nothing. */
+export const noResources = Layer.succeed(Resources, { read: Effect.succeed({}) });

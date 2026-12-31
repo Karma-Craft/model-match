@@ -2,7 +2,7 @@
 import { Cause, Effect, FileSystem, Layer, Option, Path, Stdio, Terminal } from "effect";
 import { CliConfig, CliOutput, Command, Flag, GlobalFlag, type HelpDoc } from "effect/cli";
 import { ChildProcessSpawner } from "effect/process";
-import { configJsonSchema, effortScale } from "@model-match/core";
+import { configJsonSchema, effortScale, liveResources } from "@model-match/core";
 import {
   adapters,
   backends,
@@ -137,7 +137,12 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
       models,
     },
     ({ tier, ...flags }) =>
-      run("resolve", resolve({ ...flags, tier: tier && (Number(tier) as 1 | 2 | 3 | 4 | 5) })),
+      run(
+        "resolve",
+        resolve({ ...flags, tier: tier && (Number(tier) as 1 | 2 | 3 | 4 | 5) }).pipe(
+          Effect.provide(liveResources),
+        ),
+      ),
   ).pipe(
     documented("Show the Route that would be picked", [
       ["modelmatch resolve", "The Route of an ordinary task"],
@@ -146,7 +151,7 @@ const makeRoot = (emit: (result: Result) => Effect.Effect<void>) => {
   );
 
   const backendsCommand = Command.make("backends", { models }, (flags) =>
-    run("backends", backends(flags)),
+    run("backends", backends(flags).pipe(Effect.provide(liveResources))),
   ).pipe(
     documented("List the Backends, their Families, Candidates and Backing models", [
       ["modelmatch backends", "With the agent's own model list"],

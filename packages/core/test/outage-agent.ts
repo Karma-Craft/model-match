@@ -1,6 +1,7 @@
 import { Deferred, Effect, Layer, Option, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import {
+  Admission,
   type Backend,
   type Connection,
   Classifier,
@@ -12,10 +13,12 @@ import {
   type ModelRef,
   type Notice,
   type Route,
+  Resources,
   Router,
   RouterAlias,
   type RoutingConfig,
   Selection,
+  type Snapshot,
 } from "../src/index.ts";
 import { backend, fullCatalog } from "./pool.ts";
 
@@ -53,6 +56,11 @@ export class OutageAgent {
   readonly notices: Notice[] = [];
   classified = 0;
   switchFails = false;
+  /** What the machine has free, and what it keeps free. */
+  resources: Snapshot = {};
+  /** How often the machine was read. */
+  reads = 0;
+  reserve: Readonly<Record<string, number>> = {};
   /** Runs when the core lists the models. */
   onList = () => {};
   /** Holds back the next reading of a login, which answers what it was when asked. */
@@ -106,6 +114,19 @@ export class OutageAgent {
     });
   }
 
+  /** A request of a model succeeded, and the core has taken note when this returns. */
+  complete(sessionID: string, backend: string, model: string) {
+    return Effect.gen({ self: this }, function* () {
+      yield* Queue.offer(this.#events, { type: "request.completed", sessionID, backend, model });
+      yield* this.#taken();
+    });
+  }
+
+  /** Events are taken in order, so the answer to this one comes after every earlier one. */
+  #taken() {
+    return this.fail("nobody", {}, { backend: "undeclared", id: "" });
+  }
+
   /** Reports a changed login, without waiting for the core to have read it. */
   changeLogin(backendName: string, connection: Connection) {
     this.connections.set(backendName, connection);
@@ -118,8 +139,7 @@ export class OutageAgent {
       if (connection) this.connections.set(backendName, connection);
       else this.connections.delete(backendName);
       yield* Queue.offer(this.#events, { type: "connection.changed", backend: backendName });
-      // Events are taken in order, so the answer to this one comes after the login was read.
-      yield* this.fail("nobody", {}, { backend: "undeclared", id: "" });
+      yield* this.#taken();
     });
   }
 
@@ -175,6 +195,12 @@ export class OutageAgent {
           : Option.none(),
       backingModel: () => Effect.succeed(Option.some(backingRoute)),
     });
+    const resources = Layer.succeed(Resources, {
+      read: Effect.sync(() => {
+        this.reads += 1;
+        return this.resources;
+      }),
+    });
     return Router.layer.pipe(
       Layer.provide([
         classifier,
@@ -182,7 +208,9 @@ export class OutageAgent {
         Selection.layer({ routing, backends: this.backends }, names),
         Health.layer(this.backends),
       ]),
-      Layer.provide(host),
+      // After the services that use it, so that the Router and Selection share what is resident.
+      Layer.provide(Layer.suspend(() => Admission.layer(this.reserve))),
+      Layer.provide([host, resources]),
     );
   }
 }
