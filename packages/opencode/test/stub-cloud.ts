@@ -52,6 +52,8 @@ export const startCloud = async () => {
   const requests: CloudRequest[] = [];
   /** The models whose requests are refused, each with the HTTP status to refuse it with. */
   const rejected = new Map<string, number>();
+  /** The refused models whose connection drops halfway through the error body. */
+  const truncated = new Set<string>();
   const server = createServer((incoming, response) => {
     const chunks: Buffer[] = [];
     incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -62,7 +64,8 @@ export const startCloud = async () => {
       const status = rejected.get(model);
       if (status !== undefined) {
         response.writeHead(status, { "Content-Type": "application/json" });
-        response.end(refusal);
+        if (!truncated.has(model)) response.end(refusal);
+        else response.write(refusal.slice(0, 10), () => response.destroy());
         return;
       }
       response.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -75,5 +78,5 @@ export const startCloud = async () => {
     server.closeAllConnections();
   });
   const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}/v1`, requests, rejected };
+  return { url: `http://127.0.0.1:${port}/v1`, requests, rejected, truncated };
 };

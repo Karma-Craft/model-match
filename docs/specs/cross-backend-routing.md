@@ -189,7 +189,7 @@ Decided 2026-12-24, replacing open item 3:
 - The Probe is derived by default as `GET {baseURL}/models` for OpenAI-compatible local Backends. `probe: false` disables it, and a declared probe overrides it. Cloud Backends have no Probe.
 - The adapter executes each Probe through `Host.probe`. The core owns the schedule and state.
 - **A failed compaction never moves a session** (decided 2026-12-31, MIT-225). It counts for health, but the core answers not to send it again, shows no Notice and leaves the turn's Failover unused.
-- **Other requests in flight** (decided 2026-12-31, MIT-225). Another failed request of the model this turn's Failover left is sent again, on the model the session is now on, without another move.
+- **Other requests in flight** (decided 2026-12-31, MIT-225). Another failed request of the model this turn's Failover left is sent again, on the model the session is now on, without another move. At most two such resends are made per turn, so that a compaction the plugin failed to detect does not repeat.
 - **Target Tier** (decided 2026-12-31, MIT-225) is measured from the pinned Route, so that moves never add up.
 - **Prose Routes** (decided 2026-12-31, MIT-225) fail over among Prose Families first, then Band Families.
 - **`failover: true` with `down: "none"`** (decided 2026-12-31, MIT-225) has no Recovery to wait for, so it lasts one turn.

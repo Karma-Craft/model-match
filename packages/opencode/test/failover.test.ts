@@ -85,6 +85,21 @@ describe.skipIf(!binary)("a failed request in the real OpenCode", () => {
     ]);
   }, 60_000);
 
+  test("a failed compaction whose body is cut off keeps its status", async () => {
+    const opencode = await startOpenCode({ config: twoBackends, providers });
+    const session = await opencode.session(alias);
+    await opencode.prompt(session, "Fix the typo");
+    opencode.cloud.rejected.set("claude-haiku-4-5", 401);
+    opencode.cloud.truncated.add("claude-haiku-4-5");
+    await opencode.api(`/api/session/${session}/compact`, {});
+    const compaction = async () =>
+      (await opencode.messages(session)).find(({ type }) => type === "compaction");
+    while ((await compaction())?.status !== "failed") await Bun.sleep(20);
+    expect(await opencode.prompt(await opencode.session(alias), "Fix another typo")).toMatchObject([
+      { model: "other-haiku" },
+    ]);
+  }, 60_000);
+
   test("a refused connection takes a local Backend Down as unreachable", async () => {
     const local = {
       backends: {
