@@ -313,7 +313,7 @@ Carried from current behaviour, written out here as the contract (decided 2026-1
 
 Decided 2026-12-24 (MIT-212), replacing the in-tree cut to the first 4000 characters. A prompt of 1000 code points or fewer is sent whole. A longer one is sent as its first 600 code points, then `"\n…\n"`, then its last 400 code points. Lengths count Unicode code points, never UTF-16 code units, so a surrogate pair is never split. Both questions get the same cut text.
 
-Rationale: on CPU the Classifier's time grows with tokens, not characters. With the old 4000-character head cut, the default d3-lite's whole two-question decision on real first prompts had a p95 of 8.9 s (14 of 60 over the 5 s budget), and d3.1-nano's 10.5 s. With a 1000-character cut the p95 was 1.9 s (d3-lite) and 2.6 s (d3.1-nano). 2000 characters of dense log text took about 6.4 s for both questions, so a larger cut isn't safe. Keeping only the head loses an ask written after a pasted log or spec: on three synthetic paste-then-ask prompts a head-only cut got 1 of 3 right and the head-and-tail cut got 3 of 3, each in about 2.4 s (MIT-178, MIT-212). The cut's accuracy cost is still to be measured on a hand-labelled set.
+Rationale: on CPU the Classifier's time grows with tokens, not characters. With the old 4000-character head cut, the whole two-question decision of d3-lite, then the default, on real first prompts had a p95 of 8.9 s (14 of 60 over the 5 s budget), and d3.1-nano's 10.5 s. With a 1000-character cut the p95 was 1.9 s (d3-lite) and 2.6 s (d3.1-nano). 2000 characters of dense log text took about 6.4 s for both questions, so a larger cut isn't safe. Keeping only the head loses an ask written after a pasted log or spec: on three synthetic paste-then-ask prompts a head-only cut got 1 of 3 right and the head-and-tail cut got 3 of 3, each in about 2.4 s (MIT-178, MIT-212). The cut's accuracy cost is still to be measured on a hand-labelled set.
 
 ## Selection rule
 
@@ -421,7 +421,7 @@ Decided 2026-12-24, replacing open item 5. The line format and the salted finger
 Example:
 
 ```json
-{"schema":2,"at":"2026-12-24T09:15:02.441Z","sessionID":"ses_example","classifier":{"name":"vllm-sr/d3-lite"},"prompt":{"fingerprint":"sha256:5f2c0d9e8b7a6f5e4d3c2b1a09f8e7d6","length":412},"questions":[{"question":"difficulty","index":0,"percentages":[0.82,0.12,0.06],"confidence":0.82,"ms":820}],"why":"Routed","chosen":{"providerID":"claude-agent","id":"claude-haiku-4-5","variant":"low"},"ms":1310}
+{"schema":2,"at":"2026-12-24T09:15:02.441Z","sessionID":"ses_example","classifier":{"name":"vllm-sr/d3.1-nano"},"prompt":{"fingerprint":"sha256:5f2c0d9e8b7a6f5e4d3c2b1a09f8e7d6","length":412},"questions":[{"question":"difficulty","index":0,"percentages":[0.82,0.12,0.06],"confidence":0.82,"ms":820}],"why":"Routed","chosen":{"providerID":"claude-agent","id":"claude-haiku-4-5","variant":"low"},"ms":1310}
 ```
 
 ### Writing
@@ -441,7 +441,7 @@ Example:
 - **Top level:** `$schema`, `routing`, `reserve`, `classifier`, `backends.<name>`, `adapters.<agent>` (decision 5).
   - `routing`: `bias` (default `balanced`), `bands` (default `{ routine: 2, ordinary: 4, hard: 5 }`), `disabledEfforts` (default `[]`).
   - `reserve`: Resource id → amount in that Resource's unit.
-  - `classifier` (optional): `url` (origin only, default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3-lite`), `key` (SecretRef, default `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }`, resolved to an absolute path at load, default `~/.local/state/model-match/classifier-key`; decided 2026-12-24), `budgetMs` (default 5000). An absent `classifier` section means all defaults: the loopback origin on the default port, the default classifier model and the key at its default SecretRef (MIT-116, resolution 8; decided 2026-12-24). A section that is present but invalid is a config error. If the key at the default location is missing or empty, the Classifier is unavailable and first prompts take a `Fallback` (`ClassifierUnavailable`), as in [Wire protocol](#wire-protocol).
+  - `classifier` (optional): `url` (origin only, default `http://127.0.0.1:18791`), `model` (default `vllm-sr/d3.1-nano`, MIT-182), `key` (SecretRef, default `{ "file": "$XDG_STATE_HOME/model-match/classifier-key" }`, resolved to an absolute path at load, default `~/.local/state/model-match/classifier-key`; decided 2026-12-24), `budgetMs` (default 5000). An absent `classifier` section means all defaults: the loopback origin on the default port, the default classifier model and the key at its default SecretRef (MIT-116, resolution 8; decided 2026-12-24). A section that is present but invalid is a config error. If the key at the default location is missing or empty, the Classifier is unavailable and first prompts take a `Fallback` (`ClassifierUnavailable`), as in [Wire protocol](#wire-protocol).
   - `adapters.<agent>`: `enable`, `providers: { <backend>: <providerID> }` (default: the Backend name), optional `efforts: { <backend>: { <coreEffort>: <variantName> } }`. The core never reads `adapters`. Each adapter package exports its own sub-schema, and the CLI build composes the shipped JSON Schema, `schema.json` (decision 6).
   - `adapters.opencode.alias.hosts`: an ordered priority list of Backend names (MIT-117). MIT-116 left alias settings to be added under `adapters.opencode`, so the field lives there.
   - `adapters.opencode.decisionLog`: `{ enable, promptText }`, see [Decision log](#writing).
@@ -476,7 +476,7 @@ Example:
   "reserve": { "unified": 12 },
   "classifier": {
     "url": "http://127.0.0.1:18791",
-    "model": "vllm-sr/d3-lite",
+    "model": "vllm-sr/d3.1-nano",
     "key": { "env": "MODELMATCH_CLASSIFIER_KEY" },
     "budgetMs": 5000
   },
@@ -729,7 +729,7 @@ This section describes how a Nix Home Manager consumer moves from an in-tree rou
 - The consumer adds a check that fails if any old in-tree router plugin file is still managed. It also removes the old TUI plugin entry from its managed config.
 - **Gate:** v1 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the alias host, the alias moves" test.
 - **No compatibility shim** (MIT-124, decision 5). The in-tree router code, its private options and its restrictions file are deleted. Disabled models become `backends.<b>.families.<f>.enable = false`, and disabled efforts become `routing.disabledEfforts` (MIT-116, resolution 5).
-- The upstream Classifier measurement (d3-lite versus d3.1-nano, MIT-170) finishes before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8).
+- The upstream Classifier measurement (d3-lite versus d3.1-nano, MIT-170) finishes before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8). MIT-182 has set `classifier.model` to `vllm-sr/d3.1-nano`, on a run scored against model-written labels; the hand-labelled run (MIT-177) still has to confirm it.
 - Local Backends are added in a separate, later commit, after Claude-only parity is confirmed. Each comes with per-machine `requires` (`vram` on the discrete-GPU machine, `unified` on the unified-memory machine), and the follow-up verifies Admission and Failover.
 
 ### What stays with the consumer
