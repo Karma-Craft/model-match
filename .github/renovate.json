@@ -11,7 +11,7 @@
   "lockFileMaintenance": { "enabled": true },
   "vulnerabilityAlerts": {
     "commitMessageTopic": "vulnerable dep",
-    "commitMessageExtra": "to v{{{newVersion}}}",
+    "commitMessageExtra": "to {{{prettyNewVersion}}}",
     "commitMessageSuffix": ""
   },
   "packageRules": [
