@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import Ajv from "ajv/dist/2020.js";
-import { makeHome } from "./modelmatch.ts";
+import { config, makeHome } from "./modelmatch.ts";
 
 const golden = (name: string) => join(import.meta.dir, "golden", `${name}.json`);
 
@@ -47,6 +47,16 @@ describe("the JSON envelope of each command", () => {
     expect(result.exitCode).toBe(0);
     await matchGolden("schema", result.envelope);
     await assertSchema(result.envelope);
+  });
+
+  test("schema holds the JSON Schema of config.json", async () => {
+    const { json } = await makeHome(null);
+    const { envelope } = await json(["schema"]);
+    const validate = new Ajv({ strict: false, validateFormats: false }).compile(
+      envelope.data.configSchema,
+    );
+    expect(validate(config)).toBe(true);
+    expect(validate({ backends: {}, adapters: { opencode: { enabled: true } } })).toBe(false);
   });
 
   test("an empty pool", async () => {

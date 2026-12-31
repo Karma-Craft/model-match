@@ -63,9 +63,14 @@ export const makeHome = async (written: unknown = config) => {
 
   const run = async (
     args: string[],
-    { env = {}, stdin = "" }: { env?: Record<string, string>; stdin?: string } = {},
+    {
+      env = {},
+      stdin = "",
+      preload,
+    }: { env?: Record<string, string>; stdin?: string; preload?: string } = {},
   ) => {
-    const child = Bun.spawn([process.execPath, main, ...args], {
+    const preloaded = preload ? ["--preload", preload] : [];
+    const child = Bun.spawn([process.execPath, ...preloaded, main, ...args], {
       cwd: home,
       env: {
         PATH: join(home, "bin"),

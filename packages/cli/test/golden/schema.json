@@ -608,6 +608,9 @@
                   "outputs": {
                     "type": "object"
                   },
+                  "configSchema": {
+                    "type": "object"
+                  },
                   "agentDetection": {
                     "type": "object",
                     "properties": {
@@ -652,7 +655,13 @@
                     }
                   }
                 },
-                "required": ["commandTree", "outputs", "agentDetection", "exitCodes"],
+                "required": [
+                  "commandTree",
+                  "outputs",
+                  "configSchema",
+                  "agentDetection",
+                  "exitCodes"
+                ],
                 "additionalProperties": false
               },
               {
@@ -1278,6 +1287,1230 @@
         "additionalProperties": false,
         "$defs": {}
       }
+    },
+    "configSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "routing": {
+          "type": "object",
+          "properties": {
+            "bias": {
+              "type": "string",
+              "enum": ["prefer-local", "balanced", "best"]
+            },
+            "bands": {
+              "type": "object",
+              "properties": {
+                "routine": {
+                  "type": "number",
+                  "enum": [1, 2, 3, 4, 5]
+                },
+                "ordinary": {
+                  "type": "number",
+                  "enum": [1, 2, 3, 4, 5]
+                },
+                "hard": {
+                  "type": "number",
+                  "enum": [1, 2, 3, 4, 5]
+                }
+              },
+              "additionalProperties": false
+            },
+            "disabledEfforts": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["none", "low", "medium", "high", "max"]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "reserve": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "classifier": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "key": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "env": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["env"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["file"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "budgetMs": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "backends": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "enum": ["cloud"]
+                  },
+                  "families": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "tier": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "match": {
+                          "type": "string"
+                        },
+                        "efforts": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": ["none", "low", "medium", "high", "max"]
+                          }
+                        },
+                        "prose": {
+                          "type": "boolean"
+                        },
+                        "enable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["tier", "match"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "failureKinds": {
+                    "type": "object",
+                    "properties": {
+                      "auth": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "quota": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "rate-limit": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "overloaded": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "unreachable": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "other": {
+                        "type": "object",
+                        "properties": {
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "propertyNames": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "auth",
+                            "quota",
+                            "rate-limit",
+                            "overloaded",
+                            "unreachable",
+                            "other"
+                          ]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "match": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "minItems": 1
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "connection": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": ["refused"]
+                              },
+                              "minItems": 1
+                            }
+                          },
+                          "additionalProperties": false,
+                          "minProperties": 1
+                        },
+                        "down": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["none", "untilRecovered"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "cooldownSeconds": {
+                                  "type": "integer",
+                                  "maximum": 9007199254740991,
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": ["cooldownSeconds"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "failover": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "string",
+                              "enum": ["once"]
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["match", "down", "failover"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["location", "families"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "enum": ["local"]
+                  },
+                  "api": {
+                    "type": "string",
+                    "enum": ["openai-compatible"]
+                  },
+                  "baseURL": {
+                    "type": "string"
+                  },
+                  "probe": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "enum": [false]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "timeoutMs": {
+                            "type": "integer",
+                            "maximum": 9007199254740991,
+                            "exclusiveMinimum": 0
+                          },
+                          "bearer": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "env": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["env"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "file": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["file"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["url"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "families": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "tier": {
+                          "type": "number",
+                          "enum": [1, 2, 3, 4, 5]
+                        },
+                        "match": {
+                          "type": "string"
+                        },
+                        "efforts": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": ["none", "low", "medium", "high", "max"]
+                          }
+                        },
+                        "prose": {
+                          "type": "boolean"
+                        },
+                        "enable": {
+                          "type": "boolean"
+                        },
+                        "requires": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "required": ["tier", "match"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "failureKinds": {
+                    "type": "object",
+                    "properties": {
+                      "auth": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "quota": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "rate-limit": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "overloaded": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "unreachable": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "minItems": 1
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "connection": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": ["refused"]
+                                },
+                                "minItems": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "minProperties": 1
+                          },
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "other": {
+                        "type": "object",
+                        "properties": {
+                          "down": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["none", "untilRecovered"]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "cooldownSeconds": {
+                                    "type": "integer",
+                                    "maximum": 9007199254740991,
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": ["cooldownSeconds"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "failover": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string",
+                                "enum": ["once"]
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "propertyNames": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "auth",
+                            "quota",
+                            "rate-limit",
+                            "overloaded",
+                            "unreachable",
+                            "other"
+                          ]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "match": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "minItems": 1
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "connection": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": ["refused"]
+                              },
+                              "minItems": 1
+                            }
+                          },
+                          "additionalProperties": false,
+                          "minProperties": 1
+                        },
+                        "down": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["none", "untilRecovered"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "cooldownSeconds": {
+                                  "type": "integer",
+                                  "maximum": 9007199254740991,
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": ["cooldownSeconds"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "failover": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "string",
+                              "enum": ["once"]
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["match", "down", "failover"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["location", "baseURL", "families"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "adapters": {
+          "type": "object",
+          "properties": {
+            "opencode": {
+              "type": "object",
+              "properties": {
+                "enable": {
+                  "type": "boolean"
+                },
+                "providers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "efforts": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "none": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "low": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "medium": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "high": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "max": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "alias": {
+                  "type": "object",
+                  "properties": {
+                    "hosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "decisionLog": {
+                  "type": "object",
+                  "properties": {
+                    "enable": {
+                      "type": "boolean"
+                    },
+                    "promptText": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": ["enable"],
+              "additionalProperties": false
+            }
+          },
+          "allOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          ]
+        }
+      },
+      "required": ["backends"],
+      "additionalProperties": false,
+      "$defs": {}
     },
     "agentDetection": {
       "order": ["--output", "--json/--no-json", "environment markers", "stdout is a TTY"],

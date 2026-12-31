@@ -14,8 +14,8 @@ import {
   selectForBand,
   toRoute,
 } from "@model-match/core";
-import { agentNames, OpenCodeConfig } from "@model-match/opencode";
-import { Data, Effect, Schema } from "effect";
+import { agentNames, aliasHostOrder, OpenCodeConfig } from "@model-match/opencode";
+import { Data, Effect, Option, Schema } from "effect";
 import { listModels, readModels } from "./catalog.ts";
 import {
   type BackendsData,
@@ -29,7 +29,7 @@ import {
   type Warning,
 } from "./envelope.ts";
 
-const adapters = { opencode: OpenCodeConfig };
+export const adapters = { opencode: OpenCodeConfig };
 
 export const cliError = (code: ErrorCode, message: string, hint: string): CliError => ({
   code,
@@ -95,9 +95,10 @@ const loadCatalog = Effect.fnUntraced(function* (modelsFile: string | undefined)
   const opencode =
     config.adapters.opencode ?? Schema.decodeUnknownSync(OpenCodeConfig)({ enable: true });
   const names = agentNames(opencode);
-  const listed = yield* Effect.tryPromise(() =>
-    modelsFile === undefined ? listModels() : readModels(modelsFile),
-  ).pipe(Effect.result);
+  const listed = yield* Effect.tryPromise({
+    try: () => (modelsFile === undefined ? listModels() : readModels(modelsFile)),
+    catch: (error) => (error as Error).message,
+  }).pipe(Effect.result);
   if (listed._tag === "Failure" && modelsFile !== undefined) {
     const message = `Cannot read the model list ${modelsFile}`;
     return yield* new Failure({
@@ -105,14 +106,32 @@ const loadCatalog = Effect.fnUntraced(function* (modelsFile: string | undefined)
     });
   }
   const available = listed._tag === "Success";
+  if (!available) process.stderr.write(`${listed.failure}\n`);
+  const models = available ? listed.success : [];
+  // The Router alias is the one `auto` of the Alias host, chosen as the plugin chooses it. The
+  // plugin adds none unless it is enabled, and every other `auto` is a real model.
+  const real = models.filter(({ id }) => id !== "auto");
+  const aliasHost = config.adapters.opencode?.enable
+    ? aliasHostOrder(opencode, config.backends).find((backend) =>
+        Option.isSome(
+          backingModel(
+            backend,
+            { models: real, providerFor: names.providerFor },
+            config.routing,
+            {},
+          ),
+        ),
+      )
+    : undefined;
+  const aliasProvider = aliasHost && names.providerFor(aliasHost.name);
   const catalog: AgentCatalog = {
-    models: available ? listed.success : [],
+    models: models.filter(({ providerID, id }) => id !== "auto" || providerID !== aliasProvider),
     providerFor: names.providerFor,
   };
   const unavailable: Warning = {
     code: "catalog-unavailable",
-    message: "`opencode models` failed, so no Family has a Candidate",
-    hint: "Check that opencode is on the PATH and can list its models, or use --models",
+    message: "`opencode models --standalone` failed, so no Family has a Candidate",
+    hint: "See stderr for why, or give a list with --models",
   };
   return {
     config,
@@ -235,6 +254,11 @@ export const backends = Effect.fnUntraced(function* (options: { models: string |
 });
 
 export const configValidate = Effect.fnUntraced(function* (options: { file: string | undefined }) {
+  // An empty path would be read as "no path", and report the usual config as the one asked for.
+  if (options.file === "") {
+    const error = cliError("usage", "--file needs a path", "Give --file the config to check");
+    return yield* new Failure({ errors: [error] });
+  }
   const { path, warnings } = yield* load(options.file);
   return { data: { path, valid: true }, errors: [], warnings } satisfies Outcome;
 });
