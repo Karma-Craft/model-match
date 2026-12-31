@@ -82,7 +82,9 @@ python3 tools/outcome_join.py [--log PATH] [--db PATH]... [--since ISO] [--json]
 python3 tools/outcome_join.py --backward [--db PATH]...
 ```
 
-It opens the database read-only and, by default, queries a temporary snapshot. Its signals mean something went wrong in a session, not that the model choice was wrong. It still reads the schema 1 log of the in-tree router that model-match replaces: its default `--log` is `$XDG_STATE_HOME/model-router/decisions.jsonl`, or `MODEL_ROUTER_DECISION_LOG`.
+It opens the database read-only and, by default, queries a temporary snapshot. Its signals mean something went wrong in a session, not that the model choice was wrong.
+
+Its default `--log` is the plugin's [decision log](../README.md#decision-log): `$XDG_STATE_HOME/model-match/decisions.jsonl`, or `MODELMATCH_DECISION_LOG`. It reads both schema 2 and the schema 1 log of the in-tree router that model-match replaces, whose Failure kinds it renames. Name that older log with `--log`. `--backward` still reads only switches of the in-tree router's `claude-agent` alias, to a Haiku, Sonnet or Opus.
 
 ## Tests
 

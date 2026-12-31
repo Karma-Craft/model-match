@@ -1,10 +1,25 @@
-import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore, Stream } from "effect";
+import {
+  Array as Arr,
+  Clock,
+  Context,
+  Effect,
+  Layer,
+  Option,
+  RcMap,
+  Semaphore,
+  Stream,
+} from "effect";
 import type { Band } from "../domain/band.ts";
 import type { Deliverable } from "../domain/deliverable.ts";
 import type { Outage } from "../domain/health.ts";
 import { type ModelRef, modelRef, type Route } from "../domain/model.ts";
-import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
-import { Classifier, type ClassifierError } from "../ports/classifier.ts";
+import {
+  type DecisionReport,
+  type FallbackCause,
+  type QuestionReading,
+  RouteDecision,
+} from "../domain/route-decision.ts";
+import { type Answer, Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError, type HostEvent } from "../ports/host.ts";
 import { Admission } from "./admission.ts";
 import { Health } from "./health.ts";
@@ -115,10 +130,32 @@ const make = Effect.gen(function* () {
     );
   };
 
+  /** Notes what a question came to: its answer, or only the time it took to fail. */
+  const noted = <A, E>(
+    questions: QuestionReading[],
+    question: QuestionReading["question"],
+    ask: Effect.Effect<A, E>,
+    answerOf: (result: A) => Answer<unknown>,
+  ) =>
+    Effect.gen(function* () {
+      const started = yield* Clock.currentTimeMillis;
+      const result = yield* ask.pipe(
+        Effect.tapError(() =>
+          Effect.map(Clock.currentTimeMillis, (now) => {
+            questions.push({ question, ms: now - started });
+          }),
+        ),
+      );
+      const { choice: _choice, ...answer } = answerOf(result);
+      questions.push({ question, ...answer });
+      return result;
+    });
+
   const decide = Effect.fnUntraced(function* (
     sessionID: string,
     promptText: string,
     choice: AliasChoice,
+    questions: QuestionReading[],
   ) {
     if (yield* host.hasUserHistory(sessionID)) {
       return { decision: RouteDecision.Skipped({ cause: "UserHistory" }) } as Decided;
@@ -144,7 +181,8 @@ const make = Effect.gen(function* () {
     const routed = (pick: (pool: RoutablePool) => Route) => divert(all, healthy, down, pick);
     // Any Band gives the same Route here.
     if (selection.isSettled(all, choice)) return routed(picker("ordinary"));
-    return yield* classifier.classify(promptText).pipe(
+    const asked = noted(questions, "difficulty", classifier.classify(promptText), (it) => it.band);
+    return yield* asked.pipe(
       Effect.matchEffect({
         onFailure: (error) => classifierFallback(choice, error),
         onSuccess: ({ band, deliverable }) => {
@@ -153,7 +191,7 @@ const make = Effect.gen(function* () {
           const forDocument = picker(band.choice, "document");
           // The second question is only worth its time if the answer can change the Route.
           if (sameModel(forBand(all), forDocument(all))) return Effect.succeed(routed(forBand));
-          return deliverable.pipe(
+          return noted(questions, "deliverable", deliverable, (answer) => answer).pipe(
             Effect.map((answer) => (answer.choice === "document" ? forDocument : forBand)),
             // The Band was answered, so its pick stands.
             Effect.catch((error) => Effect.as(logError(error), forBand)),
@@ -227,7 +265,11 @@ const make = Effect.gen(function* () {
     state.moves = moves;
   });
 
-  const routeLocked = Effect.fnUntraced(function* (sessionID: string, promptText: string) {
+  const routeLocked = Effect.fnUntraced(function* (
+    sessionID: string,
+    promptText: string,
+    decided?: (report: DecisionReport) => Effect.Effect<void>,
+  ) {
     const earlier = sessions.get(sessionID);
     if (earlier) {
       yield* reroute(sessionID, earlier);
@@ -236,7 +278,15 @@ const make = Effect.gen(function* () {
     const choice = yield* aliasChoice(sessionID);
     // On any other model the session is not ours.
     if (Option.isNone(choice)) return Option.none<RouteDecision>();
-    const made = yield* decide(sessionID, promptText, choice.value);
+    const questions: QuestionReading[] = [];
+    const started = yield* Clock.currentTimeMillis;
+    const made = yield* decide(sessionID, promptText, choice.value, questions);
+    if (decided) {
+      const ms = (yield* Clock.currentTimeMillis) - started;
+      yield* decided({ decision: made.decision, questions, ms }).pipe(
+        Effect.catchCause((cause) => Effect.logWarning(cause)),
+      );
+    }
     const state = stateOf(made);
     sessions.set(sessionID, state);
     const route = currentRoute(state);
@@ -252,8 +302,12 @@ const make = Effect.gen(function* () {
     return Option.some(made.decision);
   });
 
-  const route = Effect.fn("Router.route")((sessionID: string, promptText: string) =>
-    locked(sessionID, routeLocked(sessionID, promptText)),
+  const route = Effect.fn("Router.route")(
+    (
+      sessionID: string,
+      promptText: string,
+      decided?: (report: DecisionReport) => Effect.Effect<void>,
+    ) => locked(sessionID, routeLocked(sessionID, promptText, decided)),
   );
 
   /** Moves the session off the Backend that failed it, if its kind asks for that. */
@@ -339,10 +393,13 @@ export class Router extends Context.Service<
      *
      * Returns the decision this prompt made: none if the session already had one, or runs on a
      * model the user picked.
+     *
+     * `decided` is told of that decision before it is applied, and the prompt waits for it.
      */
     readonly route: (
       sessionID: string,
       promptText: string,
+      decided?: (report: DecisionReport) => Effect.Effect<void>,
     ) => Effect.Effect<Option.Option<RouteDecision>, HostError>;
   }
 >()("@model-match/core/Router") {

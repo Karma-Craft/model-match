@@ -115,8 +115,10 @@ const services = Layer.mergeAll(
   }),
 );
 const unread = Layer.succeed(Resources, { read: Effect.succeed({}) });
+const reports = [];
+const decided = (report) => Effect.sync(() => reports.push(report));
 const decision = await Effect.runPromise(
-  Router.use((router) => router.route("s", "fix the typo")).pipe(
+  Router.use((router) => router.route("s", "fix the typo", decided)).pipe(
     Effect.provide(
       Router.layer.pipe(
         Layer.provide(Health.layer([])),
@@ -128,6 +130,10 @@ const decision = await Effect.runPromise(
 );
 assert.deepEqual(Option.getOrThrow(decision), RouteDecision.Routed({ chosen }));
 assert.deepEqual(model, { providerID: "claude-agent", id: "claude-haiku-4-5" });
+assert.deepEqual(
+  reports.map(({ questions }) => questions.map(({ question, index }) => [question, index])),
+  [[["difficulty", 0]]],
+);
 
 // A failed request, to its kind, its Down and a Failover target.
 const unreachable = classifyFailure(failureKindsOf(), { connection: "refused" });

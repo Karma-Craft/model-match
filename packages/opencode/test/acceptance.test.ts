@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { reply, send } from "../../core/test/fake-classifier.ts";
 import { binary, startOpenCode } from "./opencode.ts";
 
@@ -86,5 +88,37 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     const second = await opencode.prompt(session, "The second prompt");
     expect(second).toMatchObject([{ model: "claude-haiku-4-5", effort: "low" }]);
     expect(opencode.classifier.requests).toHaveLength(1);
+  }, 60_000);
+
+  test("7. the decision log is written", async () => {
+    const opencode = await startOpenCode();
+    await opencode.prompt(await opencode.session(alias), "Fix the typo in the README");
+    opencode.classifier.respond = send(reply({ choice: "o9" }));
+    await opencode.prompt(await opencode.session(alias), "Fix another typo");
+    // Its state directory is the test's own.
+    const log = await readFile(join(opencode.root, "state/model-match/decisions.jsonl"), "utf8");
+    expect(log).not.toContain("typo");
+    const [first, second, ...rest] = log
+      .trimEnd()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(rest).toEqual([]);
+    expect(first).toMatchObject({
+      schema: 2,
+      classifier: { name: "vllm-sr/d3.1-nano" },
+      prompt: { fingerprint: expect.stringMatching(/^sha256:[0-9a-f]{32}$/) },
+      questions: [
+        {
+          question: "difficulty",
+          index: 0,
+          percentages: [0.8, 0.1, 0.1],
+          confidence: 0.8,
+          ms: expect.any(Number),
+        },
+      ],
+      why: "Routed",
+      chosen: { providerID: "claude-agent", id: "claude-haiku-4-5", variant: "low" },
+    });
+    expect(second).toMatchObject({ why: "Fallback", cause: "ClassifierInvalidAnswer" });
   }, 60_000);
 });
