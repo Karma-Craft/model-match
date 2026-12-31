@@ -292,14 +292,26 @@ export const startOpenCode = async (
     api(`/api/session/${sessionID}/context`);
   const idles = async (sessionID: string) =>
     (await messages(sessionID)).filter(({ type }) => type === "idle").length;
-  /** Sends the session something, and waits until the agent is done with it. */
+  /** How many turns of the session the event stream has ended so far. */
+  const ended = (sessionID: string) =>
+    events.filter(
+      ({ type, data }) =>
+        /^session\.execution\.(succeeded|failed|interrupted)$/.test(type) &&
+        (data as { sessionID: string }).sessionID === sessionID,
+    ).length;
+  /**
+   * Sends the session something, and waits until the agent is done with it and the event stream has
+   * said so. Every event from before then has arrived too.
+   */
   const turn = async (sessionID: string, path: string, body: object) => {
     const before = await idles(sessionID);
     const sent = cloud.requests.length;
+    const streamed = ended(sessionID);
     await api(`/api/session/${sessionID}/${path}`, body);
     await poll(
       `the answer to ${JSON.stringify(body)}`,
-      async () => ((await idles(sessionID)) > before ? true : undefined),
+      async () =>
+        (await idles(sessionID)) > before && ended(sessionID) > streamed ? true : undefined,
       readLog,
     );
     return cloud.requests.slice(sent);
