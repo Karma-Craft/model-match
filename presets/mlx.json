@@ -4,7 +4,7 @@
   "families": {
     "qwen": {
       "tier": 3,
-      "match": "(?:[^/]+/)?Qwen4-35B-A3B.*",
+      "match": "(?:[^/]+/)?Qwen4-35B-A3B(?:-MLX)?-4bit(?:-text)?",
       "requires": { "unified": 35 }
     }
   }

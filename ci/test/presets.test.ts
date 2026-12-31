@@ -91,6 +91,18 @@ test.each(["README.md", "packages/opencode/README.md"])(
   },
 );
 
+test("the mlx Preset takes the 4-bit release over a larger quantization", async () => {
+  for (const id of [
+    "mlx-community/Qwen4-35B-A3B-4bit",
+    "mlx-community/Qwen4-35B-A3B-4bit-text",
+    "lmstudio-community/Qwen4-35B-A3B-MLX-4bit",
+    "unsloth/Qwen4-35B-A3B-MLX-4bit",
+  ]) {
+    const ids = [id, id.replace("4bit", "8bit")];
+    expect(await newest("mlx", await preset("mlx"), ids)).toEqual({ qwen: id });
+  }
+});
+
 describe.each([
   ["mlx-lm", "mlx"],
   ["unsloth-studio", "unsloth"],
