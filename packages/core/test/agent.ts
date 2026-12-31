@@ -31,6 +31,12 @@ export const sonnet: Route = {
 };
 export const ownModel: ModelRef = { providerID: "openai", id: "gpt-6" };
 
+/** What the Classifier says of a routine task. The Router does not ask for the Deliverable. */
+export const routine: Classification = {
+  band: { choice: "routine", index: 0, ms: 1 },
+  deliverable: Effect.die(new Error("the Deliverable was asked")),
+};
+
 const family: Family = {
   name: "haiku",
   tier: 2,
@@ -51,7 +57,7 @@ export class Agent {
   readonly classified: string[] = [];
   readonly selections: SelectionRequest[] = [];
   readonly switches: { sessionID: string; ref: ModelRef }[] = [];
-  classify: Effect.Effect<Classification, ClassifierError> = Effect.succeed({ band: "routine" });
+  classify: Effect.Effect<Classification, ClassifierError> = Effect.succeed(routine);
   pool: readonly Candidate[] = [candidate];
   backing: Route | undefined = sonnet;
   switchFails = false;

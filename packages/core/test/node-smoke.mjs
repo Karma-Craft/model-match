@@ -2,6 +2,7 @@
 // Add a call here for each export the core gains.
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
@@ -15,7 +16,9 @@ import {
   ConfigNotFound,
   ConfigParseError,
   ConfigUnreadable,
+  classifierClient,
   configFile,
+  cutPrompt,
   defaultTo,
   Effort,
   effortScale,
@@ -61,7 +64,9 @@ const services = Layer.mergeAll(
     probe: () => Effect.succeed({ ok: true }),
     report: Stream.empty,
   }),
-  Layer.succeed(Classifier, { classify: () => Effect.succeed({ band: "routine" }) }),
+  Layer.succeed(Classifier, {
+    classify: () => Effect.succeed({ band: { choice: "routine", index: 0, ms: 1 } }),
+  }),
   Layer.succeed(Selection, { pool: Effect.succeed([{}]), select: () => chosen }),
   Layer.succeed(RouterAlias, {
     read: (ref) => (ref.id === "auto" ? Option.some({}) : Option.none()),
@@ -75,6 +80,61 @@ const decision = await Effect.runPromise(
 );
 assert.deepEqual(Option.getOrThrow(decision), RouteDecision.Routed({ chosen }));
 assert.deepEqual(model, { providerID: "claude-agent", id: "claude-haiku-4-5" });
+
+// The Classifier client, with each way a request can end.
+assert.equal(cutPrompt("🔥".repeat(1001)), `${"🔥".repeat(600)}\n…\n${"🔥".repeat(400)}`);
+let respond;
+const server = createServer((_request, response) => respond(response));
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+try {
+  const classify = (key = "test-key") =>
+    Classifier.use((classifier) => classifier.classify("fix the typo")).pipe(
+      Effect.provide(
+        classifierClient(
+          {
+            url: `http://127.0.0.1:${server.address().port}`,
+            model: "m",
+            key: { env: "KEY" },
+            budgetMs: 1000,
+          },
+          { KEY: key },
+        ),
+      ),
+    );
+  const route = { type: "choice", choice: "o3", probabilities: { o3: 1, o2: 0, o1: 0 } };
+  respond = (response) => response.end(JSON.stringify({ model: "m", answers: { route } }));
+  const { band, deliverable } = await Effect.runPromise(classify());
+  assert.equal(band.choice, "hard");
+  assert.deepEqual(band.shares, [0, 0, 1]);
+  assert.equal((await Effect.runPromise(deliverable)).choice, "document");
+
+  const failure = async (next, key) => {
+    respond = next;
+    return Effect.runPromise(Effect.flip(classify(key)));
+  };
+  for (const [next, tag] of [
+    [(response) => response.writeHead(503).end(), "ClassifierUnavailable"],
+    [(response) => response.destroy(), "ClassifierUnavailable"],
+    [
+      (response) => {
+        response.writeHead(200, { "Content-Length": "9" });
+        response.write("{", () => response.destroy());
+      },
+      "ClassifierUnavailable",
+    ],
+    [(response) => response.end(" ".repeat(1_048_577)), "ClassifierUnavailable"],
+    [(response) => response.end("text"), "ClassifierInvalidAnswer"],
+    [() => {}, "ClassifierTimeout"],
+  ]) {
+    assert.equal((await failure(next))._tag, tag);
+  }
+  const unsendable = await failure(() => {}, "one\ntwo");
+  assert.equal(unsendable._tag, "ClassifierUnavailable");
+  assert.ok(!`${unsendable.stack}`.includes("two"));
+} finally {
+  server.close();
+  server.closeAllConnections();
+}
 
 // The config schemas, and the loader with each of its errors.
 const decode = (schema, value) => Schema.decodeUnknownSync(schema)(value);

@@ -49,7 +49,9 @@ const make = Effect.gen(function* () {
         onFailure: (error) => fallback(choice, error._tag),
         onSuccess: ({ band }) =>
           Effect.sync(() =>
-            RouteDecision.Routed({ chosen: selection.select(pool, { band, ...choice }) }),
+            RouteDecision.Routed({
+              chosen: selection.select(pool, { band: band.choice, ...choice }),
+            }),
           ),
       }),
     );

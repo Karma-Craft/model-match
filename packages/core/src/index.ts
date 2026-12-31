@@ -1,6 +1,7 @@
 export * from "./domain/backend.ts";
 export * from "./domain/band.ts";
 export * from "./domain/config.ts";
+export * from "./domain/deliverable.ts";
 export * from "./domain/effort.ts";
 export * from "./domain/model.ts";
 export * from "./domain/prompt-cut.ts";
@@ -10,6 +11,7 @@ export * from "./domain/tier.ts";
 export * from "./ports/classifier.ts";
 export * from "./ports/clock.ts";
 export * from "./ports/host.ts";
+export * from "./services/classifier-client.ts";
 export * from "./services/config-loader.ts";
 export * from "./services/router.ts";
 export * from "./services/router-alias.ts";

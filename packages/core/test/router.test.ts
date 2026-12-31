@@ -8,7 +8,7 @@ import {
   type Router,
 } from "../src/index.ts";
 import { Deferred, Effect, Fiber } from "effect";
-import { Agent, alias, haiku, ownModel, sonnet } from "./agent.ts";
+import { Agent, alias, haiku, ownModel, routine, sonnet } from "./agent.ts";
 
 describe("a first prompt on the Router alias", () => {
   test("is classified, and pins the session to the selected Route", async () => {
@@ -203,7 +203,7 @@ describe("while a session is being classified", () => {
         const answer = yield* Deferred.make<void>();
         agent.classify = Deferred.succeed(asked, undefined).pipe(
           Effect.andThen(Deferred.await(answer)),
-          Effect.as({ band: "routine" as const }),
+          Effect.as(routine),
         );
         const first = yield* Effect.forkChild(agent.prompt("s", "first"));
         yield* Deferred.await(asked);
