@@ -42,9 +42,16 @@ const answer = (model: string, text: string) =>
     event("message_stop", {}),
   ].join("");
 
+const refusal = JSON.stringify({
+  type: "error",
+  error: { type: "authentication_error", message: "OAuth token has expired" },
+});
+
 /** A cloud provider on a free loopback port, stopped when the test that asked for it ends. */
 export const startCloud = async () => {
   const requests: CloudRequest[] = [];
+  /** The models whose requests are refused, each with the HTTP status to refuse it with. */
+  const rejected = new Map<string, number>();
   const server = createServer((incoming, response) => {
     const chunks: Buffer[] = [];
     incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -52,6 +59,12 @@ export const startCloud = async () => {
       const text = `${Buffer.concat(chunks)}`;
       const { model, output_config } = JSON.parse(text);
       requests.push({ model, text, ...(output_config && { effort: output_config.effort }) });
+      const status = rejected.get(model);
+      if (status !== undefined) {
+        response.writeHead(status, { "Content-Type": "application/json" });
+        response.end(refusal);
+        return;
+      }
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.end(answer(model, reply(text)));
     });
@@ -61,5 +74,6 @@ export const startCloud = async () => {
     server.close();
     server.closeAllConnections();
   });
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, requests };
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}/v1`, requests, rejected };
 };

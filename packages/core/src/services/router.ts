@@ -1,35 +1,78 @@
-import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore, Stream } from "effect";
 import type { Band } from "../domain/band.ts";
 import type { Deliverable } from "../domain/deliverable.ts";
+import type { Outage } from "../domain/health.ts";
 import { type ModelRef, modelRef, type Route } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
 import { Classifier, type ClassifierError } from "../ports/classifier.ts";
-import { Host, type HostError } from "../ports/host.ts";
+import { Host, type HostError, type HostEvent } from "../ports/host.ts";
+import { Health } from "./health.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
-import { Selection } from "./selection.ts";
-import { SessionDecisions } from "./session-decisions.ts";
+import { type Pool, type RoutablePool, Selection } from "./selection.ts";
+import { currentRoute, type SessionState, SessionStates } from "./session-states.ts";
+
+type FailedRequest = Extract<HostEvent, { type: "request.failed" }>;
 
 const sameModel = (a: ModelRef, b: ModelRef) =>
   a.providerID === b.providerID && a.id === b.id && a.variant === b.variant;
+
+/** A decision, with the outage that it was diverted from. */
+interface Decided {
+  readonly decision: RouteDecision;
+  readonly outage?: Outage;
+}
 
 const make = Effect.gen(function* () {
   const host = yield* Host;
   const classifier = yield* Classifier;
   const selection = yield* Selection;
   const alias = yield* RouterAlias;
-  const decisions = new SessionDecisions();
-  // One lock per session with a prompt in progress, so concurrent first prompts share one decision.
+  const health = yield* Health;
+  const sessions = new SessionStates();
+  // One lock per session with work in progress, so concurrent first prompts share one decision.
   const locks = yield* RcMap.make({ lookup: (_sessionID: string) => Semaphore.make(1) });
+
+  const locked = <A, E>(sessionID: string, effect: Effect.Effect<A, E>) =>
+    Effect.scoped(
+      Effect.flatMap(RcMap.get(locks, sessionID), (lock) => Semaphore.withPermit(lock, effect)),
+    ).pipe(Effect.annotateLogs("sessionID", sessionID));
 
   /** The user's choice of the Router alias, or none if the session runs on any other model. */
   const aliasChoice = (sessionID: string) =>
     Effect.map(host.effectiveModel(sessionID), Option.flatMap(alias.read));
 
+  /** The outages of the pool's Backends that are Down, by Backend name. */
+  const downIn = Effect.fnUntraced(function* ({ band, prose }: Pool) {
+    const names = new Set([...band, ...prose].map(({ backend }) => backend.name));
+    const outages = yield* Effect.forEach(names, (name) =>
+      Effect.map(
+        health.outageOf(name),
+        Option.map((outage) => [name, outage] as const),
+      ),
+    );
+    return new Map(Arr.getSomes(outages));
+  });
+
+  /** One Notice for each move, which states any change of Tier. */
+  const notifyMove = (title: string, why: string, from: Route, to: Route) => {
+    const name = ({ backend, id }: Route) => `${backend}/${id}`;
+    const before = Option.getOrUndefined(selection.tierOf(from));
+    const after = Option.getOrUndefined(selection.tierOf(to));
+    const tier = before === after ? "" : `, Tier ${before} → ${after}`;
+    return host.notify({
+      level: "warning",
+      title: `Model Match ${title}`,
+      message: `${why}: moved from ${name(from)} to ${name(to)}${tier}.`,
+    });
+  };
+
   const fallback = Effect.fnUntraced(function* (choice: AliasChoice, cause: FallbackCause) {
     const backing = yield* alias.backingModel(choice);
     return Option.match(backing, {
-      onNone: (): RouteDecision => RouteDecision.Skipped({ cause: "NoFallbackModel" }),
-      onSome: (chosen) => RouteDecision.Fallback({ chosen, cause }),
+      onNone: (): Decided => ({
+        decision: RouteDecision.Skipped({ cause: "NoFallbackModel" }),
+      }),
+      onSome: (chosen): Decided => ({ decision: RouteDecision.Fallback({ chosen, cause }) }),
     });
   });
 
@@ -40,36 +83,69 @@ const make = Effect.gen(function* () {
   const classifierFallback = (choice: AliasChoice, error: ClassifierError) =>
     Effect.andThen(logError(error), fallback(choice, error._tag));
 
+  /**
+   * Picks with the Down Backends in the pool, and diverts from a pick that is Down. The healthy
+   * pool decides only when there is nowhere to divert to.
+   */
+  const divert = (
+    pool: RoutablePool,
+    healthy: RoutablePool,
+    down: ReadonlyMap<string, Outage>,
+    pick: (pool: RoutablePool) => Route,
+  ): Decided => {
+    const from = pick(pool);
+    const outage = down.get(from.backend);
+    if (!outage) return { decision: RouteDecision.Routed({ chosen: from }) };
+    return Option.match(
+      selection.failover(pool, from, ({ backend }) => !down.has(backend.name)),
+      {
+        onNone: () => ({ decision: RouteDecision.Routed({ chosen: pick(healthy) }) }),
+        onSome: (chosen) => ({
+          decision: RouteDecision.Diverted({ chosen, from, cause: outage.kind }),
+          outage,
+        }),
+      },
+    );
+  };
+
   const decide = Effect.fnUntraced(function* (
     sessionID: string,
     promptText: string,
     choice: AliasChoice,
   ) {
     if (yield* host.hasUserHistory(sessionID)) {
-      return RouteDecision.Skipped({ cause: "UserHistory" });
+      return { decision: RouteDecision.Skipped({ cause: "UserHistory" }) } as Decided;
     }
     // There is nothing to classify, and the session still needs a Route.
     if (promptText.trim() === "") return yield* fallback(choice, "NoText");
     const pool = yield* selection.pool;
-    const { band: candidates, prose } = pool;
-    if (!Arr.isReadonlyArrayNonEmpty(candidates)) return yield* fallback(choice, "NoCandidates");
-    const pick = (band: Band, deliverable?: Deliverable) =>
-      selection.select(
-        { band: candidates, prose },
-        { band, ...choice, ...(deliverable === undefined ? {} : { deliverable }) },
-      );
-    const routed = (chosen: Route) => RouteDecision.Routed({ chosen });
+    const down = yield* downIn(pool);
+    const up = ({ backend }: { readonly backend: { readonly name: string } }) =>
+      !down.has(backend.name);
+    const healthyBand = pool.band.filter(up);
+    if (!Arr.isReadonlyArrayNonEmpty(pool.band) || !Arr.isReadonlyArrayNonEmpty(healthyBand)) {
+      return yield* fallback(choice, "NoCandidates");
+    }
+    const all: RoutablePool = { band: pool.band, prose: pool.prose };
+    const healthy: RoutablePool = { band: healthyBand, prose: pool.prose.filter(up) };
+    const picker = (band: Band, deliverable?: Deliverable) => (from: RoutablePool) =>
+      selection.select(from, {
+        band,
+        ...choice,
+        ...(deliverable === undefined ? {} : { deliverable }),
+      });
+    const routed = (pick: (pool: RoutablePool) => Route) => divert(all, healthy, down, pick);
     // Any Band gives the same Route here.
-    if (selection.isSettled(pool, choice)) return routed(pick("ordinary"));
+    if (selection.isSettled(all, choice)) return routed(picker("ordinary"));
     return yield* classifier.classify(promptText).pipe(
       Effect.matchEffect({
         onFailure: (error) => classifierFallback(choice, error),
         onSuccess: ({ band, deliverable }) => {
-          const forBand = pick(band.choice);
-          if (prose.length === 0) return Effect.succeed(routed(forBand));
-          const forDocument = pick(band.choice, "document");
+          const forBand = picker(band.choice);
+          if (all.prose.length === 0) return Effect.succeed(routed(forBand));
+          const forDocument = picker(band.choice, "document");
           // The second question is only worth its time if the answer can change the Route.
-          if (sameModel(forBand, forDocument)) return Effect.succeed(routed(forBand));
+          if (sameModel(forBand(all), forDocument(all))) return Effect.succeed(routed(forBand));
           return deliverable.pipe(
             Effect.map((answer) => (answer.choice === "document" ? forDocument : forBand)),
             // The Band was answered, so its pick stands.
@@ -81,45 +157,164 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const routeLocked = Effect.fnUntraced(function* (sessionID: string, promptText: string) {
-    const choice = yield* aliasChoice(sessionID);
-    const earlier = decisions.get(sessionID);
-    // On its Route there is nothing to do, and on any other model the session is not ours.
-    if (Option.isNone(choice)) return Option.none<RouteDecision>();
-    const made = earlier ?? (yield* decide(sessionID, promptText, choice.value));
-    const { explicitEffort } = choice.value;
-    // An Effort chosen when the alias is picked again applies to the pinned model.
-    const decision =
-      earlier && made._tag !== "Skipped" && explicitEffort !== undefined
-        ? { ...made, chosen: selection.withEffort(made.chosen, explicitEffort) }
-        : made;
-    decisions.set(sessionID, decision);
-    // The user may have picked another model while the Classifier was answering. That choice wins.
-    if (decision._tag !== "Skipped" && Option.isSome(yield* aliasChoice(sessionID))) {
-      yield* host.switchModel(sessionID, modelRef(decision.chosen));
+  /** The session's state from its first decision. A Divert is a Failover made before any request. */
+  const stateOf = ({ decision, outage }: Decided): SessionState => {
+    if (decision._tag === "Skipped") return { moves: [], failedOver: false };
+    if (decision._tag !== "Diverted" || !outage) {
+      return { route: decision.chosen, moves: [], failedOver: false };
     }
-    return earlier ? Option.none<RouteDecision>() : Option.some(decision);
+    const { from, chosen } = decision;
+    return {
+      route: from,
+      moves: [{ to: chosen, backend: from.backend, outage }],
+      failedOver: true,
+    };
+  };
+
+  /**
+   * Starts a turn: undoes the moves that were only for the last one, and those from a Backend that
+   * has Recovered, with every move made after one of them.
+   */
+  const startTurn = Effect.fnUntraced(function* (state: SessionState) {
+    const released = yield* Effect.forEach(state.moves, ({ backend, outage }) =>
+      Effect.map(
+        health.outageOf(backend),
+        (now) => !outage || Option.getOrUndefined(now) !== outage,
+      ),
+    );
+    const first = released.indexOf(true);
+    if (first >= 0) state.moves = state.moves.slice(0, first);
+    state.failedOver = false;
   });
 
-  const route = Effect.fn("Router.route")(
-    function* (sessionID: string, promptText: string) {
-      const lock = yield* RcMap.get(locks, sessionID);
-      return yield* Semaphore.withPermit(lock, routeLocked(sessionID, promptText));
-    },
-    Effect.scoped,
-    (effect, sessionID) => Effect.annotateLogs(effect, "sessionID", sessionID),
+  /** Pins the session, unless the user has picked a model other than the one it was on. */
+  const switchTo = (sessionID: string, route: Route) =>
+    host.switchModel(sessionID, modelRef(route));
+
+  /** A later prompt of a session that has a Route already. */
+  const reroute = Effect.fnUntraced(function* (sessionID: string, state: SessionState) {
+    const model = yield* host.effectiveModel(sessionID);
+    const choice = Option.flatMap(model, alias.read);
+    const before = currentRoute(state);
+    if (!state.route || !before) return;
+    // Its Route after a move is as much ours as the Route itself. Any other model is the user's.
+    const moved = Option.isSome(model) && sameModel(model.value, modelRef(before));
+    if (Option.isNone(choice) && !moved) {
+      state.moves = [];
+      state.failedOver = false;
+      return;
+    }
+    yield* startTurn(state);
+    const effort = Option.getOrUndefined(choice)?.explicitEffort;
+    // An Effort chosen when the alias is picked again applies to the pinned model.
+    if (effort !== undefined) {
+      state.route = selection.withEffort(state.route, effort);
+      state.moves = state.moves.map((move) => ({
+        ...move,
+        to: selection.withEffort(move.to, effort),
+      }));
+    }
+    const after = currentRoute(state) ?? state.route;
+    if (Option.isSome(choice) || !sameModel(before, after)) yield* switchTo(sessionID, after);
+  });
+
+  const routeLocked = Effect.fnUntraced(function* (sessionID: string, promptText: string) {
+    const earlier = sessions.get(sessionID);
+    if (earlier) {
+      yield* reroute(sessionID, earlier);
+      return Option.none<RouteDecision>();
+    }
+    const choice = yield* aliasChoice(sessionID);
+    // On any other model the session is not ours.
+    if (Option.isNone(choice)) return Option.none<RouteDecision>();
+    const made = yield* decide(sessionID, promptText, choice.value);
+    const state = stateOf(made);
+    sessions.set(sessionID, state);
+    const route = currentRoute(state);
+    // The user may have picked another model while the Classifier was answering. That choice wins.
+    if (route && Option.isSome(yield* aliasChoice(sessionID))) {
+      yield* switchTo(sessionID, route);
+      const { decision } = made;
+      if (decision._tag === "Diverted") {
+        const why = `Backend ${decision.from.backend} is Down (${decision.cause})`;
+        yield* notifyMove("Divert", why, decision.from, decision.chosen);
+      }
+    }
+    return Option.some(made.decision);
+  });
+
+  const route = Effect.fn("Router.route")((sessionID: string, promptText: string) =>
+    locked(sessionID, routeLocked(sessionID, promptText)),
   );
+
+  /** Moves the session off the Backend that failed it, if its kind asks for that. */
+  const failover = Effect.fnUntraced(function* ({
+    sessionID,
+    backend,
+    model,
+    ...failure
+  }: FailedRequest) {
+    const classified = yield* health.failed(backend, failure);
+    if (Option.isNone(classified) || classified.value.failover === false) return false;
+    const { kind, failover, outage } = classified.value;
+    const state = sessions.get(sessionID);
+    if (!state?.route || state.failedOver) return false;
+    const from = currentRoute(state) ?? state.route;
+    // A request of another model, such as for a compaction, says nothing about the session's.
+    if (from.backend !== backend || from.id !== model) return false;
+    const effective = yield* host.effectiveModel(sessionID);
+    if (Option.isNone(effective) || !sameModel(effective.value, modelRef(from))) return false;
+    const pool = yield* selection.pool;
+    const down = yield* downIn(pool);
+    // The target is measured from the pinned Route, so that moves never add up to a Tier drift.
+    const target = selection.failover(
+      pool,
+      state.route,
+      (candidate) => candidate.backend.name !== backend && !down.has(candidate.backend.name),
+    );
+    if (Option.isNone(target)) return false;
+    const to = target.value;
+    yield* switchTo(sessionID, to);
+    state.moves = [
+      ...state.moves,
+      { to, backend, ...(failover === true && outage ? { outage } : {}) },
+    ];
+    state.failedOver = true;
+    yield* notifyMove("Failover", `A request to ${backend} failed (${kind})`, from, to);
+    return true;
+  });
+
+  const handle = (event: HostEvent) => {
+    switch (event.type) {
+      case "request.failed": {
+        const { answer } = event;
+        const moved = locked(event.sessionID, failover(event)).pipe(
+          Effect.catchCause((cause) => Effect.as(Effect.logWarning(cause), false)),
+          Effect.flatMap((retry) => answer?.(retry) ?? Effect.void),
+        );
+        // Not waited for: one session's Failover must not hold up another's.
+        return Effect.asVoid(Effect.forkScoped(moved));
+      }
+      case "connection.changed":
+        // In order, so that each reading of the login is compared with the one before it.
+        return health.loginChanged(event.backend);
+      case "request.completed":
+        return Effect.void;
+    }
+  };
+
+  yield* host.report.pipe(Stream.runForEach(handle), Effect.forkScoped);
 
   return { route };
 });
 
-/** Picks the model for each session on the Router alias. */
+/** Picks the model for each session on the Router alias, and moves it off a failing Backend. */
 export class Router extends Context.Service<
   Router,
   {
     /**
-     * Call on every real user prompt, before the agent runs it. A session's first prompt on the
-     * alias is classified and pins the session to its Route.
+     * Call on every real user prompt, before the agent runs it: it starts a turn. A session's first
+     * prompt on the alias is classified and pins the session to its Route.
      *
      * Returns the decision this prompt made: none if the session already had one, or runs on a
      * model the user picked.

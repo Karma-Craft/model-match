@@ -1,7 +1,7 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
 import { Host, type ProbeRequest } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin";
-import { Effect, Option } from "effect";
+import { Effect, Option, Stream } from "effect";
 import { Alias } from "../src/alias.ts";
 import { hostLayer } from "../src/host.ts";
 
@@ -25,7 +25,8 @@ const withHost = <A, E>(use: Effect.Effect<A, E, Host>, connections: Connections
     }),
   };
   const ctx = { integration } as unknown as Plugin.Context;
-  const layer = hostLayer(ctx, new Alias([], routing, names), names, () => Effect.void);
+  const alias = new Alias([], routing, names);
+  const layer = hostLayer(ctx, alias, names, () => Effect.void, Stream.empty);
   return Effect.runPromise(Effect.provide(use, layer));
 };
 

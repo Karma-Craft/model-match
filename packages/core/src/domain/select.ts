@@ -25,7 +25,7 @@ const bandEfforts: Readonly<Record<Band, Effort>> = {
 };
 
 /** Local before cloud. `Arr.min` keeps the first of equals, so declaration order breaks the rest. */
-const localFirst = Order.mapInput(
+export const localFirst = Order.mapInput(
   Order.Boolean,
   ({ backend }: Candidate) => backend.location !== "local",
 );

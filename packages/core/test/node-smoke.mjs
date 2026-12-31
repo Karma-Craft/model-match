@@ -7,6 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import {
+  Admission,
+  classifyFailure,
+  downUntil,
+  failoverCandidate,
+  failureKindsOf,
+  Health,
+  loginFixed,
   backingModel,
   bandPool,
   Classifier,
@@ -77,7 +84,10 @@ const services = Layer.mergeAll(
     classify: () => Effect.succeed({ band: { choice: "routine", index: 0, ms: 1 } }),
   }),
   Layer.succeed(Selection, {
-    pool: Effect.succeed({ band: [{}, {}], prose: [] }),
+    pool: Effect.succeed({
+      band: [{ backend: { name: "claude" } }, { backend: { name: "claude" } }],
+      prose: [],
+    }),
     select: () => chosen,
     isSettled: () => false,
     withEffort: (route) => route,
@@ -89,11 +99,34 @@ const services = Layer.mergeAll(
 );
 const decision = await Effect.runPromise(
   Router.use((router) => router.route("s", "fix the typo")).pipe(
-    Effect.provide(Router.layer.pipe(Layer.provide(services))),
+    Effect.provide(Router.layer.pipe(Layer.provide(Health.layer([])), Layer.provide(services))),
   ),
 );
 assert.deepEqual(Option.getOrThrow(decision), RouteDecision.Routed({ chosen }));
 assert.deepEqual(model, { providerID: "claude-agent", id: "claude-haiku-4-5" });
+
+// A failed request, to its kind, its Down and a Failover target.
+const unreachable = classifyFailure(failureKindsOf(), { connection: "refused" });
+assert.deepEqual([unreachable.name, unreachable.failover], ["unreachable", true]);
+assert.equal(Option.getOrThrow(downUntil(unreachable.down, 1000)), 31_000);
+assert.equal(loginFixed(Option.none(), Option.some({ id: "a", needsAuth: false })), true);
+const near = { backend: { location: "local" }, family: { tier: 3 } };
+assert.equal(Option.getOrThrow(failoverCandidate([near], 4)), near);
+assert.deepEqual(await Effect.runPromise(Effect.flatMap(Admission, (admit) => admit([near]))), [
+  near,
+]);
+const failed = await Effect.runPromise(
+  Health.use((health) => health.failed("claude", { status: 401 })).pipe(
+    Effect.provide(
+      Health.layer([{ name: "claude", location: "cloud", families: [] }]).pipe(
+        Layer.provide(
+          Layer.succeed(Host, { activeConnection: () => Effect.succeed(Option.none()) }),
+        ),
+      ),
+    ),
+  ),
+);
+assert.equal(Option.getOrThrow(failed).kind, "auth");
 
 // The Classifier client, with each way a request can end.
 assert.equal(cutPrompt("🔥".repeat(1001)), `${"🔥".repeat(600)}\n…\n${"🔥".repeat(400)}`);

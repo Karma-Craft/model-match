@@ -69,3 +69,97 @@ export interface FailureKind {
   readonly down?: Down;
   readonly failover?: Failover;
 }
+
+/** A kind with its matchers and effects, ready to classify with. */
+export interface ResolvedFailureKind {
+  readonly name: string;
+  /** A failure is of this kind if any of these matches. `other` needs none. */
+  readonly matchers: readonly FailureMatch[];
+  readonly down: Down;
+  readonly failover: Failover;
+}
+
+/** What an agent knows about a failed request. */
+export interface Failure {
+  readonly status?: number;
+  readonly message?: string;
+  readonly connection?: "refused";
+}
+
+const serverErrors = Array.from({ length: 100 }, (_, index) => 500 + index);
+const cooldown = (cooldownSeconds: number) => ({ cooldownSeconds });
+
+/** In the order they are tried. `quota` is before `rate-limit`, as some send it as a 429. */
+const defaults: readonly ResolvedFailureKind[] = [
+  {
+    name: "auth",
+    matchers: [
+      { status: [401, 403] },
+      { status: serverErrors, message: "credential|unauthori[sz]ed|authentication" },
+    ],
+    down: cooldown(600),
+    failover: true,
+  },
+  {
+    name: "quota",
+    matchers: [{ status: [402] }, { message: "quota|usage limit|insufficient_quota" }],
+    down: cooldown(1800),
+    failover: true,
+  },
+  { name: "rate-limit", matchers: [{ status: [429] }], down: "none", failover: false },
+  {
+    name: "overloaded",
+    matchers: [{ status: [500, 502, 503, 504, 529] }],
+    down: cooldown(60),
+    failover: true,
+  },
+  {
+    name: "unreachable",
+    matchers: [{ connection: ["refused"] }],
+    down: cooldown(30),
+    failover: true,
+  },
+];
+
+const other: ResolvedFailureKind = { name: "other", matchers: [], down: "none", failover: false };
+
+/** A Backend's kinds in the order they are tried: its own new ones, then the amended defaults. */
+export const failureKindsOf = (
+  declared: readonly FailureKind[] = [],
+): readonly ResolvedFailureKind[] => {
+  const amend = (kind: ResolvedFailureKind): ResolvedFailureKind => {
+    const amendment = declared.find(({ name }) => name === kind.name);
+    return {
+      name: kind.name,
+      matchers: amendment?.match ? [...kind.matchers, amendment.match] : kind.matchers,
+      down: amendment?.down ?? kind.down,
+      failover: amendment?.failover ?? kind.failover,
+    };
+  };
+  const added = declared.flatMap(({ name, match, down, failover }): ResolvedFailureKind[] =>
+    (defaultFailureKindNames as readonly string[]).includes(name) ||
+    !match ||
+    down === undefined ||
+    failover === undefined
+      ? []
+      : [{ name, matchers: [match], down, failover }],
+  );
+  return [...added, ...defaults.map(amend), amend(other)];
+};
+
+const matches = ({ status, message, connection }: FailureMatch, failure: Failure): boolean =>
+  (status === undefined || (failure.status !== undefined && status.includes(failure.status))) &&
+  (message === undefined ||
+    (failure.message !== undefined && new RegExp(message, "i").test(failure.message))) &&
+  (connection === undefined ||
+    (failure.connection !== undefined && connection.includes(failure.connection)));
+
+/** The first kind that matches. `other` does when no kind before it did. */
+export const classifyFailure = (
+  kinds: readonly ResolvedFailureKind[],
+  failure: Failure,
+): ResolvedFailureKind =>
+  kinds.find(({ matchers }) => matchers.some((matcher) => matches(matcher, failure))) ??
+  // `other` is last, and its amendment may have changed its effects.
+  kinds.at(-1) ??
+  other;
