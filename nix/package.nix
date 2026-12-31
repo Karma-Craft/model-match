@@ -5,6 +5,7 @@
   stdenvNoCC,
   fetchurl,
   bun,
+  coreutils,
 }:
 let
   manifest = lib.importJSON ../package.json;
@@ -50,8 +51,11 @@ stdenvNoCC.mkDerivation {
 
   strictDeps = true;
   nativeBuildInputs = [ bun ];
-  # For the shebang of the CLI.
-  buildInputs = [ bun ];
+  # For the shebang of the CLI, which `patchShebangs` rewrites only when it finds `env` too.
+  buildInputs = [
+    bun
+    coreutils
+  ];
 
   buildPhase = ''
     runHook preBuild

@@ -1,10 +1,12 @@
 // Checks the two ways to install model-match, each in a folder of its own: the tarball of `npm pack`,
 // which publishes nothing, and the flake package. Each is imported, runs `modelmatch schema` and,
-// where the shell has an OpenCode, is loaded by it.
+// where the shell has an OpenCode, is loaded by it. Each `modelmatch` also runs in a folder that
+// tries to take it over.
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { validateInHostileFolder } from "../../packages/cli/test/hostile.ts";
 
 const project = await mkdtemp(join(tmpdir(), "model-match-package-"));
 const installed = join(project, "node_modules/model-match");
@@ -26,6 +28,11 @@ const check = async (folder: string, bin: string) => {
   const schema = await Bun.file(join(folder, "schema.json")).json();
   if (envelope.status !== "ok" || !Bun.deepEquals(envelope.data.configSchema, schema)) {
     throw new Error(`modelmatch schema does not match schema.json of ${folder}`);
+  }
+  const home = await mkdtemp(join(project, "home-"));
+  const run = await validateInHostileFolder(home, bin);
+  if (run.ran.length > 0 || run.exitCode !== 0 || !run.stdout.includes(run.config)) {
+    throw new Error(`the current folder changed what ${bin} runs: ${JSON.stringify(run)}`);
   }
   if (!(await Bun.file(join(folder, "presets/claude.json")).exists())) {
     throw new Error(`no presets in ${folder}`);

@@ -17,7 +17,14 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
     await opencode.models();
     const session = await opencode.session(alias);
     const answered = await opencode.prompt(session, "Fix the typo in the README");
-    expect(opencode.classifier.requests).toHaveLength(1);
+    expect(opencode.classifier.requests).toMatchObject([
+      {
+        method: "POST",
+        path: "/v1/systemone",
+        headers: { authorization: "Bearer test-classifier-key" },
+        body: { state: "Fix the typo in the README" },
+      },
+    ]);
     expect(answered).toMatchObject([{ model: "claude-haiku-4-5", effort: "low" }]);
   }, 60_000);
 
