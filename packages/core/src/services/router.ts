@@ -2,7 +2,6 @@ import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore } from "
 import type { Band } from "../domain/band.ts";
 import type { ModelRef, Route } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
-import { isSettled } from "../domain/select.ts";
 import { Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError } from "../ports/host.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
@@ -58,7 +57,7 @@ const make = Effect.gen(function* () {
     const routed = (band: Band): RouteDecision =>
       RouteDecision.Routed({ chosen: selection.select(pool, { band, ...choice }) });
     // Any Band gives the same Route here.
-    if (isSettled(pool, choice)) return routed("ordinary");
+    if (selection.isSettled(pool, choice)) return routed("ordinary");
     return yield* classifier.classify(promptText).pipe(
       Effect.matchEffect({
         onFailure: (error) => classifierFallback(choice, error),

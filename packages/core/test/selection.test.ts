@@ -112,3 +112,21 @@ describe("another Effort on a Route", () => {
     expect(await withEffort("high", ["low", "high", "max"])).toEqual(route);
   });
 });
+
+test.each([
+  ["config disables every level but none", ["low"], true],
+  ["a level is left to choose", [], false],
+] as const)("one Candidate is settled or not: %s", async (_name, disabled, settled) => {
+  const haiku = backend("claude", { haiku: { efforts: ["none", "low"] } });
+  const { models } = catalog({ claude: ["haiku"] });
+  const result = await run(
+    [haiku],
+    models,
+    Effect.gen(function* () {
+      const { pool, isSettled } = yield* Selection;
+      return isSettled(yield* pool, {});
+    }),
+    disabled,
+  );
+  expect(result).toBe(settled);
+});

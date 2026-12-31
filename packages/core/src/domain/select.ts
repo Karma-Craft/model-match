@@ -74,10 +74,12 @@ export const selectForBand = (
 export const isSettled = (
   pool: readonly Candidate[],
   { explicitEffort }: Pick<SelectionRequest, "explicitEffort">,
+  disabledEfforts: readonly Effort[],
 ): boolean => {
   const [candidate, ...others] = pool;
   if (!candidate || others.length > 0) return false;
   return (
-    explicitEffort !== undefined || candidate.family.efforts.every((effort) => effort === "none")
+    explicitEffort !== undefined ||
+    allowedEfforts(candidate.family, disabledEfforts).every((effort) => effort === "none")
   );
 };

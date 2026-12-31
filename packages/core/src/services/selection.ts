@@ -5,8 +5,9 @@ import { bandPool, resolveCandidates } from "../domain/candidates.ts";
 import type { RoutingConfig } from "../domain/config.ts";
 import type { Candidate, Route } from "../domain/model.ts";
 import type { Effort } from "../domain/effort.ts";
-import { effortFor, type SelectionRequest, selectForBand } from "../domain/select.ts";
+import { effortFor, isSettled, type SelectionRequest, selectForBand } from "../domain/select.ts";
 import { Host, type HostError } from "../ports/host.ts";
+import type { AliasChoice } from "./router-alias.ts";
 
 /** Turns what the Classifier said into a Route. */
 export class Selection extends Context.Service<
@@ -19,6 +20,8 @@ export class Selection extends Context.Service<
       pool: Arr.NonEmptyReadonlyArray<Candidate>,
       request: SelectionRequest,
     ) => Route;
+    /** Whether every Band leads to the same Route, so that there is nothing to ask. */
+    readonly isSettled: (pool: readonly Candidate[], request: AliasChoice) => boolean;
     /** The same model with another Effort, clamped to what its Family allows. */
     readonly withEffort: (route: Route, effort: Effort) => Route;
   }
@@ -41,6 +44,7 @@ export class Selection extends Context.Service<
               .candidates,
         ),
         select: (pool, request) => toRoute(selectForBand(pool, routing, request), names),
+        isSettled: (pool, request) => isSettled(pool, request, routing.disabledEfforts),
         withEffort: (route, requested) => {
           const family = backends
             .find(({ name }) => name === route.backend)

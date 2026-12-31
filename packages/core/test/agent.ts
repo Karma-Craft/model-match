@@ -8,6 +8,7 @@ import {
   type Family,
   Host,
   HostError,
+  isSettled,
   type ModelRef,
   type Route,
   Router,
@@ -124,6 +125,7 @@ export class Agent {
     });
     const selection = Layer.succeed(Selection, {
       pool: Effect.sync(() => this.pool),
+      isSettled: (pool, request) => isSettled(pool, request, []),
       withEffort: (route, effort) => ({ ...route, variant: effort }),
       select: (_pool, request) => {
         this.selections.push(request);

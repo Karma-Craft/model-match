@@ -155,6 +155,14 @@ describe.skipIf(!binary)("a first prompt", () => {
     });
   }, 60_000);
 
+  test("is not classified if config disables every Effort of the one Candidate", async () => {
+    const opencode = await startOpenCode({
+      config: { ...configWith({}, { haiku }), routing: { disabledEfforts: ["low", "high"] } },
+    });
+    expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-haiku-4-5" }]);
+    expect(opencode.classifier.requests).toEqual([]);
+  }, 60_000);
+
   test("is not classified if the user chose the Effort of the one Candidate", async () => {
     const opencode = await startOpenCode({ config: configWith({}, { haiku }) });
     const answered = await firstPrompt(opencode, { ...alias, variant: "high" });

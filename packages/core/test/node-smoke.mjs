@@ -73,7 +73,12 @@ const services = Layer.mergeAll(
   Layer.succeed(Classifier, {
     classify: () => Effect.succeed({ band: { choice: "routine", index: 0, ms: 1 } }),
   }),
-  Layer.succeed(Selection, { pool: Effect.succeed([{}, {}]), select: () => chosen }),
+  Layer.succeed(Selection, {
+    pool: Effect.succeed([{}, {}]),
+    select: () => chosen,
+    isSettled: () => false,
+    withEffort: (route) => route,
+  }),
   Layer.succeed(RouterAlias, {
     read: (ref) => (ref.id === "auto" ? Option.some({}) : Option.none()),
     backingModel: () => Effect.succeed(Option.none()),
@@ -159,8 +164,8 @@ const selected = selectForBand(candidates, routing, { band: "routine" });
 assert.deepEqual([selected.candidate.id, selected.effort], ["claude-sonnet-5", "low"]);
 assert.equal(Option.getOrThrow(backingModel(claude, catalog, routing, {})).effort, "high");
 
-assert.equal(isSettled(candidates, {}), false);
-assert.equal(isSettled(candidates, { explicitEffort: "low" }), true);
+assert.equal(isSettled(candidates, {}, []), false);
+assert.equal(isSettled(candidates, { explicitEffort: "low" }, []), true);
 
 // The same, in the agent's own names.
 const names = { ...catalog, variantFor: (_backend, effort) => `${effort}-effort` };
