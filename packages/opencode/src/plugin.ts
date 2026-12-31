@@ -1,5 +1,7 @@
 import {
   classifierClient,
+  Health,
+  type HostEvent,
   type LoadedConfig,
   loadConfig,
   type Notice,
@@ -8,12 +10,23 @@ import {
   Selection,
 } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin";
-import { Cause, Effect, Layer, Logger, ManagedRuntime, Option } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Layer,
+  Logger,
+  ManagedRuntime,
+  Option,
+  Queue,
+  Stream,
+} from "effect";
 import { Alias } from "./alias.ts";
 import { agentNames, aliasHostOrder, OpenCodeConfig } from "./config.ts";
 import { hostLayer } from "./host.ts";
 import { pluginID } from "./index.ts";
 import { noticeRpc } from "./notice.ts";
+import { type FailedRequest, failedRequest } from "./report.ts";
 
 const adapters = { opencode: OpenCodeConfig };
 
@@ -45,6 +58,7 @@ const routerLayer = (
   opencode: OpenCodeConfig,
   alias: Alias,
   notify: (notice: Notice) => Effect.Effect<void>,
+  events: Queue.Queue<HostEvent>,
 ) => {
   const names = agentNames(opencode);
   const routerAlias = Layer.succeed(RouterAlias, {
@@ -56,8 +70,9 @@ const routerLayer = (
       classifierClient(classifier),
       Selection.layer({ routing, backends }, names),
       routerAlias,
+      Health.layer(backends),
     ]),
-    Layer.provide(hostLayer(ctx, alias, names, notify)),
+    Layer.provide(hostLayer(ctx, alias, names, notify, Stream.fromQueue(events))),
     Layer.merge(logger),
   );
 };
@@ -78,6 +93,42 @@ const keepAlias = async (ctx: Plugin.Context, alias: Alias) => {
   });
 };
 
+/** Reports a failed request, and waits to hear whether it is to be sent again. */
+const reportFailure = (events: Queue.Queue<HostEvent>, failed: FailedRequest) =>
+  Effect.gen(function* () {
+    const answer = yield* Deferred.make<boolean>();
+    yield* Queue.offer(events, {
+      ...failed,
+      answer: (retry) => Effect.asVoid(Deferred.succeed(answer, retry)),
+    });
+    // OpenCode waits for the hook, so a core that never answers must not stall the session.
+    return yield* Deferred.await(answer).pipe(
+      Effect.timeoutOption("10 seconds"),
+      Effect.map(Option.getOrElse(() => false)),
+    );
+  });
+
+/** Reports each change of a login that OpenCode announces. */
+const reportLogins = (
+  ctx: Plugin.Context,
+  backends: readonly string[],
+  providerFor: (backend: string) => string,
+  events: Queue.Queue<HostEvent>,
+) =>
+  Effect.tryPromise(async (signal) => {
+    const types = ["credential.switched", "integration.updated"] as const;
+    for await (const event of ctx.event.subscribe({ types: [...types], signal })) {
+      // An updated integration is not named, so every Backend may be the one.
+      const changed =
+        event.type === "credential.switched"
+          ? backends.filter((backend) => providerFor(backend) === event.data.integrationID)
+          : backends;
+      for (const backend of changed) {
+        Queue.offerUnsafe(events, { type: "connection.changed", backend });
+      }
+    }
+  });
+
 const setup = async (ctx: Plugin.Context) => {
   const notify = await openNotices(ctx);
   const loaded = await loadConfig({ adapters }).pipe(
@@ -96,17 +147,26 @@ const setup = async (ctx: Plugin.Context) => {
   const { opencode } = config.adapters;
   if (!opencode?.enable) return;
 
-  const alias = new Alias(
-    aliasHostOrder(opencode, config.backends),
-    config.routing,
-    agentNames(opencode),
-  );
-  const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, notify));
+  const names = agentNames(opencode);
+  const alias = new Alias(aliasHostOrder(opencode, config.backends), config.routing, names);
+  const events = Effect.runSync(Queue.unbounded<HostEvent>());
+  const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, notify, events));
   runtime.runFork(contain(await keepAlias(ctx, alias)));
+  const backends = config.backends.map(({ name }) => name);
+  runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));
   // Only a real user prompt runs this hook, and the prompt waits for it.
   await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
     runtime.runPromise(contain(Router.use((router) => router.route(sessionID, prompt.text)))),
   );
+  // Runs for a failed LLM request, before OpenCode decides whether to send it again.
+  await ctx.session.hook("retry", async (event) => {
+    const backend = backends.find((name) => names.providerFor(name) === event.model.providerID);
+    if (backend === undefined) return;
+    const retry = await runtime
+      .runPromise(Router.use(() => reportFailure(events, failedRequest(event, backend))))
+      .catch(() => false);
+    if (retry) event.decision = { retry: true, delay: 0 };
+  });
   return () => runtime.dispose();
 };
 

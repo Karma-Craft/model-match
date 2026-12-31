@@ -1,0 +1,334 @@
+import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+import { RouteDecision } from "../src/index.ts";
+import { backingRoute, claude, other, OutageAgent, twoBackends } from "./outage-agent.ts";
+import { backend } from "./pool.ts";
+
+const sonnet = "claude-agent/sonnet#medium";
+const big = "other-agent/big#low";
+
+describe("a failed request on the session's Route", () => {
+  test("moves the session to another Backend, retries there and shows one Notice", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(agent.on("s")).toBe(sonnet);
+        expect(yield* agent.fail("s")).toBe(true);
+      }),
+    );
+    expect(agent.on("s")).toBe(big);
+    expect(agent.notices).toEqual([
+      {
+        level: "warning",
+        title: "Model Match Failover",
+        message: "A request to claude failed (auth): moved from claude/sonnet to other/big.",
+      },
+    ]);
+  });
+
+  test("a Notice states a change of Tier", async () => {
+    const agent = new OutageAgent([
+      backend("claude", { sonnet: { tier: 4 } }),
+      backend("other", { mid: { tier: 3 } }),
+    ]);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+      }),
+    );
+    expect(agent.notices[0]?.message).toContain("to other/mid, Tier 4 → 3.");
+  });
+
+  test.each([
+    ["rate-limit", { status: 429 }],
+    ["other", { status: 418 }],
+  ])("is left to the agent for %s", async (_kind, failure) => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s", failure)).toBe(false);
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+    expect(agent.notices).toEqual([]);
+  });
+
+  test("moves at most once per turn", async () => {
+    const agent = new OutageAgent([...twoBackends, backend("third", { large: { tier: 4 } })]);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s")).toBe(true);
+        expect(yield* agent.fail("s")).toBe(false);
+        expect(agent.on("s")).toBe(big);
+        // The next turn has its own. claude is still Down, so it is no target.
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s")).toBe(true);
+      }),
+    );
+    expect(agent.on("s")).toBe("third-agent/large");
+  });
+
+  test("stays on its Route when there is no target", async () => {
+    const agent = new OutageAgent([claude]);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s")).toBe(false);
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+    expect(agent.notices).toEqual([]);
+  });
+
+  test("of another model, such as for a title, moves nothing", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s", { status: 401 }, { backend: "claude", id: "haiku" })).toBe(
+          false,
+        );
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+  });
+
+  test("of a session on a model the user picked moves nothing", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        agent.pick("s", { providerID: "claude-agent", id: "haiku" });
+        expect(yield* agent.fail("s")).toBe(false);
+      }),
+    );
+    expect(agent.on("s")).toBe("claude-agent/haiku");
+  });
+});
+
+describe("how long a Failover lasts", () => {
+  test("true: until the failed Backend Recovers at the end of its Cooldown", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        yield* TestClock.adjust("599 seconds");
+        yield* agent.prompt("s");
+        expect(agent.on("s")).toBe(big);
+        yield* TestClock.adjust("1 second");
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+    expect(agent.notices).toHaveLength(1);
+  });
+
+  test("once: for the rest of the turn", async () => {
+    const once = {
+      ...claude,
+      failureKinds: [
+        { name: "context", match: { status: [400] }, down: "none", failover: "once" } as const,
+      ],
+    };
+    const agent = new OutageAgent([once, other]);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s", { status: 400 })).toBe(true);
+        expect(agent.on("s")).toBe(big);
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+  });
+
+  test("a model the user picks ends it", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        agent.pick("s", { providerID: "claude-agent", id: "haiku" });
+        yield* TestClock.adjust("600 seconds");
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe("claude-agent/haiku");
+  });
+
+  test("an Effort picked on the alias applies to the target too", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        agent.pick("s", { providerID: "claude-agent", id: "auto", variant: "low" });
+        yield* agent.prompt("s");
+        expect(agent.on("s")).toBe(big);
+        yield* TestClock.adjust("600 seconds");
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe("claude-agent/sonnet#low");
+  });
+});
+
+describe("a new session", () => {
+  const down = (agent: OutageAgent) =>
+    Effect.gen(function* () {
+      yield* agent.prompt("first");
+      yield* agent.fail("first");
+    });
+
+  test("is diverted from a pick on a Down Backend", async () => {
+    const agent = new OutageAgent();
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* down(agent);
+        return yield* agent.prompt("s");
+      }),
+    );
+    expect(decision).toEqual(
+      RouteDecision.Diverted({
+        chosen: {
+          backend: "other",
+          family: "big",
+          providerID: "other-agent",
+          id: "big",
+          variant: "low",
+        },
+        from: backingRoute,
+        cause: "auth",
+      }),
+    );
+    expect(agent.on("s")).toBe(big);
+    expect(agent.notices.at(-1)).toMatchObject({
+      title: "Model Match Divert",
+      message: "Backend claude is Down (auth): moved from claude/sonnet to other/big.",
+    });
+  });
+
+  test("has had its Failover for the turn, and goes back once the Backend Recovers", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* down(agent);
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s")).toBe(false);
+        yield* TestClock.adjust("600 seconds");
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+  });
+
+  test("with no target takes a Route from the healthy pool", async () => {
+    // The healthy Backend is two Tiers from the pick.
+    const agent = new OutageAgent([
+      backend("claude", { sonnet: { tier: 4 } }),
+      backend("other", { small: { tier: 2 } }),
+    ]);
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* down(agent);
+        return yield* agent.prompt("s");
+      }),
+    );
+    expect(decision).toMatchObject({ _tag: "Routed", chosen: { id: "small" } });
+    expect(agent.notices).toEqual([]);
+  });
+
+  test("falls back without the Classifier when no Candidate is healthy", async () => {
+    const agent = new OutageAgent([claude]);
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("first");
+        yield* agent.fail("first");
+        agent.classified = 0;
+        return yield* agent.prompt("s");
+      }),
+    );
+    expect(decision).toEqual(
+      RouteDecision.Fallback({ chosen: backingRoute, cause: "NoCandidates" }),
+    );
+    expect(agent.classified).toBe(0);
+  });
+});
+
+describe("Recovery by login", () => {
+  const old = { id: "old", needsAuth: false };
+  const stale = { id: "old", needsAuth: true };
+  const fresh = { id: "new", needsAuth: false };
+
+  /** Whether claude has Recovered after the login changes. */
+  const recovers = async (
+    changes: readonly ({ id: string; needsAuth: boolean } | undefined)[],
+    failure = { status: 401 },
+    before: { id: string; needsAuth: boolean } | undefined = old,
+  ) => {
+    const agent = new OutageAgent();
+    if (before) agent.connections.set("claude", before);
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("first");
+        yield* agent.fail("first", failure);
+        for (const connection of changes) yield* agent.login("claude", connection);
+        return yield* agent.prompt("s");
+      }),
+    );
+    return decision?._tag === "Routed";
+  };
+
+  test.each([
+    ["another credential", [fresh], true],
+    ["the same one, signed in again", [stale, old], true],
+    ["the same one", [old], false],
+    ["a new need to sign in", [stale], false],
+    ["a removed credential", [undefined], false],
+    ["a removed one and then a new one", [undefined, fresh], true],
+  ])("%s", async (_change, changes, expected) => {
+    expect(await recovers(changes)).toBe(expected);
+  });
+
+  test("a first login Recovers", async () => {
+    expect(await recovers([fresh], { status: 401 }, undefined)).toBe(true);
+  });
+
+  test("never Recovers an unreachable Backend", async () => {
+    expect(await recovers([fresh], { connection: "refused" } as never)).toBe(false);
+  });
+
+  test("releases the Failovers that moved away", async () => {
+    const agent = new OutageAgent();
+    agent.connections.set("claude", old);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        yield* agent.login("claude", fresh);
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+  });
+});
+
+test("a shorter Down never cuts a longer one short", async () => {
+  const agent = new OutageAgent();
+  const decision = await agent.run(
+    Effect.gen(function* () {
+      yield* agent.prompt("first");
+      yield* agent.fail("first");
+      yield* agent.fail("nobody", { status: 503 }, { backend: "claude", id: "sonnet" });
+      yield* TestClock.adjust("60 seconds");
+      return yield* agent.prompt("s");
+    }),
+  );
+  expect(decision).toMatchObject({ _tag: "Diverted", cause: "auth" });
+});

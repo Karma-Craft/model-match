@@ -2,13 +2,14 @@ import {
   type AgentNames,
   Host,
   HostError,
+  type HostEvent,
   type ModelRef,
   modelRef,
   type Notice,
   type ProbeRequest,
 } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin";
-import { Effect, Layer, Option, Stream } from "effect";
+import { Effect, Layer, Option, type Stream } from "effect";
 import { type Alias, listedModel } from "./alias.ts";
 
 type Context = Plugin.Context;
@@ -44,6 +45,7 @@ export const hostLayer = (
   alias: Alias,
   { providerFor }: AgentNames,
   notify: (notice: Notice) => Effect.Effect<void>,
+  report: Stream.Stream<HostEvent>,
 ) => {
   const agentModel = (agentID: string) =>
     ask("agent.get", () => ctx.agent.get({ agentID })).pipe(Effect.map(({ data }) => data.model));
@@ -52,7 +54,11 @@ export const hostLayer = (
     const { model, agent } = yield* ask("session.get", () =>
       ctx.session.get({ sessionID: sessionID as SessionID }),
     );
-    if (model) return Option.some(modelRef(model));
+    // A session that was given no variant says `default`.
+    if (model) {
+      const { variant, ...named } = modelRef(model);
+      return Option.some<ModelRef>(variant === "default" ? named : modelRef(model));
+    }
     const ofAgent = agent && (yield* agentModel(agent));
     if (ofAgent) return Option.some(modelRef(ofAgent));
     const { data } = yield* ask("model.default", () => ctx.model.default());
@@ -86,21 +92,19 @@ export const hostLayer = (
         ctx.session.switchModel({ sessionID, model: ref } as SwitchModel),
       ).pipe(Effect.asVoid),
     notify,
-    // An integration has the ID of its provider. The first connection is taken as the active one, as
-    // OpenCode 2.6.7 does. No test here checks OpenCode's order.
+    // An integration has the ID of its provider. OpenCode 2.6.7 lists the active connection first.
     activeConnection: (backend) =>
       ask("integration.get", () =>
         ctx.integration.get({ integrationID: providerFor(backend) as IntegrationID }),
       ).pipe(
         Effect.map(({ data }) =>
-          Option.map(Option.fromUndefinedOr(data.connections[0]), (connection) => ({
+          Option.map(Option.fromUndefinedOr(data?.connections[0]), (connection) => ({
             id: connection.type === "credential" ? connection.id : connection.name,
             needsAuth: connection.status?.status === "needs_auth",
           })),
         ),
       ),
     probe,
-    // Nothing in the core listens yet. Health is what needs these events.
-    report: Stream.empty,
+    report,
   });
 };

@@ -79,12 +79,14 @@ The Host port is implemented by each Agent adapter (MIT-112, decision 6 names it
 ```ts
 type HostEvent =
   | { type: "request.failed"; sessionID: string; backend: string; model: string;
-      status?: number; message?: string; connection?: "refused" }
+      status?: number; message?: string; connection?: "refused";
+      answer?: (retry: boolean) => Effect<void> }
   | { type: "request.completed"; sessionID: string; backend: string; model: string }
   | { type: "connection.changed"; backend: string }
 ```
 
 - `request.failed` carries what the agent knows about a failed LLM request. `status` is the HTTP status, if any. `message` is the error text. `connection: "refused"` is set when the TCP connection was refused, so no status exists. The core classifies it into a Failure kind.
+- `answer` is set by an agent that holds the failed request until the core has decided, as OpenCode's retry hook does (decided in MIT-225). The core calls it once, with whether to send the request again, on the model it just switched the session to.
 - `request.completed` marks a successful LLM request. It feeds the resident rule in [Admission](#admission-mit-112-mit-119-mit-120). It never Recovers a Backend.
 - `connection.changed` says the agent's login state for a Backend may have changed (in OpenCode, a credential switch or an integration update). The core then reads `activeConnection` again and applies the login [Recovery rule](#recovery).
 

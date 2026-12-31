@@ -6,6 +6,7 @@ import {
   Classifier,
   type ClassifierError,
   type Family,
+  Health,
   Host,
   HostError,
   isSettled,
@@ -137,6 +138,8 @@ export class Agent {
       pool: Effect.sync(() => ({ band: this.pool, prose: this.prose })),
       isSettled: ({ band, prose }, request) => prose.length === 0 && isSettled(band, request, []),
       withEffort: (route, effort) => ({ ...route, variant: effort }),
+      failover: () => Option.none(),
+      tierOf: () => Option.none(),
       select: (_pool, request) => {
         this.selections.push(request);
         return request.deliverable === "document" ? this.documentRoute : haiku;
@@ -156,7 +159,8 @@ export class Agent {
     });
     const log = Logger.map(Logger.formatLogFmt, (line) => this.logs.push(line));
     return Router.layer.pipe(
-      Layer.provide(Layer.mergeAll(host, classifier, selection, routerAlias)),
+      Layer.provide(Layer.mergeAll(classifier, selection, routerAlias, Health.layer([]))),
+      Layer.provide(host),
       Layer.merge(Logger.layer([log])),
     );
   }

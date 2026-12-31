@@ -46,6 +46,11 @@ export type HostEvent =
       readonly message?: string;
       /** Set when the TCP connection was refused, so there is no status. */
       readonly connection?: "refused";
+      /**
+       * Set by an agent that holds the failed request: the core calls it once, with whether to send
+       * the request again now, on the model the session was just switched to.
+       */
+      readonly answer?: (retry: boolean) => Effect.Effect<void>;
     }
   | {
       readonly type: "request.completed";

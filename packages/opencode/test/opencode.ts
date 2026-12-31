@@ -71,6 +71,8 @@ export const startOpenCode = async (
     /** config.json, its text, the whole of it for a Classifier at this URL, or null for no file. */
     readonly config?: object | string | null | ((classifierUrl: string) => object);
     readonly providers?: Readonly<Record<string, Models>>;
+    /** A provider's own server, instead of the stub cloud. */
+    readonly urls?: Readonly<Record<string, string>>;
     /** The rest of opencode.json. */
     readonly settings?: object;
   } = {},
@@ -106,7 +108,7 @@ export const startOpenCode = async (
   const provider = (name: string, models: Models) => ({
     name,
     package: "@opencode/ai/providers/anthropic",
-    settings: { apiKey: "test-only", baseURL: cloud.url },
+    settings: { apiKey: "test-only", baseURL: options.urls?.[name] ?? cloud.url },
     models: Object.fromEntries(
       Object.entries(models).map(([id, model]) => [
         id,
@@ -238,6 +240,7 @@ export const startOpenCode = async (
   return {
     cloud,
     classifier,
+    api,
     events,
     stdout,
     log: readLog,
