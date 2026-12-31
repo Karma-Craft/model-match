@@ -1,5 +1,7 @@
 import { type ExecFileException, execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import type { ListedModel } from "@model-match/core";
 
@@ -29,13 +31,19 @@ const failure = ({ code, killed, signal }: ExecFileException) => {
   return signal ? `ended by ${signal}` : `exited with code ${code}`;
 };
 
-/** What OpenCode lists. It only reads: no model is asked for anything. */
-export const listModels = (): Promise<ListedModel[]> =>
+const list = (cwd: string): Promise<ListedModel[]> =>
   new Promise((resolve, reject) => {
+    // OpenCode reads the second variable before the first, so an inherited value can't win.
+    const env = {
+      ...process.env,
+      PWD: cwd,
+      OPENCODE_DISABLE_PROJECT_CONFIG: "true",
+      OPENCODE_CONFIG_PROJECT_DISABLE: "true",
+    };
     const child = execFile(
       "opencode",
       listing,
-      { timeout: seconds * 1000, maxBuffer: 16 * 1024 * 1024 },
+      { cwd, env, timeout: seconds * 1000, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout) => {
         if (!error) return resolve(parseModels(stdout));
         reject(new Error(`\`opencode ${listing.join(" ")}\` failed: ${failure(error)}`));
@@ -43,3 +51,20 @@ export const listModels = (): Promise<ListedModel[]> =>
     );
     child.stdin?.end();
   });
+
+/**
+ * What OpenCode lists. It only reads: no model is asked for anything.
+ *
+ * The current folder may be a cloned repository, so OpenCode runs in an empty one with project
+ * config off. Otherwise it would load that folder's plugins and start its MCP servers, and the
+ * user's own MCP servers would start in it.
+ */
+export const listModels = async (): Promise<ListedModel[]> => {
+  // The real path, so that `PWD` is what the child sees as its directory.
+  const empty = await realpath(await mkdtemp(join(tmpdir(), "model-match-list-")));
+  try {
+    return await list(empty);
+  } finally {
+    await rm(empty, { recursive: true, force: true });
+  }
+};
