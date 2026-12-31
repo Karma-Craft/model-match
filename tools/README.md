@@ -15,7 +15,7 @@ These were copied from the first consumer's tree at commit `5ff71437e92ccaadb3cf
 
 ## Run the benchmark against a running Classifier
 
-Run this by hand. CI never runs it. Start your Classifier first: model-match does not start it.
+Run this by hand. CI never runs it. Start your Classifier first: model-match does not start it. A `d3=` run without a key stops before it sends anything.
 
 ```sh
 export DECISION_API_KEY=...   # or pass --api-key-file FILE
