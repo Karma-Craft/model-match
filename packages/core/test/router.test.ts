@@ -1,16 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import {
   bandPool,
+  type ClassifierError,
   ClassifierInvalidAnswer,
   ClassifierTimeout,
   ClassifierUnavailable,
+  type Deliverable,
   HostError,
   RouteDecision,
   type Router,
   resolveCandidates,
 } from "../src/index.ts";
 import { Deferred, Effect, Fiber } from "effect";
-import { Agent, alias, candidate, family, haiku, ownModel, routine, sonnet } from "./agent.ts";
+import {
+  Agent,
+  alias,
+  candidate,
+  fable,
+  family,
+  haiku,
+  ownModel,
+  routine,
+  sonnet,
+} from "./agent.ts";
 import { backend, catalog } from "./pool.ts";
 
 describe("a first prompt on the Router alias", () => {
@@ -143,6 +155,79 @@ describe("with one Candidate", () => {
 
   test("the Classifier is asked when the Effort is still open", async () => {
     expect(await prompt(alias, ["none", "low"])).toEqual({ decision: routed, asked: 1 });
+  });
+});
+
+describe("with a Prose Family Candidate", () => {
+  const writer = {
+    ...candidate,
+    family: { ...family, name: "fable", prose: true },
+    id: fable.id,
+  };
+
+  const prompt = async (deliverable: Deliverable | ClassifierError, documentRoute = fable) => {
+    const agent = new Agent();
+    agent.pick("s", alias);
+    agent.prose = [writer];
+    agent.documentRoute = documentRoute;
+    let asked = 0;
+    agent.classify = Effect.succeed({
+      ...routine,
+      deliverable: Effect.suspend(() => {
+        asked += 1;
+        return typeof deliverable === "string"
+          ? Effect.succeed({ choice: deliverable, index: 0, ms: 1 })
+          : Effect.fail(deliverable);
+      }),
+    });
+    return { agent, decision: await agent.run(agent.prompt("s")), asked };
+  };
+
+  test.each([
+    ["document", fable],
+    ["change", haiku],
+    ["answer", haiku],
+  ] as const)("a %s is routed to %o", async (deliverable, chosen) => {
+    const { decision, asked } = await prompt(deliverable);
+    expect(decision).toEqual(RouteDecision.Routed({ chosen }));
+    expect(asked).toBe(1);
+  });
+
+  test("a failed Deliverable question keeps the Band's pick, and the log says why", async () => {
+    const { agent, decision } = await prompt(new ClassifierTimeout({ message: "5000 ms passed" }));
+    expect(decision).toEqual(RouteDecision.Routed({ chosen: haiku }));
+    expect(agent.logs).toEqual([expect.stringContaining("ClassifierTimeout")]);
+  });
+
+  test("the Deliverable is not asked when both picks are the same model", async () => {
+    const same = { ...haiku, family: "fable" };
+    const { decision, asked } = await prompt("document", same);
+    expect(decision).toEqual(RouteDecision.Routed({ chosen: haiku }));
+    expect(asked).toBe(0);
+  });
+
+  test("one Band Candidate with a settled Effort is still asked about", async () => {
+    const agent = new Agent();
+    agent.pick("s", { ...alias, variant: "max" });
+    agent.pool = [candidate];
+    agent.prose = [writer];
+    agent.classify = Effect.succeed({
+      ...routine,
+      deliverable: Effect.succeed({ choice: "document" as const, index: 2, ms: 1 }),
+    });
+    expect(await agent.run(agent.prompt("s"))).toEqual(RouteDecision.Routed({ chosen: fable }));
+    expect(agent.classified).toHaveLength(1);
+  });
+
+  test("with no Candidate for Band routing, nothing is asked", async () => {
+    const agent = new Agent();
+    agent.pick("s", alias);
+    agent.pool = [];
+    agent.prose = [writer];
+    expect(await agent.run(agent.prompt("s"))).toEqual(
+      RouteDecision.Fallback({ chosen: sonnet, cause: "NoCandidates" }),
+    );
+    expect(agent.classified).toEqual([]);
   });
 });
 

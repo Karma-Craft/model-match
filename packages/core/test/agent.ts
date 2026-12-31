@@ -34,7 +34,14 @@ export const sonnet: Route = {
 };
 export const ownModel: ModelRef = { providerID: "openai", id: "gpt-6" };
 
-/** What the Classifier says of a routine task. The Router does not ask for the Deliverable. */
+export const fable: Route = {
+  backend: "claude",
+  family: "fable",
+  providerID: "claude-agent",
+  id: "claude-fable-5",
+};
+
+/** What the Classifier says of a routine task. Without a Prose Family, nothing more is asked. */
 export const routine: Classification = {
   band: { choice: "routine", index: 0, ms: 1 },
   deliverable: Effect.die(new Error("the Deliverable was asked")),
@@ -68,6 +75,9 @@ export class Agent {
   readonly logs: string[] = [];
   classify: Effect.Effect<Classification, ClassifierError> = Effect.succeed(routine);
   pool: readonly Candidate[] = [candidate, { ...candidate, id: "claude-haiku-4" }];
+  prose: readonly Candidate[] = [];
+  /** What selection answers for a document. */
+  documentRoute: Route = fable;
   backing: Route | undefined = sonnet;
   switchFails = false;
 
@@ -124,12 +134,12 @@ export class Agent {
         }),
     });
     const selection = Layer.succeed(Selection, {
-      pool: Effect.sync(() => this.pool),
-      isSettled: (pool, request) => isSettled(pool, request, []),
+      pool: Effect.sync(() => ({ band: this.pool, prose: this.prose })),
+      isSettled: ({ band, prose }, request) => prose.length === 0 && isSettled(band, request, []),
       withEffort: (route, effort) => ({ ...route, variant: effort }),
       select: (_pool, request) => {
         this.selections.push(request);
-        return haiku;
+        return request.deliverable === "document" ? this.documentRoute : haiku;
       },
     });
     const routerAlias = Layer.succeed(RouterAlias, {

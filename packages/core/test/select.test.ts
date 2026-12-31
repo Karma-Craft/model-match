@@ -13,6 +13,7 @@ import { loadJson } from "./config-file.ts";
 import { backend, catalog, fullCatalog } from "./pool.ts";
 
 const bands = { routine: 2, ordinary: 4, hard: 5 } as const;
+const routingDefaults = { bias: "balanced", bands, disabledEfforts: [] } as const;
 
 /** Selects from every Family of these Backends. */
 const select = (
@@ -22,7 +23,7 @@ const select = (
 ) => {
   const { candidates } = bandPool(resolveCandidates(backends, fullCatalog(backends)));
   if (!Arr.isReadonlyArrayNonEmpty(candidates)) throw new Error("The pool is empty");
-  return selectForBand(candidates, { bands, disabledEfforts: [], ...routing }, request);
+  return selectForBand(candidates, { ...routingDefaults, ...routing }, request);
 };
 
 describe("balanced picks the lowest Tier at or above the target, else the highest below it", () => {
@@ -96,6 +97,46 @@ describe("a tie at one Tier", () => {
     const claude = backend("claude", { sonnet: four });
     expect(picked(claude, backend("mlx", { qwen: { tier: 5 } }, "local"))).toBe("claude/sonnet");
     expect(picked(claude, backend("mlx", { qwen: { tier: 3 } }, "local"))).toBe("claude/sonnet");
+  });
+});
+
+/** The picked Candidate, as `cloud 4` or `local 3`. Each Tier given is one Family. */
+const pickBy = (
+  bias: "prefer-local" | "best",
+  band: Band,
+  cloud: readonly Tier[],
+  local: readonly Tier[] = [],
+) => {
+  const families = (tiers: readonly Tier[]) =>
+    Object.fromEntries(tiers.map((tier) => [`tier-${tier}`, { tier }]));
+  const backends = [backend("claude", families(cloud)), backend("mlx", families(local), "local")];
+  const { candidate } = select(backends, { band }, { bias });
+  return `${candidate.backend.location} ${candidate.family.tier}`;
+};
+
+describe("best picks the highest Tier in the pool", () => {
+  test.each<[Band, readonly Tier[], readonly Tier[], string]>([
+    ["routine", [1, 2, 3, 4, 5], [], "cloud 5"],
+    ["hard", [1, 3, 2], [], "cloud 3"],
+    ["routine", [2, 4], [3], "cloud 4"],
+    ["routine", [5], [5], "local 5"],
+  ])("%s, from cloud %p and local %p: %s", (band, cloud, local, expected) => {
+    expect(pickBy("best", band, cloud, local)).toBe(expected);
+  });
+});
+
+describe("prefer-local", () => {
+  test.each<[string, Band, readonly Tier[], readonly Tier[], string]>([
+    ["a local one Tier below beats cloud at the target", "ordinary", [4], [3], "local 3"],
+    ["a local two Tiers below does not", "ordinary", [4], [2], "cloud 4"],
+    ["a local Tier-5 never beats a cloud Tier-2 on a routine task", "routine", [2], [5], "cloud 2"],
+    ["a local above the target wins up to balanced's Tier", "routine", [5], [4], "local 4"],
+    ["the lowest local Tier in reach wins", "ordinary", [5], [5, 4, 3], "local 3"],
+    ["a local at the target beats a cloud above it", "ordinary", [5], [4], "local 4"],
+    ["no local in reach leaves balanced's pick", "hard", [2, 4], [1], "cloud 4"],
+    ["with only local below the reach, balanced decides", "hard", [], [1, 2], "local 2"],
+  ])("%s", (_name, band, cloud, local, expected) => {
+    expect(pickBy("prefer-local", band, cloud, local)).toBe(expected);
   });
 });
 
