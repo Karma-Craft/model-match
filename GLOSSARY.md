@@ -97,7 +97,7 @@ The reasoning level a **Route** sets on its model, on one fixed scale (none, low
 _Avoid_: variant, reasoning effort, thinking level
 
 **Fallback**:
-A **Route** to the **Backing model** taken because the **Classifier** failed, timed out or gave an invalid answer, or because no **Candidate** was available.
+A **Route** to the **Backing model** taken because the **Classifier** failed, timed out or gave an invalid answer, because no **Candidate** was available, or because the first prompt had no text to classify.
 _Avoid_: default route, degrade
 
 **Failover**:

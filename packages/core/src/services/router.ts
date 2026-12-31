@@ -51,6 +51,8 @@ const make = Effect.gen(function* () {
     if (yield* host.hasUserHistory(sessionID)) {
       return RouteDecision.Skipped({ cause: "UserHistory" });
     }
+    // There is nothing to classify, and the session still needs a Route.
+    if (promptText.trim() === "") return yield* fallback(choice, "NoText");
     const pool = yield* selection.pool;
     if (!Arr.isReadonlyArrayNonEmpty(pool)) return yield* fallback(choice, "NoCandidates");
     const routed = (band: Band): RouteDecision =>

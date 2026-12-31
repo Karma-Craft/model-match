@@ -7,7 +7,8 @@ export type ClassifierFailure =
   | "ClassifierTimeout"
   | "ClassifierInvalidAnswer";
 
-export type FallbackCause = ClassifierFailure | "NoCandidates";
+/** `NoText`: the first prompt is blank, such as one of only images. */
+export type FallbackCause = ClassifierFailure | "NoCandidates" | "NoText";
 
 export type SkipCause = "UserHistory" | "NoFallbackModel";
 

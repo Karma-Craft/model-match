@@ -150,11 +150,18 @@ describe.skipIf(!binary)("a first prompt", () => {
     expect(opencode.classifier.requests).toEqual([]);
   }, 60_000);
 
-  test("of only an image is not classified, and the Backing model answers", async () => {
+  test("of only an image is not classified, and pins the Backing model", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(alias);
     const answered = await opencode.prompt(session, "", [{ uri: png, name: "dot.png" }]);
-    expect(answered).toMatchObject([{ model: "claude-sonnet-5" }]);
+    expect(answered).toMatchObject([{ model: "claude-sonnet-5", effort: "medium" }]);
+    expect((await opencode.messages(session))[0]).toMatchObject({
+      type: "model-switched",
+      model: { id: "claude-sonnet-5" },
+    });
+    expect(await opencode.prompt(session, "Fix the typo")).toMatchObject([
+      { model: "claude-sonnet-5" },
+    ]);
     expect(opencode.classifier.requests).toEqual([]);
   }, 60_000);
 });

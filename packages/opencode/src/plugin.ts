@@ -104,13 +104,9 @@ const setup = async (ctx: Plugin.Context) => {
   const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, notify));
   runtime.runFork(contain(await keepAlias(ctx, alias)));
   // Only a real user prompt runs this hook, and the prompt waits for it.
-  await ctx.session.hook("prompt", ({ sessionID, prompt }) => {
-    // A prompt of only images has no text to classify.
-    if (prompt.text.trim() === "") return;
-    return runtime.runPromise(
-      contain(Router.use((router) => router.route(sessionID, prompt.text))),
-    );
-  });
+  await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
+    runtime.runPromise(contain(Router.use((router) => router.route(sessionID, prompt.text)))),
+  );
   return () => runtime.dispose();
 };
 

@@ -82,6 +82,23 @@ describe("when the Classifier fails", () => {
   });
 });
 
+test.each([
+  ["empty", ""],
+  ["only whitespace", " \n\t"],
+])("a first prompt with %s text pins the Backing model, and nothing is asked", async (_n, text) => {
+  const agent = new Agent();
+  agent.pick("s", alias);
+  const decisions = await agent.run(
+    Effect.all([agent.prompt("s", text), agent.prompt("s", "fix the typo")]),
+  );
+  expect(decisions).toEqual([
+    RouteDecision.Fallback({ chosen: sonnet, cause: "NoText" }),
+    undefined,
+  ]);
+  expect(agent.classified).toEqual([]);
+  expect(agent.model("s")).toMatchObject({ id: sonnet.id });
+});
+
 test("with no Candidate, the Classifier is not asked and the session falls back", async () => {
   const agent = new Agent();
   agent.pick("s", alias);

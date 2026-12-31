@@ -38,7 +38,8 @@ The plugin reads `~/.config/model-match/config.json`:
 ## When it doesn't route
 
 - **The Classifier fails or is too slow:** the session gets a Fallback to the Backing model, a model of the Alias host for ordinary tasks. The reason is in OpenCode's log.
-- **The session already had prompts, or its first prompt has no text:** it stays on the Router alias, which is a copy of the Backing model.
+- **The first prompt has no text,** such as one of only images: the session is pinned to the Backing model, and the Classifier isn't asked.
+- **The session already had prompts:** it stays on the Router alias, which is a copy of the Backing model.
 - **The config is invalid or missing:** there is no Router alias, and one Notice names the file and the field. OpenCode works as it does without the plugin.
 
 A server plugin can't show a Notice itself. It sends the event `rpc.model-match.notice`, and logs it.

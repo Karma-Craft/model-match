@@ -379,6 +379,7 @@ Carried from current behaviour:
 - **Ownership.** The router acts on a session only while its effective model is the Router alias or its pinned Route. Picking another model ends Ownership.
 - **Bypass.** A session whose effective model is not the alias is never classified.
 - **First real prompt.** A session on the alias with no earlier user prompt is classified once, then pinned through `switchModel`. Later prompts reuse the Route and are never classified again.
+- **Blank first prompt** (decided 2026-12-31). A first prompt with no text, or only whitespace (such as one of only images), pins the session to the Backing model without asking the Classifier. The decision is `Fallback` with cause `NoText`.
 - **User history.** A session that already had user prompts and is then switched to the alias is not classified. It runs on the Backing model like any un-pinned request, and the decision is `Skipped` with reason `UserHistory`.
 - **Synthetic messages** never trigger classification.
 - **Pinned sessions** are held in memory, at most 256 at a time; the least recently used pin is dropped first.
@@ -409,7 +410,7 @@ Decided 2026-12-24, replacing open item 5. The line format and the salted finger
 | `prompt` | `{ fingerprint, length, text? }` | `fingerprint` is `sha256:` plus the first 32 hex digits of SHA-256 over salt, one `0x00` byte, then the prompt text (all UTF-8). `length` is the prompt's length in UTF-16 code units. `text` only with the opt-in below. |
 | `questions` | list | One entry per question asked, in order: `{ question, index?, percentages?, confidence?, ms? }`. `question` is `difficulty` or `deliverable`. `index` is the zero-based option answered. `percentages` are the shares in asked order. `ms` is the question's round trip. A value the Classifier didn't report is absent, and a reader must treat it as absent, not as 0. A decision that asked nothing logs `[]`. |
 | `why` | string | `Routed`, `Fallback`, `Diverted`, `FailedOver` or `Skipped`. |
-| `cause` | string | For `Fallback`: the Classifier error tag (`ClassifierUnavailable`, `ClassifierTimeout`, `ClassifierInvalidAnswer`) or `NoCandidates`. For `Skipped`: `UserHistory` or `NoFallbackModel`. For `Diverted` and `FailedOver`: the Failure kind name as written in config, such as `auth`, `overloaded` or a Backend-defined kind. |
+| `cause` | string | For `Fallback`: the Classifier error tag (`ClassifierUnavailable`, `ClassifierTimeout`, `ClassifierInvalidAnswer`), `NoCandidates` or `NoText`. For `Skipped`: `UserHistory` or `NoFallbackModel`. For `Diverted` and `FailedOver`: the Failure kind name as written in config, such as `auth`, `overloaded` or a Backend-defined kind. |
 | `chosen` | `{ providerID, id, variant? }` | The model the decision switches to. |
 | `from` | `{ providerID, id, variant? }` | For `Diverted` and `FailedOver`: the model moved away from. |
 | `ms` | number | Total decision time. |
