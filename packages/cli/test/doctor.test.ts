@@ -28,6 +28,7 @@ interface Machine {
   /** More fields of the `mlx` Backend, and of its `qwen` Family. */
   readonly backend?: object;
   readonly family?: object;
+  readonly classifier?: object;
   readonly reserve?: Record<string, number>;
   readonly key?: boolean;
 }
@@ -37,6 +38,7 @@ const on = async ({
   status,
   backend,
   family,
+  classifier,
   reserve = { unified: 12 },
   key = true,
 }: Machine = {}) => {
@@ -44,6 +46,7 @@ const on = async ({
   const home = await makeHome({
     ...config,
     reserve,
+    ...(classifier ? { classifier } : {}),
     backends: {
       ...config.backends,
       mlx: {
@@ -110,16 +113,21 @@ describe("doctor", () => {
     await assertSchema(envelope);
   });
 
-  // The one file every Nix shell has in the store is the runtime itself.
+  // The one file every Nix shell has in the store is the runtime itself. It is the classifier key,
+  // which `doctor` never reads.
   test.skipIf(!process.execPath.startsWith("/nix/store/"))(
     "only warns on a SecretRef under /nix/store",
     async () => {
       const file = await realpath(process.execPath);
-      const { run } = await on({
-        backend: { probe: { url: "http://127.0.0.1:1", bearer: { file } } },
-      });
-      const { envelope } = await run("doctor");
+      const { run } = await on({ classifier: { key: { file } } });
+      const { envelope, exitCode } = await run("doctor");
+      expect(exitCode).toBe(0);
+      expect(envelope).toMatchObject({ status: "warn", errors: [] });
       expect(codes(envelope.warnings)).toEqual(["secret-in-nix-store"]);
+      // The store path differs from one machine to the next.
+      const shown = JSON.stringify(envelope).replaceAll(file, "/nix/store/<path>");
+      await matchGolden("doctor-warn-secret-in-nix-store", JSON.parse(shown));
+      await assertSchema(envelope);
     },
   );
 
@@ -133,6 +141,28 @@ describe("doctor", () => {
     expect(codes(envelope.errors)).toEqual(["check-failed"]);
     expect(codes(envelope.warnings)).toEqual(["secret-in-nix-store"]);
     expect(envelope.errors[0].message).toContain("backends.mlx.probe.bearer");
+  });
+
+  test("fails on a SecretRef file that is a directory, without saying to create it", async () => {
+    const { run, write } = await on({ key: false });
+    await write("state/model-match/classifier-key/inside", "");
+    const { envelope, exitCode } = await run("doctor");
+    expect(exitCode).toBe(1);
+    expect(envelope.errors[0].message).toEndWith("classifier-key is not a file");
+    expect(envelope.errors[0].hint).toBe("Make it a readable file, or fix classifier.key");
+  });
+
+  test("leaves alone the Probe of a Backend with no enabled Family", async () => {
+    const bearer = { file: "/model-match-test-missing" };
+    const { run, server } = await on({
+      status: 503,
+      family: { enable: false },
+      backend: { probe: { url: "http://127.0.0.1:1", bearer } },
+    });
+    const { envelope, exitCode } = await run("doctor");
+    expect(exitCode).toBe(0);
+    expect(envelope).toMatchObject({ errors: [], data: { probes: [] } });
+    expect(server.seen).toEqual([]);
   });
 
   test("gives a Resource id that nothing reads under its own code", async () => {

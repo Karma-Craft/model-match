@@ -133,7 +133,7 @@ The cgroup limit is read from the router's own process, which runs inside OpenCo
 
 Before it routes to a local Backend, the plugin asks its server for `GET <baseURL>/models`, unless a result from the last 5 seconds stands. A reply that is not a 2xx within 2000 ms takes the Backend Down as `unreachable`, for 30 seconds by default, and a new session is diverted from it. A Probe that passes ends such a Down early. There are no timers, so an idle plugin sends nothing.
 
-`modelmatch` runs the same Probe on each command that looks at models: `resolve` rejects the Families of a server that fails it as `probe-failed`, `backends` shows each result, and `doctor` fails on it.
+`modelmatch` runs the same Probe on each command that looks at models: `resolve` rejects the Families of a server that fails it as `probe-failed`, `backends` shows each result, and `doctor` fails on it. `doctor` skips a Backend with no enabled Family.
 
 `probe` replaces the URL, the timeout or adds a bearer, and `"probe": false` turns it off. A Probe goes straight to the server, never through a proxy. A bearer that can't be read is left out with a warning.
 

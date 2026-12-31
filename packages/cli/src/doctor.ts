@@ -52,7 +52,10 @@ const checkSecrets = Effect.fnUntraced(function* (refs: readonly (readonly [stri
     const why = yield* Effect.promise(() => unusable(file));
     if (why) {
       errors.push(
-        failed(`${field}: the SecretRef file ${file} ${why}`, `Create the file, or fix ${field}`),
+        failed(
+          `${field}: the SecretRef file ${file} ${why}`,
+          `${why === "is missing" ? "Create the file" : "Make it a readable file"}, or fix ${field}`,
+        ),
       );
     }
     // A link into the store counts too: what it holds is readable by every user.
@@ -133,7 +136,9 @@ export const doctor = Effect.fnUntraced(function* (options: { models: string | u
   const { backends, reserve, classifier } = config;
   // Read once, so that every verdict is about the same amounts.
   const snapshot = yield* Resources.use(({ read }) => read);
-  const probes = yield* probeBackends(backends);
+  // A Backend with no enabled Family is not in use, so nothing of its Probe can fail the check.
+  const used = backends.filter((backend) => backend.families.some(({ enable }) => enable));
+  const probes = yield* probeBackends(used);
   const { rejected } = yield* resolveAdmitted(config, catalog, probes).pipe(
     Effect.provideService(Resources, { read: Effect.succeed(snapshot) }),
   );
@@ -160,7 +165,7 @@ export const doctor = Effect.fnUntraced(function* (options: { models: string | u
 
   const secrets = yield* checkSecrets([
     ["classifier.key", classifier.key],
-    ...backends.flatMap(({ name, server }) => {
+    ...used.flatMap(({ name, server }) => {
       const bearer = server?.probe ? server.probe.bearer : undefined;
       return bearer ? [[`backends.${name}.probe.bearer`, bearer] as const] : [];
     }),
