@@ -193,6 +193,26 @@ describe("a pinned session", () => {
     expect(agent.model("s")).toMatchObject({ id: haiku.id });
   });
 
+  test("takes an Effort chosen when the alias is picked again, and then keeps it", async () => {
+    const agent = new Agent();
+    agent.pick("s", alias);
+    const route = () => agent.model("s");
+    const seen = await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s", "first");
+        agent.pick("s", { ...alias, variant: "max" });
+        yield* agent.prompt("s", "second");
+        const chosen = route();
+        agent.pick("s", alias);
+        yield* agent.prompt("s", "third");
+        return [chosen, route()];
+      }),
+    );
+    const raised = { providerID: haiku.providerID, id: haiku.id, variant: "max" };
+    expect(seen).toEqual([raised, raised]);
+    expect(agent.classified).toEqual(["first"]);
+  });
+
   test("is left alone once the user picks another model", async () => {
     const agent = new Agent();
     agent.pick("s", alias);

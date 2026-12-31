@@ -19,12 +19,14 @@ import {
 export const alias: ModelRef = { providerID: "claude-agent", id: "auto" };
 export const haiku: Route = {
   backend: "claude",
+  family: "haiku",
   providerID: "claude-agent",
   id: "claude-haiku-4-5",
   variant: "low",
 };
 export const sonnet: Route = {
   backend: "claude",
+  family: "sonnet",
   providerID: "claude-agent",
   id: "claude-sonnet-5",
   variant: "medium",
@@ -122,6 +124,7 @@ export class Agent {
     });
     const selection = Layer.succeed(Selection, {
       pool: Effect.sync(() => this.pool),
+      withEffort: (route, effort) => ({ ...route, variant: effort }),
       select: (_pool, request) => {
         this.selections.push(request);
         return haiku;

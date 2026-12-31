@@ -72,7 +72,13 @@ const make = Effect.gen(function* () {
     const pinned = pins.get(sessionID);
     // On its Route there is nothing to do, and on any other model the session is not ours.
     if (Option.isNone(choice)) return Option.none<RouteDecision>();
-    const decision = pinned ?? (yield* decide(sessionID, promptText, choice.value));
+    const made = pinned ?? (yield* decide(sessionID, promptText, choice.value));
+    const { explicitEffort } = choice.value;
+    // An Effort chosen when the alias is picked again applies to the pinned model.
+    const decision =
+      pinned && made._tag !== "Skipped" && explicitEffort !== undefined
+        ? { ...made, chosen: selection.withEffort(made.chosen, explicitEffort) }
+        : made;
     pins.set(sessionID, decision);
     // The user may have picked another model while the Classifier was answering. That choice wins.
     if (decision._tag !== "Skipped" && Option.isSome(yield* aliasChoice(sessionID))) {

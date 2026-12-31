@@ -12,10 +12,11 @@ export interface AgentNames {
 
 /** Puts what was selected in the agent's words. */
 export const toRoute = (
-  { candidate: { backend, providerID, id }, effort }: Selected,
+  { candidate: { backend, family, providerID, id }, effort }: Selected,
   { variantFor }: AgentNames,
 ): Route => ({
   backend: backend.name,
+  family: family.name,
   providerID,
   id,
   ...(effort === undefined ? {} : { variant: variantFor(backend.name, effort) }),

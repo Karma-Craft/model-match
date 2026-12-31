@@ -380,6 +380,7 @@ Carried from current behaviour:
 - **Bypass.** A session whose effective model is not the alias is never classified.
 - **First real prompt.** A session on the alias with no earlier user prompt is classified once, then pinned through `switchModel`. Later prompts reuse the Route and are never classified again.
 - **Blank first prompt** (decided 2026-12-31). A first prompt with no text, or only whitespace (such as one of only images), pins the session to the Backing model without asking the Classifier. The decision is `Fallback` with cause `NoText`.
+- **Effort on a pinned session** (decided 2026-12-31). Picking the alias again with an explicit Effort keeps the pinned Backend and model and applies that Effort, clamped to what the Family allows. The result is the session's Route from then on. Picking the alias again without an Effort restores the Route as it is.
 - **User history.** A session that already had user prompts and is then switched to the alias is not classified. It runs on the Backing model like any un-pinned request, and the decision is `Skipped` with reason `UserHistory`.
 - **Synthetic messages** never trigger classification.
 - **Pinned sessions** are held in memory, at most 256 at a time; the least recently used pin is dropped first.

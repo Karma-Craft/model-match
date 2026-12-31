@@ -4,7 +4,8 @@ import type { Backend } from "../domain/backend.ts";
 import { bandPool, resolveCandidates } from "../domain/candidates.ts";
 import type { RoutingConfig } from "../domain/config.ts";
 import type { Candidate, Route } from "../domain/model.ts";
-import { type SelectionRequest, selectForBand } from "../domain/select.ts";
+import type { Effort } from "../domain/effort.ts";
+import { effortFor, type SelectionRequest, selectForBand } from "../domain/select.ts";
 import { Host, type HostError } from "../ports/host.ts";
 
 /** Turns what the Classifier said into a Route. */
@@ -18,6 +19,8 @@ export class Selection extends Context.Service<
       pool: Arr.NonEmptyReadonlyArray<Candidate>,
       request: SelectionRequest,
     ) => Route;
+    /** The same model with another Effort, clamped to what its Family allows. */
+    readonly withEffort: (route: Route, effort: Effort) => Route;
   }
 >()("@model-match/core/Selection") {
   /** Selects among the models that the agent lists at the time. */
@@ -38,6 +41,17 @@ export class Selection extends Context.Service<
               .candidates,
         ),
         select: (pool, request) => toRoute(selectForBand(pool, routing, request), names),
+        withEffort: (route, requested) => {
+          const family = backends
+            .find(({ name }) => name === route.backend)
+            ?.families.find(({ name }) => name === route.family);
+          if (!family) return route;
+          const { variant: _replaced, ...model } = route;
+          const effort = effortFor(family, requested, routing.disabledEfforts);
+          return effort === undefined
+            ? model
+            : { ...model, variant: names.variantFor(route.backend, effort) };
+        },
       })),
     );
 }

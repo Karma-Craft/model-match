@@ -1,5 +1,6 @@
 import { Array as Arr, Order } from "effect";
 import type { Band } from "./band.ts";
+import type { Family } from "./backend.ts";
 import type { RoutingConfig } from "./config.ts";
 import { type Effort, effortScale } from "./effort.ts";
 import type { Candidate } from "./model.ts";
@@ -41,6 +42,22 @@ const clamp = (requested: Effort, allowed: readonly Effort[]): Effort => {
   return Arr.isReadonlyArrayNonEmpty(allowed) ? Arr.min(allowed, nearest) : "none";
 };
 
+/** The Family's Efforts that config doesn't disable. */
+const allowedEfforts = (
+  { efforts }: Family,
+  disabledEfforts: readonly Effort[],
+): readonly Effort[] => efforts.filter((effort) => !disabledEfforts.includes(effort));
+
+/** The Effort a model of the Family is sent for a requested one. Absent for no variant. */
+export const effortFor = (
+  family: Family,
+  requested: Effort,
+  disabledEfforts: readonly Effort[],
+): Selected["effort"] => {
+  const effort = clamp(requested, allowedEfforts(family, disabledEfforts));
+  return effort === "none" ? undefined : effort;
+};
+
 /** Picks by the `balanced` rule. The pool is in declaration order, which breaks the last ties. */
 export const selectForBand = (
   pool: Arr.NonEmptyReadonlyArray<Candidate>,
@@ -48,9 +65,9 @@ export const selectForBand = (
   { band, explicitEffort }: SelectionRequest,
 ): Selected => {
   const candidate = Arr.min(pool, balanced(bands[band]));
-  const allowed = candidate.family.efforts.filter((effort) => !disabledEfforts.includes(effort));
-  const effort = clamp(explicitEffort ?? bandEfforts[band], allowed);
-  return effort === "none" ? { candidate } : { candidate, effort };
+  const requested = explicitEffort ?? bandEfforts[band];
+  const effort = effortFor(candidate.family, requested, disabledEfforts);
+  return effort === undefined ? { candidate } : { candidate, effort };
 };
 
 /** Whether every Band leads to the same Route, so that there is nothing to ask the Classifier. */

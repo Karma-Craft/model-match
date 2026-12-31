@@ -127,6 +127,18 @@ describe.skipIf(!binary)("a first prompt", () => {
     expect(answered).toMatchObject([{ model: "claude-haiku-4-5", effort: "high" }]);
   }, 60_000);
 
+  test("takes an Effort chosen when the alias is picked again", async () => {
+    const opencode = await startOpenCode();
+    const session = await opencode.session(alias);
+    await opencode.prompt(session, "The first prompt");
+    // Haiku has no `medium`, and the nearest levels tie, so the higher one is sent.
+    await opencode.pick(session, { ...alias, variant: "medium" });
+    expect(await opencode.prompt(session, "The second prompt")).toMatchObject([
+      { model: "claude-haiku-4-5", effort: "high" },
+    ]);
+    expect(opencode.classifier.requests).toHaveLength(1);
+  }, 60_000);
+
   const { haiku } = claudeBackend.families;
 
   test("is not classified if one Candidate has no Effort to choose", async () => {

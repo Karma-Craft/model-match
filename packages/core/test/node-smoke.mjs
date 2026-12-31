@@ -164,7 +164,12 @@ assert.equal(isSettled(candidates, { explicitEffort: "low" }), true);
 
 // The same, in the agent's own names.
 const names = { ...catalog, variantFor: (_backend, effort) => `${effort}-effort` };
-const route = { backend: "claude", providerID: "claude-agent", id: "claude-sonnet-5" };
+const route = {
+  backend: "claude",
+  family: "sonnet",
+  providerID: "claude-agent",
+  id: "claude-sonnet-5",
+};
 assert.deepEqual(toRoute(selected, names), { ...route, variant: "low-effort" });
 const lister = Layer.succeed(Host, { listModels: Effect.succeed(models) });
 const live = Selection.layer({ routing, backends: [claude] }, names).pipe(Layer.provide(lister));

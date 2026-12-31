@@ -23,7 +23,8 @@ export interface Candidate {
   readonly id: string;
 }
 
-/** The model a session is pinned to, and the name of the Backend that serves it. */
+/** The model a session is pinned to, with the names of its Backend and Family. */
 export interface Route extends ModelRef {
   readonly backend: string;
+  readonly family: string;
 }
