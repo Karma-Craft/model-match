@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Option } from "effect";
+import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect";
 import type { Backend } from "../domain/backend.ts";
 import {
   classifyFailure,
@@ -22,6 +22,13 @@ const make = (backends: readonly Backend[]) =>
     const host = yield* Host;
     const kinds = new Map(backends.map((b) => [b.name, failureKindsOf(b.failureKinds)]));
     const outages = new Map<string, Outage>();
+    const locks = new Map(backends.map((b) => [b.name, Semaphore.makeUnsafe(1)]));
+
+    /** One at a time per Backend, so that no login change is read halfway into a failure. */
+    const serialized =
+      (backend: string) =>
+      <A, E>(effect: Effect.Effect<A, E>) =>
+        locks.get(backend)?.withPermit(effect) ?? effect;
 
     const login = (backend: string) =>
       host
@@ -68,7 +75,12 @@ const make = (backends: readonly Backend[]) =>
       }
     });
 
-    return { failed, outageOf, loginChanged };
+    return {
+      failed: (backend: string, failure: Failure) =>
+        failed(backend, failure).pipe(serialized(backend)),
+      outageOf,
+      loginChanged: (backend: string) => loginChanged(backend).pipe(serialized(backend)),
+    };
   });
 
 /** Which Backends are Down, from the outcomes of requests and from logins. */

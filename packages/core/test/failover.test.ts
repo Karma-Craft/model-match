@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { RouteDecision } from "../src/index.ts";
 import { backingRoute, claude, other, OutageAgent, twoBackends } from "./outage-agent.ts";
@@ -111,7 +111,110 @@ describe("a failed request on the session's Route", () => {
   });
 });
 
+const onSonnet = { backend: "claude", id: "sonnet" };
+
+describe("a failed compaction", () => {
+  test("moves nothing, uses up no Failover, and still takes the Backend Down", async () => {
+    const agent = new OutageAgent();
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        expect(yield* agent.fail("s", { status: 401 }, onSonnet, true)).toBe(false);
+        expect(agent.on("s")).toBe(sonnet);
+        expect(agent.notices).toEqual([]);
+        expect(yield* agent.fail("s")).toBe(true);
+        return yield* agent.prompt("new");
+      }),
+    );
+    expect(decision).toMatchObject({ _tag: "Diverted" });
+  });
+
+  test("is not sent again after the turn's Failover", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        expect(yield* agent.fail("s", { status: 401 }, onSonnet, true)).toBe(false);
+      }),
+    );
+  });
+});
+
+describe("another request in flight when the session moved", () => {
+  test("is sent again, without another move", async () => {
+    const agent = new OutageAgent([...twoBackends, backend("third", { large: { tier: 4 } })]);
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        expect(yield* agent.fail("s", { status: 401 }, onSonnet)).toBe(true);
+      }),
+    );
+    expect(agent.on("s")).toBe(big);
+    expect(agent.notices).toHaveLength(1);
+  });
+
+  test("is left alone if it is of another model, or the user has picked one", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        expect(yield* agent.fail("s", { status: 401 }, { backend: "claude", id: "haiku" })).toBe(
+          false,
+        );
+        agent.pick("s", { providerID: "claude-agent", id: "haiku" });
+        expect(yield* agent.fail("s", { status: 401 }, onSonnet)).toBe(false);
+      }),
+    );
+  });
+});
+
+test("a model the user picks while the target is chosen stays", async () => {
+  const agent = new OutageAgent();
+  await agent.run(
+    Effect.gen(function* () {
+      yield* agent.prompt("s");
+      agent.onList = () => agent.pick("s", { providerID: "claude-agent", id: "haiku" });
+      expect(yield* agent.fail("s")).toBe(false);
+    }),
+  );
+  expect(agent.on("s")).toBe("claude-agent/haiku");
+  expect(agent.notices).toEqual([]);
+});
+
 describe("how long a Failover lasts", () => {
+  test("a Backend that is Down again after its Cooldown gets no session back", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        yield* TestClock.adjust("600 seconds");
+        yield* agent.fail("nobody", { status: 401 }, onSonnet);
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(big);
+  });
+
+  test("a switch back that fails is made on the next prompt", async () => {
+    const agent = new OutageAgent();
+    await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("s");
+        yield* agent.fail("s");
+        yield* TestClock.adjust("600 seconds");
+        agent.switchFails = true;
+        yield* Effect.flip(agent.prompt("s"));
+        agent.switchFails = false;
+        yield* agent.prompt("s");
+      }),
+    );
+    expect(agent.on("s")).toBe(sonnet);
+  });
+
   test("true: until the failed Backend Recovers at the end of its Cooldown", async () => {
     const agent = new OutageAgent();
     await agent.run(
@@ -317,6 +420,29 @@ describe("Recovery by login", () => {
     );
     expect(agent.on("s")).toBe(sonnet);
   });
+});
+
+test("a login fixed while a failure is being recorded still Recovers", async () => {
+  const agent = new OutageAgent();
+  agent.connections.set("claude", { id: "old", needsAuth: false });
+  const decision = await agent.run(
+    Effect.gen(function* () {
+      yield* agent.prompt("first");
+      const held = yield* Deferred.make<void>();
+      agent.holdLogin = held;
+      const failing = yield* Effect.forkChild(agent.fail("first"), { startImmediately: true });
+      // Until the failure is reading the login.
+      while (agent.holdLogin) yield* Effect.yieldNow;
+      yield* agent.changeLogin("claude", { id: "new", needsAuth: false });
+      yield* Effect.promise(() => Bun.sleep(10));
+      yield* Deferred.succeed(held, undefined);
+      yield* Fiber.join(failing);
+      // Events are taken in order, so this returns after the login change was.
+      yield* agent.fail("nobody", {}, { backend: "undeclared", id: "" });
+      return yield* agent.prompt("s");
+    }),
+  );
+  expect(decision).toMatchObject({ _tag: "Routed", chosen: { backend: "claude" } });
 });
 
 test("a shorter Down never cuts a longer one short", async () => {

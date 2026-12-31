@@ -7,6 +7,7 @@ import {
   type Failure,
   Health,
   Host,
+  HostError,
   type HostEvent,
   type ModelRef,
   type Notice,
@@ -51,6 +52,11 @@ export class OutageAgent {
   readonly connections = new Map<string, Connection>();
   readonly notices: Notice[] = [];
   classified = 0;
+  switchFails = false;
+  /** Runs when the core lists the models. */
+  onList = () => {};
+  /** Holds back the next reading of a login, which answers what it was when asked. */
+  holdLogin: Deferred.Deferred<void> | undefined;
   readonly #events = Effect.runSync(Queue.unbounded<HostEvent>());
 
   constructor(readonly backends: readonly Backend[] = twoBackends) {}
@@ -82,6 +88,7 @@ export class OutageAgent {
     sessionID: string,
     failure: Failure = { status: 401 },
     model?: { backend: string; id: string },
+    compaction?: true,
   ) {
     return Effect.gen({ self: this }, function* () {
       const current = this.sessions.get(sessionID)?.model;
@@ -92,10 +99,17 @@ export class OutageAgent {
         backend: model?.backend ?? current?.providerID.replace("-agent", "") ?? "claude",
         model: model?.id ?? current?.id ?? "",
         ...failure,
+        ...(compaction && { compaction }),
         answer: (retry) => Effect.asVoid(Deferred.succeed(answered, retry)),
       });
       return yield* Deferred.await(answered);
     });
+  }
+
+  /** Reports a changed login, without waiting for the core to have read it. */
+  changeLogin(backendName: string, connection: Connection) {
+    this.connections.set(backendName, connection);
+    return Queue.offer(this.#events, { type: "connection.changed", backend: backendName });
   }
 
   /** The agent says a login may have changed, and the core has read it when this returns. */
@@ -117,15 +131,30 @@ export class OutageAgent {
 
   #layer() {
     const host = Layer.succeed(Host, {
-      listModels: Effect.sync(() => fullCatalog(this.backends).models),
+      listModels: Effect.sync(() => {
+        this.onList();
+        return fullCatalog(this.backends).models;
+      }),
       effectiveModel: (sessionID) =>
         Effect.sync(() => Option.fromUndefinedOr(this.sessions.get(sessionID)?.model)),
       hasUserHistory: (sessionID) =>
         Effect.sync(() => (this.sessions.get(sessionID)?.prompts ?? 0) > 0),
-      switchModel: (sessionID, ref) => Effect.sync(() => this.pick(sessionID, ref)),
+      switchModel: (sessionID, ref) =>
+        Effect.suspend(() => {
+          if (this.switchFails) {
+            return Effect.fail(new HostError({ operation: "switchModel", message: "offline" }));
+          }
+          this.pick(sessionID, ref);
+          return Effect.void;
+        }),
       notify: (notice) => Effect.sync(() => void this.notices.push(notice)),
       activeConnection: (name) =>
-        Effect.sync(() => Option.fromUndefinedOr(this.connections.get(name))),
+        Effect.suspend(() => {
+          const connection = Option.fromUndefinedOr(this.connections.get(name));
+          const held = this.holdLogin;
+          this.holdLogin = undefined;
+          return held ? Effect.as(Deferred.await(held), connection) : Effect.succeed(connection);
+        }),
       probe: () => Effect.succeed({ ok: true }),
       report: Stream.fromQueue(this.#events),
     });

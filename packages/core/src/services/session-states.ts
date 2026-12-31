@@ -1,5 +1,4 @@
 import type { Route } from "../domain/model.ts";
-import type { Outage } from "../domain/health.ts";
 
 const capacity = 256;
 
@@ -8,8 +7,8 @@ export interface Move {
   readonly to: Route;
   /** The Backend it moved away from. */
   readonly backend: string;
-  /** Held until that Backend Recovers from this. Absent, only the turn is. */
-  readonly outage?: Outage;
+  /** Kept until that Backend Recovers. Otherwise only for the turn. */
+  readonly held: boolean;
 }
 
 export interface SessionState {
@@ -19,6 +18,8 @@ export interface SessionState {
   moves: readonly Move[];
   /** Whether this turn has had its Failover. */
   failedOver: boolean;
+  /** The model this turn's Failover left, which may have other requests in flight. */
+  left?: { readonly backend: string; readonly id: string } | undefined;
 }
 
 /** The model the session belongs on now. */

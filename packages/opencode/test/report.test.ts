@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { failedRequest } from "../src/report.ts";
+import { compactionMark, failedRequest } from "../src/report.ts";
 
 const failed = (error: { type: string; message: string; status?: number }) =>
   failedRequest({ sessionID: "ses_1", model: { id: "claude-sonnet-5" }, error }, "claude");
@@ -30,4 +30,41 @@ describe("a failed request from OpenCode", () => {
   ])("is no refused connection otherwise: %j", (error) => {
     expect(failed(error).connection).toBeUndefined();
   });
+});
+
+describe("whether a failed request was a compaction", () => {
+  const compaction = (
+    error: { status?: number; body?: string },
+    lastKind?: "primary" | "compaction",
+  ) =>
+    failedRequest(
+      {
+        sessionID: "ses_1",
+        model: { id: "claude-sonnet-5" },
+        error: {
+          type: "provider.auth",
+          message: "expired",
+          ...(error.status === undefined ? {} : { status: error.status }),
+          ...(error.body === undefined ? {} : { response: { body: error.body } }),
+        },
+      },
+      "claude",
+      lastKind,
+    ).compaction;
+
+  test("is told by the mark on the response, whatever was requested since", () => {
+    expect(compaction({ status: 401, body: `${compactionMark}{}` }, "primary")).toBe(true);
+  });
+
+  test("is no compaction for an HTTP error without the mark", () => {
+    expect(compaction({ status: 401, body: "{}" }, "compaction")).toBeUndefined();
+  });
+
+  test.each([{}, { status: 200, body: "{}" }])(
+    "goes by the last request without a failed response: %j",
+    (error) => {
+      expect(compaction(error, "compaction")).toBe(true);
+      expect(compaction(error, "primary")).toBeUndefined();
+    },
+  );
 });

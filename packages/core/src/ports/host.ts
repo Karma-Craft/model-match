@@ -46,6 +46,8 @@ export type HostEvent =
       readonly message?: string;
       /** Set when the TCP connection was refused, so there is no status. */
       readonly connection?: "refused";
+      /** Set for a request that summarizes the history, which never moves a session. */
+      readonly compaction?: true;
       /**
        * Set by an agent that holds the failed request: the core calls it once, with whether to send
        * the request again now, on the model the session was just switched to.
