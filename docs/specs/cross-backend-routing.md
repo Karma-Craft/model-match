@@ -618,7 +618,7 @@ A state file that the plugin writes and the CLI reads may be added after v1 as a
 - **Streams:** in JSON mode stdout is always valid JSON, also on failure, and diagnostics go to stderr. No ANSI codes or spinners without a TTY or with `NO_COLOR`. The CLI never prompts and uses long flag names.
 - **Exit codes:** `0` ok, `1` doctor found a failure (or an internal error), `2` usage or config error, `3` resolve found no admissible Backend.
 - **Output mode** comes from one pure `resolveMode`, in this order: `--output` > `--json`/`--no-json` > environment markers > whether stdout is a TTY. The markers are `AGENT`, `CLAUDECODE`, `CI` and `AI_AGENT`. "Set" means non-empty and not `0`, `false`, `no` or `off`. A human with `CI=true` gets JSON; `--output text` overrides it (MIT-112, MIT-128).
-- **Framework:** `effect/cli` from Effect 4.2.1, pinned exactly. Its declarations are `@stability unstable`, so the glue stays in one file. Keep the default `renderErrors`, and have the presenter record exit code 2 for usage errors (MIT-128).
+- **Framework:** `effect/cli` from the same Effect the whole repo pins: the version OpenCode gives its plugins, 4.1.0 for OpenCode 2.6.7, pinned exactly. The pin moves when the supported OpenCode release moves its own. Its declarations are `@stability unstable`, so the glue stays in one file. 4.1.0 has no `CommandSpec`, so `schema` builds the command tree from the `Command` fields and each command's `HelpDoc`. Keep the default `renderErrors`, and have the presenter record exit code 2 for usage errors (MIT-128).
 - `--help` includes examples and the exit-code table. CI runs conformance and golden tests on every command's output.
 
 ## Repo shape (MIT-109, MIT-112)
@@ -638,6 +638,8 @@ GLOSSARY.md          Domain terms (Pocock format).
 
 - Bun workspaces with a single root component (MIT-109). v1 is versioned by a manual tag; release-please in manifest mode is deferred until the repo is public (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
 - No devenv. The flake provides `devShells.default` (local) and `devShells.ci` (CI installs everything through Nix) (MIT-109).
+
+**Effect in the bundles.** OpenCode replaces a plugin's `effect` and `@opencode/plugin` imports with its own copies and refuses to load them from the plugin's `node_modules`. The plugin bundle keeps `effect`, `effect/*` and `@opencode/plugin` external; the CLI bundle inlines Effect.
 
 ## Testing strategy
 
