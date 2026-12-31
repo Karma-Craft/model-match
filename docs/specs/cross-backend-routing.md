@@ -498,10 +498,10 @@ Example:
     "claude": {
       "location": "cloud",
       "families": {
-        "haiku":  { "tier": 2, "match": "claude-haiku-(?<version>\\d+(?:-\\d+)?)",  "efforts": ["low", "medium", "high"] },
-        "sonnet": { "tier": 4, "match": "claude-sonnet-(?<version>\\d+(?:-\\d+)?)", "efforts": ["low", "medium", "high", "max"] },
-        "opus":   { "tier": 5, "match": "claude-opus-(?<version>\\d+(?:-\\d+)?)",   "efforts": ["low", "medium", "high", "max"], "enable": false },
-        "fable":  { "tier": 4, "match": "claude-fable-(?<version>\\d+(?:-\\d+)?)",  "efforts": ["low", "medium", "high"], "prose": true }
+        "haiku":  { "tier": 2, "match": "claude-haiku-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",  "efforts": ["low", "medium", "high"] },
+        "sonnet": { "tier": 4, "match": "claude-sonnet-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?", "efforts": ["low", "medium", "high", "max"] },
+        "opus":   { "tier": 5, "match": "claude-opus-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",   "efforts": ["low", "medium", "high", "max"], "enable": false },
+        "fable":  { "tier": 4, "match": "claude-fable-(?<version>\\d{1,2}(?:-\\d{1,2})?)(?:-\\d{8})?",  "efforts": ["low", "medium", "high"], "prose": true }
       },
       "failureKinds": {
         "quota": { "match": { "message": "usage limit reached" } }
@@ -511,7 +511,7 @@ Example:
       "location": "local",
       "baseURL": "http://127.0.0.1:8080/v1",
       "families": {
-        "qwen": { "tier": 3, "match": "Qwen4-35B-A3B.*", "requires": { "unified": 35 } }
+        "qwen": { "tier": 3, "match": "(?:[^/]+/)?Qwen4-35B-A3B.*", "requires": { "unified": 35 } }
       },
       "failureKinds": {
         "context-overflow": { "match": { "status": [400], "message": "context length" }, "down": "none", "failover": "once" },
@@ -531,7 +531,7 @@ Example:
 }
 ```
 
-`requires.unified = 35` is MIT-119's estimate for Qwen4-35B-A3B at 32k context. `mlx` omits `api`, which defaults to `openai-compatible`. `$schema` is the `file://` URL of the flake package's `schema.json`, as the Nix module writes it (decided 2026-12-24, MIT-240); a hosted URL replaces it when T18 ships.
+The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `claude-sonnet-4-20250514` would rank above `claude-sonnet-4-5` (decided 2026-12-31, MIT-229). The `mlx` pattern allows the organisation that a Hugging Face model ID starts with. `requires.unified = 35` is MIT-119's estimate for Qwen4-35B-A3B at 32k context. `mlx` omits `api`, which defaults to `openai-compatible`. `$schema` is the `file://` URL of the flake package's `schema.json`, as the Nix module writes it (decided 2026-12-24, MIT-240); a hosted URL replaces it when T18 ships.
 
 ### Nix module
 
@@ -567,7 +567,7 @@ let presets = inputs.model-match.lib.presets; in
         mlx = {
           location = "local";
           baseURL = "http://127.0.0.1:8080/v1";
-          families.qwen = { tier = 3; match = "Qwen4-35B-A3B.*"; requires.unified = 35; };
+          families.qwen = { tier = 3; match = "(?:[^/]+/)?Qwen4-35B-A3B.*"; requires.unified = 35; };
           failureKinds = {
             context-overflow = { match = { status = [ 400 ]; message = "context length"; }; down = "none"; failover = "once"; };
             unreachable.down.cooldownSeconds = 15;

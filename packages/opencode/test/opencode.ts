@@ -111,6 +111,8 @@ export const startOpenCode = async (
     readonly urls?: Readonly<Record<string, string>>;
     /** The rest of opencode.json. */
     readonly settings?: object;
+    /** More environment variables for OpenCode. */
+    readonly env?: Readonly<Record<string, string>>;
   } = {},
 ) => {
   if (!binary) throw new Error("MODELMATCH_TEST_OPENCODE is not set");
@@ -194,6 +196,7 @@ export const startOpenCode = async (
       HTTPS_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "127.0.0.1",
       TEST_CLASSIFIER_KEY: classifierKey,
+      ...options.env,
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
