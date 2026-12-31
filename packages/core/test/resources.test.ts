@@ -113,6 +113,18 @@ describe("Linux with amdgpu", () => {
     expect(snapshot.ram).toEqual({ available: 20, total: 32, unit: "GiB" });
   });
 
+  test("holds the memory to offload to to the cgroup limit, and leaves the VRAM", async () => {
+    const snapshot = await linux({
+      ...card("card1", 16 * GiB, GiB),
+      "/proc/self/cgroup": "0::/app\n",
+      "/sys/fs/cgroup/app/memory.max": `${8 * GiB}\n`,
+      "/sys/fs/cgroup/app/memory.current": `${3 * GiB}\n`,
+      "/sys/fs/cgroup/app/memory.stat": `inactive_file ${GiB}\n`,
+    });
+    expect(snapshot.ram).toEqual({ available: 6, total: 8, unit: "GiB" });
+    expect(snapshot.vram).toEqual({ available: 15, total: 16, unit: "GiB", scope: "card1" });
+  });
+
   test("has unreadable VRAM when the used amount can't be read", async () => {
     const snapshot = await linux(card("card1", 16 * GiB));
     expect(snapshot.vram).toBeUndefined();

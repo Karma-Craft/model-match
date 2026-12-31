@@ -107,8 +107,8 @@ const limited = async (system: System, available: number, total: number) => {
 };
 
 /**
- * `vram` and `ram` on Linux. With amdgpu, `ram` is what a model may be offloaded to. Without it,
- * `ram` is also held to the cgroup's limit.
+ * `vram` and `ram` on Linux. `ram` is held to the cgroup's limit, with amdgpu too, where it is what a
+ * model may be offloaded to. The cgroup is this process's own, not the model server's.
  */
 export const readLinuxMemory: ResourceReader = async (system) => {
   if (system.platform !== "linux") return {};
@@ -122,9 +122,7 @@ export const readLinuxMemory: ResourceReader = async (system) => {
   const ram =
     available === undefined || total === undefined
       ? undefined
-      : gpu
-        ? gib(available, total)
-        : await limited(system, available, total);
+      : await limited(system, available, total);
   return {
     ...(ram ? { ram } : {}),
     ...(gpu?.vram ? { vram: gpu.vram } : {}),

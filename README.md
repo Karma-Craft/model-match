@@ -103,10 +103,12 @@ A loaded model already counts against free memory, so the plugin skips this chec
 | --- | --- | --- |
 | `unified` | GiB | macOS, capped at what the GPU may wire |
 | `vram` | GiB | Linux with amdgpu: the card with the most VRAM |
-| `ram` | GiB | Linux, held to the cgroup limit on a machine without amdgpu |
+| `ram` | GiB | Linux, held to the cgroup v2 memory limit |
 | `cpu` | logical cores | Linux and macOS: usable cores less the 1-minute load |
 
 `disk`, and `vram` on other GPUs, have no reader.
+
+The cgroup limit is read from the router's own process, which runs inside OpenCode or the CLI, not from the local model server. A memory limit set on OpenCode alone doesn't bind the server's memory, so it can wrongly reject local models.
 
 ## Compatibility
 
