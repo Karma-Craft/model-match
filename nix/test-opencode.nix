@@ -10,6 +10,7 @@
   sysctl,
   unzip,
   versionCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 let
   # A flake.lock update that changes nixpkgs' OpenCode must change both of these.
@@ -52,7 +53,13 @@ else
     '';
 
     doInstallCheck = true;
-    nativeInstallCheckInputs = [ versionCheckHook ];
+    nativeInstallCheckInputs = [
+      versionCheckHook
+      writableTmpDirAsHomeHook
+    ];
+    # OpenCode writes its log to HOME even to print its version.
+    versionCheckKeepEnvironment = [ "HOME" ];
+    versionCheckProgramArg = "--version";
 
     meta.mainProgram = "opencode";
   }
