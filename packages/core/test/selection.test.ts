@@ -5,13 +5,12 @@ import {
   type Band,
   type Deliverable,
   type Effort,
-  Host,
   type ListedModel,
   type RoutingConfig,
   Selection,
 } from "../src/index.ts";
-import { Array as Arr, Effect, Layer, Option, Stream } from "effect";
-import { backend, catalog } from "./pool.ts";
+import { Array as Arr, Effect, Layer } from "effect";
+import { backend, catalog, lister } from "./pool.ts";
 
 const routing = {
   bias: "balanced",
@@ -30,19 +29,9 @@ const run = <A, E>(
   use: Effect.Effect<A, E, Selection>,
   changes: Partial<RoutingConfig> = {},
 ) => {
-  const host = Layer.succeed(Host, {
-    listModels: Effect.succeed(models),
-    effectiveModel: () => Effect.succeed(Option.none()),
-    hasUserHistory: () => Effect.succeed(false),
-    switchModel: () => Effect.void,
-    notify: () => Effect.void,
-    activeConnection: () => Effect.succeed(Option.none()),
-    probe: () => Effect.succeed({ ok: true }),
-    report: Stream.empty,
-  });
   const config = { routing: { ...routing, ...changes }, backends };
   return Effect.runPromise(
-    use.pipe(Effect.provide(Selection.layer(config, names).pipe(Layer.provide(host)))),
+    use.pipe(Effect.provide(Selection.layer(config, names).pipe(Layer.provide(lister(models))))),
   );
 };
 

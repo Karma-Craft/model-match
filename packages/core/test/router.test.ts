@@ -206,6 +206,15 @@ describe("with a Prose Family Candidate", () => {
     expect(asked).toBe(0);
   });
 
+  test.each([
+    ["provider", { ...haiku, providerID: "other-agent" }],
+    ["variant", { ...haiku, variant: "medium" }],
+  ])("the Deliverable is asked when the picks differ only in %s", async (_name, other) => {
+    const { decision, asked } = await prompt("document", other);
+    expect(decision).toEqual(RouteDecision.Routed({ chosen: other }));
+    expect(asked).toBe(1);
+  });
+
   test("one Band Candidate with a settled Effort is still asked about", async () => {
     const agent = new Agent();
     agent.pick("s", { ...alias, variant: "max" });

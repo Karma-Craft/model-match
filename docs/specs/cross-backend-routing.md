@@ -248,7 +248,7 @@ The Deliverable question has three options, not a code-or-prose pair: asked as a
 
 **When questions are skipped** (carried from current behaviour, except the first rule):
 
-- The Classifier is not called at all when the pool is empty. The decision is `Fallback` with cause `NoCandidates` and an empty `questions` list (decided 2026-12-24).
+- The Classifier is not called at all when the pool is empty. The decision is `Fallback` with cause `NoCandidates` and an empty `questions` list (decided 2026-12-24). A pool with only Prose Family Candidates is empty for Band routing, so it too is `Fallback` with cause `NoCandidates` and no Classifier call, even for a document (decided 2026-12-31, MIT-223).
 - No question is asked when the pool has exactly one Candidate and the Effort is already settled (an explicit Effort on the alias, or a Family whose only allowed level is `none`, or with no allowed level; see [Band → Effort](#band--effort)). The decision is `Routed` with an empty `questions` list.
 - The Deliverable question is asked only after the Band question, and only when a Prose Family Candidate exists and the prose pick differs from the Band pick. A failed Deliverable question keeps the Band's pick, records no reading for it, and the decision is still `Routed`.
 

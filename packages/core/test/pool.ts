@@ -1,4 +1,11 @@
-import type { AgentCatalog, Backend, Family } from "../src/index.ts";
+import { Effect, Layer, Option, Stream } from "effect";
+import {
+  type AgentCatalog,
+  type Backend,
+  type Family,
+  Host,
+  type ListedModel,
+} from "../src/index.ts";
 
 /** A Backend from its Families, each matching the model ID that is its own name. */
 export const backend = (
@@ -32,3 +39,16 @@ export const fullCatalog = (backends: readonly Backend[]) =>
   catalog(
     Object.fromEntries(backends.map(({ name, families }) => [name, families.map((f) => f.name)])),
   );
+
+/** A Host that only lists these models. */
+export const lister = (models: readonly ListedModel[]) =>
+  Layer.succeed(Host, {
+    listModels: Effect.succeed(models),
+    effectiveModel: () => Effect.succeed(Option.none()),
+    hasUserHistory: () => Effect.succeed(false),
+    switchModel: () => Effect.void,
+    notify: () => Effect.void,
+    activeConnection: () => Effect.succeed(Option.none()),
+    probe: () => Effect.succeed({ ok: true }),
+    report: Stream.empty,
+  });
