@@ -2,7 +2,7 @@
 
 The Agent adapter that binds the Router core to OpenCode 2.6. Terms are in [`GLOSSARY.md`](../../GLOSSARY.md), and every config field is in the [spec](../../docs/specs/cross-backend-routing.md#config-mit-116).
 
-The server plugin adds one model to OpenCode's picker: the Router alias, "Model Router". A session on it is routed on its first prompt. The Classifier says how difficult the task is (its Band), and the plugin pins the session to a Family of the right Tier, in any declared Backend.
+The server plugin adds one model to OpenCode's picker: the Router alias, "Model Match". A session on it is routed on its first prompt. The Classifier says how difficult the task is (its Band), and the plugin pins the session to a Family of the right Tier, in any declared Backend.
 
 ## Config
 

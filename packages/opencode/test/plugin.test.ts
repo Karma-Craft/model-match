@@ -16,7 +16,7 @@ const png =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 const aliases = async (opencode: OpenCode) =>
-  (await opencode.models()).filter(({ name }) => name === "Model Router");
+  (await opencode.models()).filter(({ name }) => name === "Model Match");
 
 const firstPrompt = async (opencode: OpenCode, model: ModelRef = alias) =>
   opencode.prompt(await opencode.session(model), "Fix the typo");
@@ -238,7 +238,7 @@ describe.skipIf(!binary)("routing is off, and OpenCode works", () => {
     expect(notices(opencode)).toEqual([
       {
         level: "warning",
-        title: "Model Router is off",
+        title: "Model Match is off",
         message: expect.stringMatching(
           /model-match\/config\.json is not a valid config\n +backends\.claude\.families\.haiku\.tier: /,
         ),

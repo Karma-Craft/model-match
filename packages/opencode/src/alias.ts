@@ -19,7 +19,7 @@ type ModelEditor = Parameters<Parameters<Plugin.Context["model"]["transform"]>[0
 type OpenCodeModel = ReturnType<ModelEditor["list"]>[number];
 
 const aliasID = "auto";
-const aliasName = "Model Router";
+const aliasName = "Model Match";
 
 export const listedModel = ({
   providerID,

@@ -14,7 +14,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 
 ## Goals
 
-- One picker entry, "Model Router", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
+- One picker entry, "Model Match", that routes across every admitted Family of every healthy Backend, local and cloud (MIT-117, MIT-140).
 - Hardware-aware Admission of local models from live Resources minus a per-machine Reserve, without starting or stopping model servers (MIT-120, MIT-112). This is the headline feature (MIT-121).
 - Per-session pinning with auth-aware Failover across Backends (MIT-113, MIT-115, MIT-121).
 - An offline Classifier that makes no cloud LLM call (MIT-140).
@@ -349,11 +349,11 @@ Decided 2026-12-24, replacing open item 1. The core maps each Band to a requeste
 
 See [ADR 0003](../adr/0003-router-alias-placement.md).
 
-- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Router", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
+- The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Match", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
 - **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone, so in v1 no declared Backend can be kept from hosting the alias (an `alias.exclude` may be added later, non-breaking; see [Decision conflicts resolved](#decision-conflicts-resolved)). The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
 - The alias routes across the whole admitted pool of local and cloud Backends, not only the alias host's models.
 - The adapter chooses the alias host again each time OpenCode rebuilds the model catalog. If the alias host disconnects, the alias moves to the next one in order.
-- **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Router" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
+- **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Match" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
 - Un-pinned requests (titles, compaction, synthetic, generate) run on the alias host's Backing model, which is a real, working copy.
 - On a session's first real prompt, `switchModel` moves the session to the chosen Route, across providers if needed (MIT-110).
 - No virtual `model-match` provider: un-pinned requests to it fail, and `experimental.model.resolve` cannot cross providers (MIT-142).
@@ -763,14 +763,14 @@ The move is a temporary activation step in the consumer. It runs only if the tar
 
 ### Alias continuity (MIT-117)
 
-`alias.hosts = [ "claude" ]` keeps the single "Model Router" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Because the list is a priority list followed by declaration order, the alias can fail over to a local host (`<local>/auto`) once a local Backend is declared, with no change to `alias.hosts`.
+`alias.hosts = [ "claude" ]` keeps the single "Model Match" entry at `claude-agent/auto` while Claude is connected. The consumer's default model and any config keys that reference that ID stay unchanged, and no session needs re-pinning (MIT-124, decision 10). Because the list is a priority list followed by declaration order, the alias can fail over to a local host (`<local>/auto`) once a local Backend is declared, with no change to `alias.hosts`.
 
 ### Validation and rollback (MIT-124, decision 11)
 
 - **Build:** the module's `modelmatch config validate` derivation fails `switch` on a bad config. `nix flake check` evaluates every home configuration.
 - **After switching, on each machine:**
   1. `modelmatch doctor` passes.
-  2. The picker shows exactly one "Model Router" at `claude-agent/auto`.
+  2. The picker shows exactly one "Model Match" at `claude-agent/auto`.
   3. A first prompt routes and appends one decision-log line.
 - **Rollback:** revert the cutover commit and switch, or boot the previous generation. State directories are untouched in either direction. A bad upstream release is held by freezing the flake input.
 - **oMLX:** already removed from the first consumer and out of scope (MIT-109). Nothing remains to migrate.

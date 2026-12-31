@@ -82,7 +82,7 @@ const setup = async (ctx: Plugin.Context) => {
   const notify = await openNotices(ctx);
   const loaded = await loadConfig({ adapters }).pipe(
     Effect.tapError(({ message }) =>
-      notify({ level: "warning", title: "Model Router is off", message }),
+      notify({ level: "warning", title: "Model Match is off", message }),
     ),
     Effect.tap(({ warnings }) =>
       Effect.forEach(warnings, ({ field, message }) => Effect.logWarning(`${field}: ${message}`)),

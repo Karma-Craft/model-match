@@ -17,8 +17,8 @@ The layer that binds the **Router core** to one coding agent: the OpenCode plugi
 _Avoid_: integration, connector, plugin (alone)
 
 **Router alias**:
-The one `<host-provider>/auto` model, named "Model Router", that a user selects to let **model-match** choose a **Route**. It lives in the **Alias host**'s provider, and routes across every admitted **Family** of every healthy **Backend**.
-_Avoid_: auto model, Model Router provider, `model-router/auto`, `model-match/auto`
+The one `<host-provider>/auto` model, named "Model Match", that a user selects to let **model-match** choose a **Route**. It lives in the **Alias host**'s provider, and routes across every admitted **Family** of every healthy **Backend**.
+_Avoid_: auto model, Model Router (its old name), Model Match provider, Model Router provider, `model-router/auto`, `model-match/auto`
 
 **Alias host**:
 The **Backend** whose agent provider holds the **Router alias**: the first connected one with a **Backing model**, taking the Backends listed in `alias.hosts` first and then the rest in declaration order.
