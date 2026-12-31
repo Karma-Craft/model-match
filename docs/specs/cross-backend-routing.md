@@ -370,7 +370,7 @@ See [ADR 0003](../adr/0003-router-alias-placement.md).
 - No virtual `model-match` provider: un-pinned requests to it fail, and `experimental.model.resolve` cannot cross providers (MIT-142).
 - **Accepted cost:** while a host failover is active, the alias ID changes (for example `claude-agent/auto` becomes `<local>/auto`). Sessions pin on their first prompt, so the cost is small.
 - **Re-pinning:** no helper and no `modelmatch repin`; the CLI stays read-only. An upgrade note is written only if an alias ID ever changes (MIT-117 (b)).
-- **To check during implementation:** how the adapter learns that a Backend is "connected" inside the model transform. Either `listModels` comes back empty on disconnect, or the adapter reuses the router's Down state. An acceptance test disconnects the alias host and checks that the alias moves.
+- **Connected** (decided in MIT-228) means that the agent's model list, inside the model transform, has the provider's models. OpenCode leaves out a provider without a login, except one declared in `opencode.json`, which it always lists. The router's Down state plays no part.
 
 ### Backing model
 

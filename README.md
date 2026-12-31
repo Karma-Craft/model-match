@@ -15,6 +15,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Prose Families for document tasks | |
 | Fallback to the Backing model when there is no answer to route on | |
 | Failover, Divert and Recovery | |
+| The Router alias moving to another Backend when its [provider signs out](packages/opencode/README.md#alias-host) | |
 | [Probes](#probes) of local servers in the plugin | |
 | Strict validation of the whole config schema | |
 | Read-only [`modelmatch` CLI](#cli) | |
