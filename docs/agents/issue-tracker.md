@@ -6,7 +6,7 @@ Use the Linear MCP tools:
 
 - **List issues:** `ListIssues` with a Project view of Model Match. Add a filter for status, label or milestone; results are paginated.
 - **Read an issue:** `RetrieveEntities` with `{ "type": "Issue", "id": "MIT-123" }`. Ask for `description`, `comments` and `relations` as needed.
-- **Create an issue:** `CreateIssue` with `team: { key: "MIT" }`, the Model Match project, a `title` and a `description`. Implementation tickets go in the `v1.0.0` milestone, with `blocked by` relations to the tickets they depend on.
+- **Create an issue:** `CreateIssue` with `team: { key: "MIT" }`, the Model Match project, a `title` and a `description`. Implementation tickets go in the `v0.1.0` milestone, with `blocked by` relations to the tickets they depend on.
 - **Update an issue:** `UpdateIssue` with `issue: { id }`. The status field is `state` (for example `state: { name: "In Progress" }`); `status` is silently ignored, so read the issue back after a write.
 
 A decision that changes a value (a default, a name, a version) is Done only after the spec and every open ticket have been searched for the old value and updated.

@@ -232,13 +232,13 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
   - [Acceptance scenario](cross-backend-routing.md#acceptance-scenarios) 7 passes.
 - **Blocked by:** T6, T16.
 
-### T20: v1.0.0 acceptance and tag
+### T20: v0.1.0 acceptance and tag
 
 - **Goal:** the cutover gate (MIT-124, decision 4).
 - **Acceptance:**
   - Every [acceptance scenario](cross-backend-routing.md#acceptance-scenarios) passes, including scenario 10 against the `npm pack` tarball and the flake package.
   - The upstream Classifier measurement's results are applied as defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one.
-  - `v1.0.0` is released through T17.
+  - `v0.1.0` is released through T17.
   - An issue is opened with vimtor/opencode-plugins (MIT-121).
 - **Blocked by:** T11, T12, T14, T15, T17, T18, T19, T22, and the upstream Classifier measurement (d3-lite versus d3.1-nano) having picked `classifier.model` (MIT-170; MIT-124, decision 8).
 
@@ -280,7 +280,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 ### T25: First consumer cutover (MIT-124)
 
-These steps happen in the consumer's repository, not here. They are listed so the dependency on v1.0.0 is explicit.
+These steps happen in the consumer's repository, not here. They are listed so the dependency on v0.1.0 is explicit.
 
 - **T25a: Pin and parity cutover (one commit).**
   - **Acceptance:**
@@ -321,7 +321,7 @@ These steps happen in the consumer's repository, not here. They are listed so th
 | T17 | Release pipeline | T21 |
 | T18 | Docs site | T13, T15 |
 | T19 | Decision log in the plugin | T6, T16 |
-| T20 | v1.0.0 acceptance and tag | T11, T12, T14, T15, T17, T18, T19, T22, upstream Classifier measurement (MIT-170) |
+| T20 | v0.1.0 acceptance and tag | T11, T12, T14, T15, T17, T18, T19, T22, upstream Classifier measurement (MIT-170) |
 | T21 | Package build: `model-match` bundle and flake package | T7, T13, T22 |
 | T22 | OpenCode TUI plugin | T6 |
 | T23 | Config schema completion and JSON Schema generation | T3 |

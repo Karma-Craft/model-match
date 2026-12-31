@@ -10,7 +10,7 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 
 ## Destination
 
-**model-match** is a generic, MIT-licensed router. Its repository is public (decided 2026-12-31), and v1 ships only as a Nix flake, with nothing published to npm (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)). A single Router alias (`<host-provider>/auto`, MIT-117) routes each session across local and cloud Backends declared in one config file. It admits a local Backend's Family only when the machine can run the model right now (MIT-109, MIT-120). The first consumer is a Nix Home Manager configuration. Nix is one way to generate the config, not the only one (MIT-109).
+**model-match** is a generic, MIT-licensed router. Its repository is public (decided 2026-12-31), and v0.1.0 ships only as a Nix flake, with nothing published to npm (decided 2026-12-24, MIT-240; see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)). A single Router alias (`<host-provider>/auto`, MIT-117) routes each session across local and cloud Backends declared in one config file. It admits a local Backend's Family only when the machine can run the model right now (MIT-109, MIT-120). The first consumer is a Nix Home Manager configuration. Nix is one way to generate the config, not the only one (MIT-109).
 
 ## Goals
 
@@ -20,22 +20,22 @@ A coding agent such as OpenCode lets a user pick one model per session. A user w
 - An offline Classifier that makes no cloud LLM call (MIT-140).
 - Backends declared as pure data, so a new local or cloud LLM needs config only, no code change (MIT-112).
 - Config usable without Nix (JSON), with a Home Manager module as a first-class generator (MIT-116).
-- v1 ships as the flake: `homeModules.default` plus `packages`, marked by a manual `v1.0.0` tag and GitHub Release (decided 2026-12-24, MIT-240).
+- v0.1.0 ships as the flake: `homeModules.default` plus `packages`, marked by a manual `v0.1.0` tag and GitHub Release (decided 2026-12-24, MIT-240).
 - A repo that meets the quality bar in MIT-123 (Scorecard about 8, Best Practices passing badge), with community files, supply-chain hardening and a public docs site (MIT-109; no longer deferred since 2026-12-31).
 
 ## Non-goals
 
-Out of scope for v1 (MIT-109 unless noted):
+Out of scope for v0.1.0 (MIT-109 unless noted):
 
 - The router making LLM requests itself, or routing to Backends the agent cannot already talk to.
 - Managing local server lifecycle (starting servers, loading or unloading models).
 - oMLX.
 - A proxy or gateway (MIT-109, MIT-121).
 - CLI session pinning or re-pinning (MIT-109, MIT-117).
-- Auto-ranking tiers from an online source. This is deferred until after v1, not rejected (MIT-113, MIT-139 cancelled).
+- Auto-ranking tiers from an online source. This is deferred until after v0.1.0, not rejected (MIT-113, MIT-139 cancelled).
 - Publishing to npm, with trusted publishing and npm provenance. The owner does not want it for now (decided 2026-12-31). It is deferred, not rejected, and is tracked with the release pipeline (T17) in Linear's "npm publishing (deferred)" milestone.
 
-Also not planned for v1, though not map decisions: a per-session `bias` override (MIT-114 left it for later), and fine-tuning the Classifier (the upstream Classifier measurement, MIT-170, dropped fine-tuning for its own work).
+Also not planned for v0.1.0, though not map decisions: a per-session `bias` override (MIT-114 left it for later), and fine-tuning the Classifier (the upstream Classifier measurement, MIT-170, dropped fine-tuning for its own work).
 
 ## Architecture
 
@@ -57,7 +57,7 @@ Also not planned for v1, though not map decisions: a per-session `bias` override
 
 - **Router core** is agent-neutral and has no agent imports. It interprets declared data and never imports or calls Backend code (MIT-112, decision 1).
 - **Agent adapters** supply agent capabilities through the Host port (MIT-112, decision 6). The port holds agent capabilities only. Its contract is in [Host port](#host-port).
-- v1 ships two adapters: the OpenCode plugins (server and TUI) and a read-only `modelmatch` CLI (MIT-109, MIT-112). The CLI is the clearest test that the core has no agent imports.
+- v0.1.0 ships two adapters: the OpenCode plugins (server and TUI) and a read-only `modelmatch` CLI (MIT-109, MIT-112). The CLI is the clearest test that the core has no agent imports.
 - No proxy. The agent makes every LLM request. The router only picks the model (MIT-109).
 - Dependencies point one way inside each package: domain (pure functions and data) → services (Effect) → adapters.
 
@@ -102,7 +102,7 @@ A Backend is pure data. It has a generic name such as `claude` or `mlx`, and eac
 | Field | Applies to | Meaning |
 | --- | --- | --- |
 | `location` | all, required | `local` or `cloud`. |
-| `api` | local only, optional | `openai-compatible`, the only value in v1 and the default (decided 2026-12-24). |
+| `api` | local only, optional | `openai-compatible`, the only value in v0.1.0 and the default (decided 2026-12-24). |
 | `baseURL` | local only, required | Server address, such as `http://127.0.0.1:8080/v1`. Used to derive the Probe (decided 2026-12-24: required). |
 | `probe` | local only | Omitted (derived), `false`, or `{ url, timeoutMs?, bearer?: SecretRef }` (MIT-115, MIT-116). `timeoutMs` defaults to 2000 (decided 2026-12-24) and is at most 5000 (decided 2026-12-31, MIT-227). |
 | `families.<name>` | all | Model Families, nested here because `match` only means something against this Backend's model list (MIT-116, decision 5). Declaration order matters for ties. |
@@ -114,7 +114,7 @@ Backend credentials stay with the agent. The router makes no LLM requests (MIT-1
 
 | Field | Meaning |
 | --- | --- |
-| `tier` | Required literal, 1-5, 5 most capable. A missing tier is a config error. There is no ranking source in v1 (MIT-113, final amendment). |
+| `tier` | Required literal, 1-5, 5 most capable. A missing tier is a config error. There is no ranking source in v0.1.0 (MIT-113, final amendment). |
 | `match` | Full-match regex against the adapter's listed model IDs. |
 | `efforts` | Subset of the fixed scale `none < low < medium < high < max`. Omitted means `["none"]`. |
 | `requires` | Resource id → amount in that Resource's unit (see [Admission](#admission-mit-112-mit-119-mit-120)). Local Families only. No `requires` means no resource check (MIT-112 amendment). |
@@ -171,9 +171,9 @@ Decided 2026-12-24, replacing open item 3:
   - Linux, with or without amdgpu (`ram`) (owner decision 2026-12-31): `min(MemAvailable, cgroup v2 memory.max − (memory.current − inactive_file))`.
   - The cgroup limits (memory and `cpu`) are read from the router's own process (`/proc/self/cgroup`) (owner decision 2026-12-31), not from the local model server. A memory limit set on OpenCode alone doesn't bind the server's memory, so it can wrongly reject local models.
   - `cpu` on every platform (decided 2026-12-24): total is the usable core count, available is that count minus the 1-minute load average, floored at 0. The usable count is `min(online logical cores, cgroup CPU quota)` when a cgroup CPU limit is set (cgroup v2 `cpu.max` quota ÷ period), else the online logical cores. On Linux the load average also counts tasks blocked on I/O, so `cpu` can read lower than true CPU idle on an I/O-heavy machine.
-  - `disk` has no live reader in v1 (it needs a model directory path). `config validate` warns when a Family requires it.
+  - `disk` has no live reader in v0.1.0 (it needs a model directory path). `config validate` warns when a Family requires it.
 - **Rule.** A local Family is admitted only while `available − reserve ≥ need` for every Resource id it requires. Each Family is checked alone; requires never add up. A model that is already loaded shows as lower free memory (MIT-120, decisions 1 and 4).
-- **Resident rule** (decided 2026-12-24, answering the open question on MIT-120 decision 4). A loaded model would otherwise fail its own check: its memory is already counted as used, so `available − reserve` can drop below its own need, and a large model would never be admitted again while it is loaded. So a Family is admitted without the resource check while it is **resident**: the core saw a `request.completed` for that Family's Candidate on that Backend within the last 10 minutes. The check is skipped only for that Family. Only the plugin applies it, because only the plugin sees `request.completed`; the CLI never reports `resident` (see [Live state](#live-state)). If the server has meanwhile unloaded the model, a real failure goes through Failover as usual. Detecting loaded models from server-specific APIs (such as Ollama's `/api/ps`) may be added after v1 as a non-breaking change.
+- **Resident rule** (decided 2026-12-24, answering the open question on MIT-120 decision 4). A loaded model would otherwise fail its own check: its memory is already counted as used, so `available − reserve` can drop below its own need, and a large model would never be admitted again while it is loaded. So a Family is admitted without the resource check while it is **resident**: the core saw a `request.completed` for that Family's Candidate on that Backend within the last 10 minutes. The check is skipped only for that Family. Only the plugin applies it, because only the plugin sees `request.completed`; the CLI never reports `resident` (see [Live state](#live-state)). If the server has meanwhile unloaded the model, a real failure goes through Failover as usual. Detecting loaded models from server-specific APIs (such as Ollama's `/api/ps`) may be added after v0.1.0 as a non-breaking change.
 - **Reserve** is declared per machine, per Resource, in the Resource's unit. It is a flat subtraction, never a percentage. A Resource with no Reserve counts as 0, and `doctor` warns about it (MIT-120, decision 2).
 - **When.** Admission is checked only at routing time: the first prompt, and each Failover or Divert. A running session keeps its Route when free memory drops. A real failure goes through Failover, not a memory re-check (MIT-120, decision 3).
 - **Unreadable Resource:** Families that require it are not admitted, and the reason is reported. Other Families are unaffected (MIT-120, decision 5).
@@ -231,7 +231,7 @@ See [ADR 0002](../adr/0002-classifier-answers-task-questions.md).
 6. **What runs it.** d3 runs on every machine as a separate local service, never a cloud LLM. Machines too small for the 5 s budget use d3-lite (MIT-140, decision 2). The Classifier is not a Backend and never enters the routing pool (MIT-116, resolution 8).
 7. **Rejection rules** are frozen from the in-tree implementation (MIT-140, decision 3). They are listed in [Wire protocol](#wire-protocol).
 8. **Fallback.** If the Classifier is unavailable, times out after `budgetMs` (default 5000), or returns an invalid answer, the session uses the alias's Backing model (MIT-140, decision 2).
-9. **Confidence cutoff.** None in v1. One is added only if MIT-178 shows the confidence numbers are trustworthy (MIT-180).
+9. **Confidence cutoff.** None in v0.1.0. One is added only if MIT-178 shows the confidence numbers are trustworthy (MIT-180).
 10. **Authorization** (carried from current behaviour). Every request carries `Authorization: Bearer <key>` from `classifier.key` (a SecretRef). Loopback alone does not authorize a request.
 
 **Open caveat (MIT-140):** d3's speed on a small CPU-only instance and on Apple silicon has not been measured. See [Open items](#open-items).
@@ -343,13 +343,13 @@ The core turns a Band, a Deliverable and a `bias` into a Candidate (MIT-140). Th
 
 `balanced` (and so `prefer-local`'s fallback) may fall to any Tier below the target when nothing at or above it is in the pool, so a hard task can land on a Tier-1 model. This is intended (decided 2026-12-24): MIT-113's one-Tier limit applies to Failover only, and a low-Tier Route beats no Route.
 
-**Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control. Nix sorts attribute names, so in a config that the Home Manager module generates, declaration order is alphabetical order (owner decision 2026-12-31, MIT-233). This also orders the Alias hosts that `alias.hosts` leaves out, and added Failure kinds. v1 has no order field; one may be added later as a non-breaking change.
+**Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control. Nix sorts attribute names, so in a config that the Home Manager module generates, declaration order is alphabetical order (owner decision 2026-12-31, MIT-233). This also orders the Alias hosts that `alias.hosts` leaves out, and added Failure kinds. v0.1.0 has no order field; one may be added later as a non-breaking change.
 
 **Empty pool.** If the pool is empty, the Classifier isn't called (see [Questions](#questions)), and the session takes a `Fallback` to the Backing model with cause `NoCandidates`, and `modelmatch resolve` exits 3. A non-empty pool always yields a Candidate, because every rule falls back to a lower Tier.
 
 ### Band → Effort
 
-Decided 2026-12-24, replacing open item 1. The core maps each Band to a requested Effort with a fixed rule: `routine` → `low`, `ordinary` → `medium`, `hard` → `high`. v1 has no config field for this. An optional `routing.bandEfforts` may be added later as a non-breaking change.
+Decided 2026-12-24, replacing open item 1. The core maps each Band to a requested Effort with a fixed rule: `routine` → `low`, `ordinary` → `medium`, `hard` → `high`. v0.1.0 has no config field for this. An optional `routing.bandEfforts` may be added later as a non-breaking change.
 
 - The Family's allowed Efforts are its `efforts` minus `routing.disabledEfforts` (MIT-116, resolution 5).
 - The core clamps the requested Effort to the nearest allowed level on the scale `none < low < medium < high < max`. A tie goes to the higher level, because under-serving a hard task costs more than over-serving an easy one.
@@ -362,7 +362,7 @@ Decided 2026-12-24, replacing open item 1. The core maps each Band to a requeste
 See [ADR 0003](../adr/0003-router-alias-placement.md).
 
 - The OpenCode adapter adds exactly one `<provider>/auto` model, named "Model Match", inside a real provider. That provider belongs to the **alias host**, a Backend chosen as below.
-- **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone, so in v1 no declared Backend can be kept from hosting the alias (an `alias.exclude` may be added later, non-breaking; see [Decision conflicts resolved](#decision-conflicts-resolved)). The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
+- **Alias host order** (decided 2026-12-24): first the Backends listed in `adapters.opencode.alias.hosts`, in list order, then every other Backend in declaration order. The list sets priority; it doesn't exclude anyone, so in v0.1.0 no declared Backend can be kept from hosting the alias (an `alias.exclude` may be added later, non-breaking; see [Decision conflicts resolved](#decision-conflicts-resolved)). The alias host is the first Backend in that order that is connected and has a Backing model. A name in `alias.hosts` that isn't a declared Backend is a config error.
 - The alias routes across the whole admitted pool of local and cloud Backends, not only the alias host's models.
 - The adapter chooses the alias host again each time OpenCode rebuilds the model catalog. If the alias host disconnects, the alias moves to the next one in order.
 - **No connected alias host** (decided 2026-12-24): no alias is added, so the picker shows no "Model Match" entry, and the plugin shows one Notice. Sessions already pinned keep their Route. A session or agent default that names the missing alias ID gets the agent's own missing-model behaviour. The alias returns on the next catalog rebuild after an alias host connects.
@@ -400,12 +400,12 @@ Carried from current behaviour:
 
 ## Registering local models
 
-Decided 2026-12-24, replacing open item 4: not in v1. The OpenCode adapter routes only over models the agent already lists (`listModels`). It never adds providers or models. Registering them needs credentials, context limits and cost, which stay with the agent (MIT-116, decision 9), and local servers don't report them (MIT-111).
+Decided 2026-12-24, replacing open item 4: not in v0.1.0. The OpenCode adapter routes only over models the agent already lists (`listModels`). It never adds providers or models. Registering them needs credentials, context limits and cost, which stay with the agent (MIT-116, decision 9), and local servers don't report them (MIT-111).
 
 - Ollama, LM Studio and vLLM are discovered by OpenCode itself.
 - For servers it doesn't discover, such as MLX LM or Unsloth Studio, the user declares the provider and its model IDs in the agent's own config. The docs ship a recipe for each, and each preset for such a server links to it.
 - When an admitted local Family has no matching model in the agent's list, `resolve` and the plugin report it in `rejected[]` with reason code `not-in-agent-catalog`, and `doctor` reports it per Family.
-- An optional adapter setting that registers models by polling `/v1/models` may be added after v1 as a non-breaking change.
+- An optional adapter setting that registers models by polling `/v1/models` may be added after v0.1.0 as a non-breaking change.
 
 ## Decision log (MIT-124, decision 9)
 
@@ -430,7 +430,7 @@ Decided 2026-12-24, replacing open item 5. The line format and the salted finger
 | `ms` | number | Total decision time. |
 
 - `why` keeps the in-tree values, which already match the glossary terms Route, Fallback, Divert and Failover. For `Diverted` and `FailedOver`, `cause` changed from the in-tree `AuthExpired`/`Unavailable`/`RateLimited`/`Other` to the open Failure-kind name, which is why new lines carry `"schema": 2`. The outcome join in `tools/` reads both versions and maps old kinds: `AuthExpired` → `auth`, `Unavailable` → `overloaded`, `RateLimited` → `rate-limit`, `Other` → `other`.
-- **Failovers are not logged in v1** (decided 2026-12-24, carrying current behaviour). They are a later turn's event, not the session's decision. `FailedOver` stays a valid `why` value so that logging them later needs no schema bump.
+- **Failovers are not logged in v0.1.0** (decided 2026-12-24, carrying current behaviour). They are a later turn's event, not the session's decision. `FailedOver` stays a valid `why` value so that logging them later needs no schema bump.
 - A line is written when the decision is made, before it is applied.
 
 Example:
@@ -544,7 +544,7 @@ The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `
 - The module also puts `modelmatch`, and nothing else of the package, on the profile's PATH.
 - Where Nix types can't hold a rule, such as a field that only a local Backend may set, the build-time validation does.
 - A SecretRef `file` is a string option that takes only an absolute path outside the Nix store, never a Nix `path` and never `readFile`, so the module never puts a secret in the store. An interpolated path, such as `"${./key}"`, is copied there when Nix evaluates the string, before the option can check it, so the module can only fail the build. In a hand-written config.json a `/nix/store` path is only a `doctor` warning (decision 9).
-- Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v1 artifact, the same bundle an npm package would carry, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
+- Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v0.1.0 artifact, the same bundle an npm package would carry, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
 
 ```nix
 { inputs, lib, ... }:
@@ -630,13 +630,13 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 
 ### Live state
 
-Decided 2026-12-24. In v1 the plugin and the CLI share no state. The CLI is a separate process that sees none of the plugin's request events, so:
+Decided 2026-12-24. In v0.1.0 the plugin and the CLI share no state. The CLI is a separate process that sees none of the plugin's request events, so:
 
 - It computes health from Probes only, which covers local Backends only. It never reports a Failure-kind Down, a Cooldown or a Failover.
 - It never reports a `resident` verdict. Admission in the CLI is the plain resource check, so a large model that is loaded right now may show `insufficient-resource` there while the plugin still admits it.
 - `doctor` says plainly that live routing state (Down Backends, resident Families, Failovers) is visible only in the agent, through its Notices and the [decision log](#decision-log-mit-124-decision-9).
 
-A state file that the plugin writes and the CLI reads may be added after v1 as a non-breaking change: new verdicts and fields would be additive under the envelope's `schemaVersion` rule.
+A state file that the plugin writes and the CLI reads may be added after v0.1.0 as a non-breaking change: new verdicts and fields would be additive under the envelope's `schemaVersion` rule.
 - **Streams:** in JSON mode stdout is always valid JSON, also on failure, and diagnostics go to stderr. No ANSI codes or spinners without a TTY or with `NO_COLOR`. The CLI never prompts and uses long flag names.
 - **Exit codes:** `0` ok, `1` doctor found a failure (or an internal error), `2` usage or config error, `3` resolve found no admissible Backend.
 - **Output mode** comes from one pure `resolveMode`, in this order: `--output` > `--json`/`--no-json` > environment markers > whether stdout is a TTY. The markers are `AGENT`, `CLAUDECODE`, `CI` and `AI_AGENT`. "Set" means non-empty and not `0`, `false`, `no` or `off`. A human with `CI=true` gets JSON; `--output text` overrides it (MIT-112, MIT-128).
@@ -658,7 +658,7 @@ docs/                adr/, specs/, agents/, docs site sources.
 GLOSSARY.md          Domain terms (Pocock format).
 ```
 
-- Bun workspaces with a single root component (MIT-109). v1 is versioned by a manual tag; release-please in manifest mode comes with the release pipeline (T17), which is not part of v1 (see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
+- Bun workspaces with a single root component (MIT-109). v0.1.0 is versioned by a manual tag; release-please in manifest mode comes with the release pipeline (T17), which is not part of v0.1.0 (see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)).
 - No devenv. The flake provides `devShells.default` (local) and `devShells.ci` (CI installs everything through Nix) (MIT-109).
 
 **Effect in the bundles.** OpenCode replaces a plugin's `effect` and `@opencode/plugin` imports with its own copies and refuses to load them from the plugin's `node_modules`. The plugin bundle keeps `effect`, `effect/*` and `@opencode/plugin` external; the CLI bundle inlines Effect.
@@ -673,13 +673,13 @@ GLOSSARY.md          Domain terms (Pocock format).
 - **CLI:** golden tests of every command's JSON envelope (using `--models`), plus conformance checks for exit codes, stdout/stderr separation and the absence of ANSI codes in JSON (MIT-112).
 - **Config:** every preset is validated, wrapped in a minimal config. A semantic-rule table covers each rejection.
 - **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix`, preset validation and the `packages` build (MIT-109, MIT-116).
-- **Packaging:** the `packages` build in `nix flake check`, and a smoke test that installs the `npm pack` tarball (MIT-123). The tarball test publishes nothing, so it is v1 work (decided 2026-12-31).
+- **Packaging:** the `packages` build in `nix flake check`, and a smoke test that installs the `npm pack` tarball (MIT-123). The tarball test publishes nothing, so it is v0.1.0 work (decided 2026-12-31).
 - **Node guard** (decided 2026-12-24, MIT-213). Every test runs under `bun test`. The core must also run on Node, so `packages/core/test/node-smoke.mjs` runs the built core bundle under Node, `packages/core/src` type-checks without Bun types, and lint rejects `bun:` imports and the `Bun` global there. Running the whole suite under two runners would double test upkeep for little gain.
 - **Not in CI:** the Classifier benchmark runner on a hand-labelled set. It runs by hand, and its prompts and labels never enter this repo (MIT-140, MIT-170).
 
 ### Acceptance scenarios
 
-v1 must pass all of these against the installed plugin (decided 2026-12-24, derived from the in-tree router's acceptance suite). The stub cloud Backend lists a Tier-2, a Tier-4 and a Tier-5 Family, and the fake classifier answers with shares and a confidence.
+v0.1.0 must pass all of these against the installed plugin (decided 2026-12-24, derived from the in-tree router's acceptance suite). The stub cloud Backend lists a Tier-2, a Tier-4 and a Tier-5 Family, and the fake classifier answers with shares and a confidence.
 
 1. **Catalog dispatch.** A session on the Router alias sends a prompt. The classifier receives one request at `/v1/systemone` with `state` equal to the prompt and the configured bearer key. The prompt is answered by the Band's Candidate with the mapped Effort variant (a routine answer reaches the Tier-2 Family with variant `low`).
 2. **Fallback.** The classifier returns an invalid answer. The prompt is answered by the Backing model.
@@ -698,12 +698,12 @@ See [ADR 0001](../adr/0001-typescript-ci-scripts.md).
 
 - CI runs lint, typecheck and tests on ubuntu and macOS. Every test runs under `bun test`, with no second runner or shim. Node covers the core through a smoke run of the built core bundle (`packages/core/test/node-smoke.mjs`), plus the [Node guard](#testing-strategy) (decided 2026-12-24, MIT-213). It also runs `nix flake check` on x86_64-linux and aarch64-darwin.
 - Each `run:` step is one line: `nix develop .#ci -c bun ci/scripts/<x>.ts`. There is no Bash in CI.
-- Hardening in v1: top-level `permissions: {}` (read-only), SHA-pinned third-party actions, and untrusted context passed only through `env:`. actionlint and zizmor run on every change.
-- v1 has LICENSE (MIT), the README (quick start for Home Manager, compatibility matrix, config reference) and the PR template (decided 2026-12-24, MIT-240).
+- Hardening in v0.1.0: top-level `permissions: {}` (read-only), SHA-pinned third-party actions, and untrusted context passed only through `env:`. actionlint and zizmor run on every change.
+- v0.1.0 has LICENSE (MIT), the README (quick start for Home Manager, compatibility matrix, config reference) and the PR template (decided 2026-12-24, MIT-240).
 
 ### Hardening and community files
 
-The repository is public (decided 2026-12-31), so this work is no longer deferred. It is part of v1.0.0 (T12, MIT-219). The files and workflows are in the repository; the `main` ruleset and the Best Practices badge are manual owner steps that are still open:
+The repository is public (decided 2026-12-31), so this work is no longer deferred. It is part of v0.1.0 (T12, MIT-219). The files and workflows are in the repository; the `main` ruleset and the Best Practices badge are manual owner steps that are still open:
 
 - Renovate (npm, GitHub Actions, Nix), CodeQL, the Scorecard action and badge, and a `main` ruleset.
 - SHA pins for the CodeQL and Scorecard actions.
@@ -717,20 +717,21 @@ An npm quick start in the README waits for npm publishing. `id-token: write` on 
 
 ## Distribution (MIT-109, MIT-121, MIT-122, MIT-123)
 
-### v1: a flake
+### v0.1.0: a flake
 
 Decided 2026-12-24 (MIT-240) and updated 2026-12-31, when the repository became public:
 
-- The repository is public. v1 is not published to npm.
-- v1 ships as the flake: `homeModules.default` plus `packages.<system>.default` (and the other [flake outputs](#nix-module)). The package carries the server plugin, the TUI plugin, the `modelmatch` binary, `schema.json` and `presets/`.
+- The repository is public. v0.1.0 is not published to npm.
+- The first release is `0.1.0`, not `1.0.0`, because 1.0.0 would promise a stability the project doesn't have yet. While the version is `0.x`, interfaces and config may change between minor versions.
+- v0.1.0 ships as the flake: `homeModules.default` plus `packages.<system>.default` (and the other [flake outputs](#nix-module)). The package carries the server plugin, the TUI plugin, the `modelmatch` binary, `schema.json` and `presets/`.
 - Nix consumers pin it as an ordinary flake input, with no token (see [Pinning and import](#pinning-and-import)).
-- A manual `v1.0.0` git tag and GitHub Release mark the version. v1.0.0 does not depend on release automation.
+- A manual `v0.1.0` git tag and GitHub Release mark the version. v0.1.0 does not depend on release automation.
 - `$schema` is a `file://` URL to the package's `schema.json`, written by the Nix module (see [Config](#config-mit-116)). A hosted URL replaces it when the docs site (T18) ships.
-- Non-Nix users can build the package from a checkout, but v1 offers them no published npm package.
+- Non-Nix users can build the package from a checkout, but v0.1.0 offers them no published npm package.
 
 ### Docs site
 
-A docs site with generated Home Manager option docs, which also hosts the `$schema` URL (T18, MIT-235). It is no longer deferred (decided 2026-12-31) and is part of v1.0.0.
+A docs site with generated Home Manager option docs, which also hosts the `$schema` URL (T18, MIT-235). It is no longer deferred (decided 2026-12-31) and is part of v0.1.0.
 
 ### npm publishing and the release pipeline
 
@@ -740,7 +741,7 @@ The design below is kept in T17 (MIT-234), in Linear's "npm publishing (deferred
 - **Exports:** `model-match` (the OpenCode server plugin, plugin ID `model-match`), `model-match/tui` (the TUI plugin), `model-match/schema.json` (the composed config JSON Schema), and `presets/`. It declares `bin: { "modelmatch": … }` (MIT-122). One entry in `opencode.json` `plugins` loads both plugins: the server lists the package's TUI part, and the TUI loads it from that list. The entry is the folder of an installed package (the flake's store path), or `model-match` if the package is ever published. A TUI that only has the server plugin as a single file, or runs on another machine than its server, lists the same folder or name in `cli.json` `plugins`. `model-match/tui` is an import specifier and never a config entry: npm reads it as the GitHub repository `model-match/tui` (verified 2026-12-31 against OpenCode 2.6.7, MIT-232).
 - One package means one version for the core and its adapters, one npm trusted publisher, one provenance attestation and one `npm pack` smoke test (MIT-123). The flake's `packages.<system>.default` builds the same bundle, and its store path is itself the package folder, with `bin/modelmatch` added. It has no `node_modules`: OpenCode gives its plugins `effect`, `@opentui/solid` and `solid-js`, which the manifest declares as peer dependencies, and the CLI bundle inlines Effect. A separate `@model-match/core` is published only when an adapter outside this repository needs it, by adding a manifest component, without changing this package.
 - Releases use release-please, with npm trusted publishing (OIDC, automatic provenance) in a protected environment. After the first release, npm is set to disallow tokens. Publish jobs run no repo build code, and the trusted publisher is bound to the workflow filename.
-- Signed GitHub release assets (Sigstore/SLSA provenance plus an SBOM). The map promoted these and the docs site from MIT-123's "Later" list into v1 (MIT-109).
+- Signed GitHub release assets (Sigstore/SLSA provenance plus an SBOM). The map promoted these and the docs site from MIT-123's "Later" list into v0.1.0 (MIT-109).
 - Before the first npm publish, open an issue with vimtor/opencode-plugins to coordinate (MIT-121). This moves with T17.
 
 ## Migrating a Nix consumer (MIT-124)
@@ -757,10 +758,10 @@ This section describes how a Nix Home Manager consumer moves from an in-tree rou
 
 ### One-commit cutover
 
-- Everything stays in the consumer's tree until model-match **v1.0.0** is tagged (MIT-124, decision 4). In v1 that is the manual tag and GitHub Release (decided 2026-12-24, MIT-240).
+- Everything stays in the consumer's tree until model-match **v0.1.0** is tagged (MIT-124, decision 4). In v0.1.0 that is the manual tag and GitHub Release (decided 2026-12-24, MIT-240).
 - The cutover is one commit: it adds the module and deletes the in-tree router install, so two routers are never active at once. Two plugins would both inject the same `<provider>/auto` alias.
 - The consumer adds a check that fails if any old in-tree router plugin file is still managed. It also removes the old TUI plugin entry from its managed config.
-- **Gate:** v1 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the alias host, the alias moves" test.
+- **Gate:** v0.1.0 passes its [acceptance scenarios](#acceptance-scenarios), including MIT-117's "disconnect the alias host, the alias moves" test.
 - **No compatibility shim** (MIT-124, decision 5). The in-tree router code, its private options and its restrictions file are deleted. Disabled models become `backends.<b>.families.<f>.enable = false`, and disabled efforts become `routing.disabledEfforts` (MIT-116, resolution 5).
 - The upstream Classifier measurement (d3-lite versus d3.1-nano, MIT-170) finishes before the port, so measurement and porting are never mixed. Its results become model-match defaults: `classifier.model`, plus a confidence cutoff only if MIT-180 adds one (MIT-124, decision 8). MIT-182 has set `classifier.model` to `vllm-sr/d3.1-nano`, on a run scored against model-written labels; the hand-labelled run (MIT-177) still has to confirm it.
 - Local Backends are added in a separate, later commit, after Claude-only parity is confirmed. Each comes with per-machine `requires` (`vram` on the discrete-GPU machine, `unified` on the unified-memory machine), and the follow-up verifies Admission and Failover.
@@ -820,16 +821,16 @@ Each conflict is resolved in favour of the newer decision.
 | MIT-112: CLI agent auto-detection "leaning no". | MIT-112 (later comment), MIT-128 | Auto-detect, with the `AI_AGENT` marker and a single `resolveMode`. |
 | MIT-113 amendment: a ranking snapshot supplies tiers. | MIT-113 (final amendment) | `tier` is a required literal. MIT-139 is cancelled. |
 | MIT-121: three-level tiers, "best admitted" default. | MIT-113, MIT-114 | Five levels, default `bias: balanced`. |
-| MIT-123: signed release assets and a docs site come "Later". | MIT-109 Notes, then MIT-240 | MIT-109 put both in v1; MIT-240 deferred them while the repo was private (next row). |
-| MIT-123 and MIT-109: v1 is a public npm package with trusted publishing and provenance, signed release assets, a docs site with a hosted `$schema`, and the Scorecard / Best Practices quality bar. | [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123) (decided 2026-12-24, MIT-240) | v1 ships as the flake (`homeModules.default` plus `packages`), marked by a manual `v1.0.0` tag and GitHub Release. `$schema` is a `file://` URL to the package's `schema.json`. npm publishing and release automation (T17) are deferred, with the design kept. The visibility parts of this decision are superseded by the next row. |
-| MIT-240: the repo stays private, v1 is pinned with a GitHub token, and hardening (T12) and the docs site (T18) are deferred. | The repository is public (decided 2026-12-31) | No token is needed. T12 and T18 are part of v1.0.0 again. npm publishing stays deferred. Release automation and signed release assets are unblocked but not scheduled. v1.0.0 is still a manual tag and GitHub Release. |
+| MIT-123: signed release assets and a docs site come "Later". | MIT-109 Notes, then MIT-240 | MIT-109 put both in v0.1.0; MIT-240 deferred them while the repo was private (next row). |
+| MIT-123 and MIT-109: v0.1.0 is a public npm package with trusted publishing and provenance, signed release assets, a docs site with a hosted `$schema`, and the Scorecard / Best Practices quality bar. | [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123) (decided 2026-12-24, MIT-240) | v0.1.0 ships as the flake (`homeModules.default` plus `packages`), marked by a manual `v0.1.0` tag and GitHub Release. `$schema` is a `file://` URL to the package's `schema.json`. npm publishing and release automation (T17) are deferred, with the design kept. The visibility parts of this decision are superseded by the next row. |
+| MIT-240: the repo stays private, v0.1.0 is pinned with a GitHub token, and hardening (T12) and the docs site (T18) are deferred. | The repository is public (decided 2026-12-31) | No token is needed. T12 and T18 are part of v0.1.0 again. npm publishing stays deferred. Release automation and signed release assets are unblocked but not scheduled. v0.1.0 is still a manual tag and GitHub Release. |
 | MIT-116: alias settings go "later, under `adapters.opencode`". MIT-117 and MIT-124 write `alias.hosts` without naming a parent key. | Derived from MIT-116 | The field is `adapters.opencode.alias.hosts`. Strict top-level keys, and the rule that the core never reads `adapters`, rule out a top-level key. |
 | MIT-116 decision 6: "the module adds the plugin to OpenCode" (no mechanism). | MIT-124 decision 3 | A store-path file in OpenCode's plugins directory, plus a read-only TUI plugin path option. Nix users never fetch from npm at runtime. |
 | Map: "the `omlx` provider" is removed by the migration. | MIT-124 decision 5 | Already removed from the first consumer. Nothing to do. |
 | In-tree code: tier index 0 is strongest; `difficultyFamilies`, `proseFamily`, `disabledModels`. | MIT-113, MIT-116 resolutions 5-6 | 5 is top, `routing.bands`, Family `prose`, Family `enable`. |
 | In-tree code: an overloaded Failover waits for three failed requests. | MIT-112 decision 2 (decided 2026-12-24) | Dropped: a threshold isn't a building block. `overloaded` fails over at once by default. |
 | MIT-120 decisions 1 and 4: the live check alone decides Admission, with no separate static gate, and a loaded model simply shows as lower free memory. | The [resident rule](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24) | Amends both: a Family that served a request in the last 10 minutes is admitted without the resource check, so a loaded model doesn't fail its own check. Accepted risk: if the server swaps models, an evicted Family can be admitted without the memory to load it again; that session recovers only through Failover. |
-| MIT-117: `alias.hosts` is an ordered list that defaults to declaration order. | [Alias host order](#router-alias-mit-117) (decided 2026-12-24) | Reinterpreted as a priority list, followed by every other Backend in declaration order. Consequence: in v1 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change. |
+| MIT-117: `alias.hosts` is an ordered list that defaults to declaration order. | [Alias host order](#router-alias-mit-117) (decided 2026-12-24) | Reinterpreted as a priority list, followed by every other Backend in declaration order. Consequence: in v0.1.0 a user can't keep a declared Backend from hosting the alias. An `alias.exclude` list may be added later as a non-breaking change. |
 | In-tree code and the MIT-140 contract: the prompt is capped at its first 4000 characters. | [Prompt cut](#prompt-cut) (decided 2026-12-24, MIT-212) | 1000 code points or fewer is sent whole; a longer prompt is its first 600 and last 400 code points joined by `"\n…\n"`. The 4000-character cut blew the 5 s budget on CPU and lost an ask written after a pasted log. |
 | Earlier spec text: CI runs tests "under Bun, plus Node for the core". | [CI](#ci-mit-123-mit-125) and the [Node guard](#testing-strategy) (decided 2026-12-24, MIT-213) | Every test runs under `bun test` only. Node covers the core through a smoke run of the built bundle, a type check of `packages/core/src` without Bun types, and a lint ban on `bun:` imports and the `Bun` global. |
 | MIT-118 and earlier spec text: macOS `unified` capacity from `hw.memsize`, with the GPU cap noted separately. | [Live implementations](#admission-mit-112-mit-119-mit-120) (decided 2026-12-24, MIT-226) | `unified.total` is the GPU cap (`iogpu.wired_limit_mb`; 0 or missing means 0.75 × `hw.memsize`), and `available` is free memory capped at `total`. |
@@ -842,5 +843,5 @@ Items 1-6 of the earlier draft are decided above (decided 2026-12-24): Band → 
 These items remain open:
 
 7. **d3 speed** on small CPU-only machines and on Apple silicon (MIT-140 caveat, MIT-178). On a NixOS CPU machine, with the [Prompt cut](#prompt-cut), the whole two-question decision on real first prompts had a p95 of 1.9 s with d3-lite and 2.6 s with d3.1-nano, within the 5 s budget (MIT-212). Small CPU-only machines and Apple silicon are still unmeasured. It decides which machines need d3-lite to stay within the 5 s budget. It doesn't change any contract in this spec.
-8. **Does v1.0.0 wait for T12 and T18?** Both are v1.0.0 work, but neither blocks the acceptance gate (T20, MIT-236), so the first consumer's cutover does not wait for them unless the owner adds those blockers.
+8. **Does v0.1.0 wait for T12 and T18?** Both are v0.1.0 work, but neither blocks the acceptance gate (T20, MIT-236), so the first consumer's cutover does not wait for them unless the owner adds those blockers.
 9. **Release automation before npm?** release-please and signed release assets could be split out of T17 and built without npm publishing. Until then they stay with it.
