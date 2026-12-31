@@ -47,6 +47,24 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
     await tui.shows("claude-agent/claude-haiku-4-5 (low)");
   }, 90_000);
 
+  // What the Home Manager module wires: the server file in the plugins directory, and the package
+  // folder in cli.json. A server plugin that was loaded twice would ask the Classifier twice.
+  test("loads once as a linked file, with its TUI plugin from the folder", async () => {
+    const folder = installed ?? "";
+    const opencode = await startOpenCode({ linked: folder });
+    await opencode.models();
+    const sessionID = await opencode.session(alias);
+    const tui = await startTui(opencode, sessionID, folder);
+    const answered = await opencode.prompt(sessionID, "Fix the typo");
+    expect(answered).toMatchObject([{ model: "claude-haiku-4-5", effort: "low" }]);
+    await tui.shows("claude-agent/claude-haiku-4-5 (low)");
+    expect(opencode.classifier.requests).toHaveLength(1);
+    const plugins: { id: string }[] = await opencode.api("/api/plugin");
+    expect(plugins.filter(({ id }) => id.startsWith("model-match"))).toEqual([
+      expect.objectContaining({ id: "model-match" }),
+    ]);
+  }, 90_000);
+
   // The server plugin is a single file here, so only cli.json names the package.
   test("loads its TUI plugin from the folder in cli.json", async () => {
     const opencode = await startOpenCode({ config: "{" });

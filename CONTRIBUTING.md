@@ -31,6 +31,12 @@ nix develop .#ci -c bun ci/scripts/flake-check.ts
 nix fmt
 ```
 
+`nix/options.gen.nix` types the Home Manager `settings` and is never edited by hand. After a change to the config schema, regenerate it:
+
+```sh
+nix develop -c sh -c 'bun build.ts && bun nix/generate-options.ts'
+```
+
 ## Test policy
 
 - Every change in behaviour comes with a test that fails without it. A bug fix includes a test that reproduces the bug.

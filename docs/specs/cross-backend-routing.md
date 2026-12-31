@@ -343,7 +343,7 @@ The core turns a Band, a Deliverable and a `bias` into a Candidate (MIT-140). Th
 
 `balanced` (and so `prefer-local`'s fallback) may fall to any Tier below the target when nothing at or above it is in the pool, so a hard task can land on a Tier-1 model. This is intended (decided 2026-12-24): MIT-113's one-Tier limit applies to Failover only, and a low-Tier Route beats no Route.
 
-**Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control.
+**Tie-break**, the same for every `bias` and for Failover targets: local before cloud at the same Tier, then Backend declaration order, then Family declaration order within the Backend. MIT-114 already put local first at an equal Tier, and declaration order makes the result deterministic and in the user's control. Nix sorts attribute names, so in a config that the Home Manager module generates, declaration order is alphabetical order (owner decision 2026-12-31, MIT-233). This also orders the Alias hosts that `alias.hosts` leaves out, and added Failure kinds. v1 has no order field; one may be added later as a non-breaking change.
 
 **Empty pool.** If the pool is empty, the Classifier isn't called (see [Questions](#questions)), and the session takes a `Fallback` to the Backing model with cause `NoCandidates`, and `modelmatch resolve` exits 3. A non-empty pool always yields a Candidate, because every rule falls back to a lower Tier.
 
@@ -537,11 +537,13 @@ The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `
 ### Nix module
 
 - The hand-written `nix/module.nix` owns `programs.model-match.{enable, package}`. It writes `xdg.configFile`, the build-time validation derivation and the OpenCode plugin wiring. `package` defaults to the flake's `packages.<system>.default`.
-- The module sets `$schema` in the written config.json to `file://${package}/schema.json`, so `settings` needs no `$schema` (decided 2026-12-24, MIT-240).
+- The module sets `$schema` in the written config.json to `file://${package}/schema.json`, so `settings` needs no `$schema`, and one given there is replaced (decided 2026-12-24, MIT-240).
 - It imports the generated `nix/options.gen.nix`, which types `programs.model-match.settings` as exactly config.json (RFC 42 style).
 - `options.gen.nix` is generated from the JSON Schema by an in-repo generator and committed. `nix flake check` fails if it is stale, and nobody edits it by hand (MIT-116, decision 2 and resolution 1).
-- `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path as a read-only option (MIT-124, decision 3).
-- A SecretRef `file` is a string option with an absolute-path check, never a Nix `path` and never `readFile`, so a secret never enters the store. `doctor` warns about `/nix/store` paths (decision 9).
+- `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path, the package folder, as the read-only option `programs.model-match.tuiPluginPath` (MIT-124, decision 3). The file is `$XDG_CONFIG_HOME/opencode/plugins/model-match.js`.
+- The module also puts `modelmatch`, and nothing else of the package, on the profile's PATH.
+- Where Nix types can't hold a rule, such as a field that only a local Backend may set, the build-time validation does.
+- A SecretRef `file` is a string option that takes only an absolute path outside the Nix store, never a Nix `path` and never `readFile`, so the module never puts a secret in the store. An interpolated path, such as `"${./key}"`, is copied there when Nix evaluates the string, before the option can check it, so the module can only fail the build. In a hand-written config.json a `/nix/store` path is only a `doctor` warning (decision 9).
 - Flake outputs: `homeModules.default`, `lib.presets`, `packages.<system>.default` (the v1 artifact, the same bundle an npm package would carry, see [Distribution](#distribution-mit-109-mit-121-mit-122-mit-123)), `devShells.default`, `devShells.ci`, `formatter` and `checks` (MIT-109, MIT-123).
 
 ```nix

@@ -6,27 +6,65 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 **Status: early, with no release.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v1. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md).
 
-| Works today | Planned for v1, not built |
-| --- | --- |
-| Server plugin with the Router alias | Home Manager module and flake package |
-| Routing across local and cloud Backends by difficulty Band and Tier | |
-| Effort per Band, or the one you pick on the alias | |
-| `bias`: `prefer-local`, `balanced` and `best` | |
-| Prose Families for document tasks | |
-| Fallback to the Backing model when there is no answer to route on | |
-| Failover, Divert and Recovery | |
-| The Router alias moving to another Backend when its [provider signs out](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#alias-host) | |
-| [Probes](#probes) of local servers in the plugin and the CLI | |
-| Strict validation of the whole config schema | |
-| [TUI plugin](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#tui-plugin) with Notices and the Route | |
-| Read-only [`modelmatch` CLI](#cli) | |
-| [Admission](#admission) of local models by free Resources | |
-| [Presets](presets/README.md) and [local server recipes](https://github.com/Karma-Craft/model-match/blob/main/docs/recipes/README.md) | |
-| Local [decision log](#decision-log) | |
+| Works today |
+| --- |
+| Server plugin with the Router alias |
+| Routing across local and cloud Backends by difficulty Band and Tier |
+| Effort per Band, or the one you pick on the alias |
+| `bias`: `prefer-local`, `balanced` and `best` |
+| Prose Families for document tasks |
+| Fallback to the Backing model when there is no answer to route on |
+| Failover, Divert and Recovery |
+| The Router alias moving to another Backend when its [provider signs out](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#alias-host) |
+| [Probes](#probes) of local servers in the plugin and the CLI |
+| Strict validation of the whole config schema |
+| [TUI plugin](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#tui-plugin) with Notices and the Route |
+| Read-only [`modelmatch` CLI](#cli) |
+| [Admission](#admission) of local models by free Resources |
+| [Presets](presets/README.md) and [local server recipes](https://github.com/Karma-Craft/model-match/blob/main/docs/recipes/README.md) |
+| Local [decision log](#decision-log) |
+| Flake package and [Home Manager module](#home-manager-quick-start) |
 
 ## Home Manager quick start
 
-**Not available yet.** The flake exports `homeModules.default`, but it is an empty placeholder with no `programs.model-match` options. The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#nix-module) shows the planned module. Until then, install the plugin by hand.
+You need what [Manual quick start](#manual-quick-start) lists, with OpenCode and its providers already set up.
+
+1. Add the flake input. `home-manager` is used only by this repository's checks, so pointing it at your own keeps one copy in your lock file:
+
+   ```nix
+   inputs.model-match = {
+     url = "github:Karma-Craft/model-match";
+     inputs.nixpkgs.follows = "nixpkgs";
+     inputs.home-manager.follows = "home-manager";
+   };
+   ```
+
+2. Import the module and write your config. `settings` is [config.json](#config-reference), and `lib.presets` has the [Presets](presets/README.md):
+
+   ```nix
+   { inputs, lib, ... }:
+   {
+     imports = [ inputs.model-match.homeModules.default ];
+
+     programs.model-match = {
+       enable = true;
+       settings = {
+         backends.claude = lib.recursiveUpdate inputs.model-match.lib.presets.claude {
+           families.opus.enable = false;
+         };
+         adapters.opencode.enable = true;
+       };
+     };
+   }
+   ```
+
+3. For the [TUI plugin](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#tui-plugin), add `config.programs.model-match.tuiPluginPath` to `plugins` in OpenCode's `cli.json`, wherever you manage that file.
+
+4. Switch, restart OpenCode and pick "Model Match". If `opencode.json` still lists model-match in `plugins`, as in the manual quick start, remove that entry: the module's file is what loads, and OpenCode reports the entry as `Duplicate plugin ID: model-match`.
+
+The module writes `~/.config/model-match/config.json`, puts `modelmatch` on your PATH and, with `adapters.opencode.enable`, links the server plugin into `~/.config/opencode/plugins/`. The config is checked when it is built, so a bad one fails `switch`. A SecretRef `file` must be a string with an absolute path outside the Nix store; anything else fails the build. Never write `"${./key}"`: Nix copies the file into the store, which every user can read, as soon as it evaluates the string, before the module can refuse it.
+
+**Ties are alphabetical.** Where routing breaks a tie by [declaration order](#config-reference), Nix has already sorted your attribute names, so a generated config uses alphabetical order. Set `adapters.opencode.alias.hosts` to choose the Alias host order.
 
 ## Manual quick start
 
