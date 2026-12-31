@@ -103,7 +103,6 @@ describe.skipIf(!binary)("the TUI plugin in OpenCode", () => {
     await tui.shows("claude-agent/claude-haiku-4-5 (low)");
     // A few, from the start and from loading. Asking in a loop makes hundreds.
     await Bun.sleep(1000);
-    console.log("state calls", tui.stateCalls.length, tui.stateCalls.slice(0, 3));
     expect(tui.stateCalls.length).toBeGreaterThan(0);
     expect(tui.stateCalls.length).toBeLessThan(10);
   }, 90_000);
