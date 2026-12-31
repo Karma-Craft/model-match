@@ -95,7 +95,7 @@ Critical path to the first slice: T1 → T2 → T3 → (T4, T5) → T6. The bloc
 
 - **Goal:** the read-only CLI contract, end to end, before `doctor`.
 - **Acceptance:**
-  - `modelmatch` is built on `effect/cli`, with Effect 4.2.1 pinned exactly.
+  - `modelmatch` is built on `effect/cli`, with Effect 4.1.0 (OpenCode's version) pinned exactly.
   - Every command emits the versioned envelope with the spec's `status` values, and errors carry `code`, `message`, `exit_code`, `retryable` and `hint` from the spec's error-code table.
   - Exit codes are 0, 2 and 3 (1 arrives with `doctor`).
   - `resolveMode` follows the spec's order, and its markers (`AGENT`, `CLAUDECODE`, `CI`, `AI_AGENT`) are unit-tested.
