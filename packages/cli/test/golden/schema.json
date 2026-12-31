@@ -996,6 +996,30 @@
                       "required": ["code", "meaning"],
                       "additionalProperties": false
                     }
+                  },
+                  "errorCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "exit_code": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "retryable": {
+                          "type": "boolean"
+                        },
+                        "meaning": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["code", "exit_code", "retryable", "meaning"],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -1003,7 +1027,8 @@
                   "outputs",
                   "configSchema",
                   "agentDetection",
-                  "exitCodes"
+                  "exitCodes",
+                  "errorCodes"
                 ],
                 "additionalProperties": false
               },
@@ -2936,6 +2961,56 @@
       {
         "code": 3,
         "meaning": "resolve found no admissible Backend"
+      }
+    ],
+    "errorCodes": [
+      {
+        "code": "usage",
+        "exit_code": 2,
+        "retryable": false,
+        "meaning": "Unknown command or flag, or a bad flag value"
+      },
+      {
+        "code": "config-not-found",
+        "exit_code": 2,
+        "retryable": false,
+        "meaning": "No file at the config path"
+      },
+      {
+        "code": "config-unreadable",
+        "exit_code": 2,
+        "retryable": false,
+        "meaning": "The config file is there but can't be read"
+      },
+      {
+        "code": "config-parse",
+        "exit_code": 2,
+        "retryable": false,
+        "meaning": "The file isn't valid JSON"
+      },
+      {
+        "code": "config-invalid",
+        "exit_code": 2,
+        "retryable": false,
+        "meaning": "A schema or semantic rule failed; hint names the field"
+      },
+      {
+        "code": "check-failed",
+        "exit_code": 1,
+        "retryable": true,
+        "meaning": "A doctor check failed, one error for each"
+      },
+      {
+        "code": "no-admissible-backend",
+        "exit_code": 3,
+        "retryable": true,
+        "meaning": "resolve found no Candidate"
+      },
+      {
+        "code": "internal",
+        "exit_code": 1,
+        "retryable": false,
+        "meaning": "An unexpected failure"
       }
     ]
   },

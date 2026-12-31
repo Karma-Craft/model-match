@@ -18,6 +18,18 @@ export const errorCodes = {
 
 export type ErrorCode = keyof typeof errorCodes;
 
+/** When each error code is reported. */
+export const errorMeanings: Record<ErrorCode, string> = {
+  usage: "Unknown command or flag, or a bad flag value",
+  "config-not-found": "No file at the config path",
+  "config-unreadable": "The config file is there but can't be read",
+  "config-parse": "The file isn't valid JSON",
+  "config-invalid": "A schema or semantic rule failed; hint names the field",
+  "check-failed": "A doctor check failed, one error for each",
+  "no-admissible-backend": "resolve found no Candidate",
+  internal: "An unexpected failure",
+};
+
 export const exitCodes = [
   [0, "ok"],
   [1, "doctor found a failed check, or an unexpected error"],
@@ -244,6 +256,14 @@ const SchemaData = Schema.Struct({
     unsetValues: Schema.Array(Schema.String),
   }),
   exitCodes: Schema.Array(Schema.Struct({ code: Schema.Int, meaning: Schema.String })),
+  errorCodes: Schema.Array(
+    Schema.Struct({
+      code: Schema.String,
+      exit_code: Schema.Int,
+      retryable: Schema.Boolean,
+      meaning: Schema.String,
+    }),
+  ),
 });
 export type SchemaData = typeof SchemaData.Type;
 

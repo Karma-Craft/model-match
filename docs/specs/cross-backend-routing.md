@@ -452,7 +452,7 @@ Example:
 - **Source of truth:** Effect Schema in `packages/core`. The JSON Schema (draft 2020-12) is generated from it with `Schema.toJsonSchemaDocument`, and so are the CLI's `schema` output and the docs (decision 1).
 - **Path:** `$XDG_CONFIG_HOME/model-match/config.json` (default `~/.config/model-match/config.json`). `MODELMATCH_CONFIG` overrides it. The plugin, the CLI and the Home Manager module all use this path. Config is not folded into `opencode.json` (decision 3).
 - **No version field.** `$schema` names the generation. A `schemaVersion` is introduced only by the first breaking release, and a file without one is generation 1 (decision 4).
-- **`$schema` value** (decided 2026-12-24, MIT-240). The flake package ships the composed JSON Schema as `schema.json`. The Nix module writes `$schema` as a `file://` URL to that store path, such as `file:///nix/store/<hash>-model-match-<version>/schema.json`. A hand-written config may point `$schema` at any copy of `schema.json`, or leave it out. A hosted URL replaces the `file://` URL when the public docs site (T18) ships. `$schema` is only an editor hint: the router never fetches it, and validation always uses the built-in schema.
+- **`$schema` value** (decided 2026-12-24, MIT-240). The flake package ships the composed JSON Schema as `schema.json`. The Nix module writes `$schema` as `https://karma-craft.github.io/model-match/schema/config.json`, where the [docs site](#docs-site) serves the same file, byte for byte (decided 2026-12-31, MIT-235; it replaces the `file://` URL to the package's copy). The hosted schema follows the `main` branch, not the pinned version, so an editor can offer a field that an older pin rejects; validation catches it. A hand-written config may point `$schema` at any copy of `schema.json`, or leave it out. `$schema` is only an editor hint: the router never fetches it, and validation always uses the built-in schema.
 - **Top level:** `$schema`, `routing`, `reserve`, `classifier`, `backends.<name>`, `adapters.<agent>` (decision 5).
   - `routing`: `bias` (default `balanced`), `bands` (default `{ routine: 2, ordinary: 4, hard: 5 }`), `disabledEfforts` (default `[]`).
   - `reserve`: Resource id → amount in that Resource's unit.
@@ -482,7 +482,7 @@ Example:
 
 ```json
 {
-  "$schema": "file:///nix/store/<hash>-model-match-<version>/schema.json",
+  "$schema": "https://karma-craft.github.io/model-match/schema/config.json",
   "routing": {
     "bias": "balanced",
     "bands": { "routine": 2, "ordinary": 4, "hard": 5 },
@@ -532,12 +532,12 @@ Example:
 }
 ```
 
-The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `claude-sonnet-4-20250514` would rank above `claude-sonnet-4-5` (decided 2026-12-31, MIT-229). The `mlx` pattern allows the organisation that a Hugging Face model ID starts with, and matches only 4-bit releases, which `requires.unified` is estimated for: an ID's quantization would otherwise count as part of its version, so `-8bit` would outrank `-4bit`. `requires.unified = 35` is MIT-119's estimate for Qwen4-35B-A3B at 32k context. `mlx` omits `api`, which defaults to `openai-compatible`. `$schema` is the `file://` URL of the flake package's `schema.json`, as the Nix module writes it (decided 2026-12-24, MIT-240); a hosted URL replaces it when T18 ships.
+The `claude` patterns keep a date stamp out of `version`; with `\d+` segments, `claude-sonnet-4-20250514` would rank above `claude-sonnet-4-5` (decided 2026-12-31, MIT-229). The `mlx` pattern allows the organisation that a Hugging Face model ID starts with, and matches only 4-bit releases, which `requires.unified` is estimated for: an ID's quantization would otherwise count as part of its version, so `-8bit` would outrank `-4bit`. `requires.unified = 35` is MIT-119's estimate for Qwen4-35B-A3B at 32k context. `mlx` omits `api`, which defaults to `openai-compatible`. `$schema` is the hosted schema, as the Nix module writes it (decided 2026-12-31, MIT-235).
 
 ### Nix module
 
 - The hand-written `nix/module.nix` owns `programs.model-match.{enable, package}`. It writes `xdg.configFile`, the build-time validation derivation and the OpenCode plugin wiring. `package` defaults to the flake's `packages.<system>.default`.
-- The module sets `$schema` in the written config.json to `file://${package}/schema.json`, so `settings` needs no `$schema`, and one given there is replaced (decided 2026-12-24, MIT-240).
+- The module sets `$schema` in the written config.json to the hosted schema's URL, so `settings` needs no `$schema`, and one given there is replaced (decided 2026-12-31, MIT-235).
 - It imports the generated `nix/options.gen.nix`, which types `programs.model-match.settings` as exactly config.json (RFC 42 style).
 - `options.gen.nix` is generated from the JSON Schema by an in-repo generator and committed. `nix flake check` fails if it is stale, and nobody edits it by hand (MIT-116, decision 2 and resolution 1).
 - `settings.adapters.opencode.enable` is the single switch: the module reads it to add the plugin to OpenCode (MIT-116, decision 6). The module installs the server plugin as a store-path file in OpenCode's auto-loaded plugins directory, and exposes the TUI plugin path, the package folder, as the read-only option `programs.model-match.tuiPluginPath` (MIT-124, decision 3). The file is `$XDG_CONFIG_HOME/opencode/plugins/model-match.js`.
@@ -596,7 +596,7 @@ The binary is `modelmatch` (MIT-122). It is read-only: it makes no LLM requests 
 | `modelmatch doctor` | Live checks: Probes, Resources, unknown Resource ids, unset Reserves, `match` patterns that match nothing, SecretRef files that are missing, can't be read or are under `/nix/store`, Families reported `not-in-agent-catalog`. Per local Family it shows need, free, Reserve and verdict, plus a "never fits this machine" line when `total − reserve < need` (MIT-120, decision 6). It states that live routing state is visible only in the agent. Which checks fail and which only warn is set out under "`doctor` failures and warnings" below. |
 | `modelmatch backends` | Declared Backends, their Families, resolved Candidates, each local Backend's Probe result, and each Backend's Backing model. |
 | `modelmatch resolve` | Shows the Route the core would pick, with `route`, `candidates[]` and `rejected[]` (each with numbers and a reason code). Inputs: `--band`, `--deliverable`, `--bias` (to try a bias), `--tier`, `--effort`, `--models`. The exact flag set is finalised in implementation (MIT-116, resolution 2). |
-| `modelmatch schema` | Prints the command tree, the output JSON Schemas generated from the core's schemas and the config JSON Schema (`configSchema`), plus the agent detection rule. |
+| `modelmatch schema` | Prints the command tree, the output JSON Schemas generated from the core's schemas and the config JSON Schema (`configSchema`), plus the agent detection rule and the exit and error codes. |
 | `modelmatch config validate [--file P]` | Offline config validation (MIT-116, decision 7). |
 
 - **`doctor` failures and warnings** (decided 2026-12-24, MIT-230). A check fails when something configured can't work right now. Each failure is a `check-failed` error and makes `doctor` exit 1:
@@ -726,12 +726,14 @@ Decided 2026-12-24 (MIT-240) and updated 2026-12-31, when the repository became 
 - v0.1.0 ships as the flake: `homeModules.default` plus `packages.<system>.default` (and the other [flake outputs](#nix-module)). The package carries the server plugin, the TUI plugin, the `modelmatch` binary, `schema.json` and `presets/`.
 - Nix consumers pin it as an ordinary flake input, with no token (see [Pinning and import](#pinning-and-import)).
 - A manual `v0.1.0` git tag and GitHub Release mark the version. v0.1.0 does not depend on release automation.
-- `$schema` is a `file://` URL to the package's `schema.json`, written by the Nix module (see [Config](#config-mit-116)). A hosted URL replaces it when the docs site (T18) ships.
+- `$schema` is the URL of the schema on the [docs site](#docs-site), written by the Nix module (see [Config](#config-mit-116)).
 - Non-Nix users can build the package from a checkout, but v0.1.0 offers them no published npm package.
 
 ### Docs site
 
-A docs site with generated Home Manager option docs, which also hosts the `$schema` URL (T18, MIT-235). It is no longer deferred (decided 2026-12-31) and is part of v0.1.0.
+A public docs site at `https://karma-craft.github.io/model-match/` (T18, MIT-235; part of v0.1.0, decided 2026-12-31). It has the README, the glossary, the config reference, the Home Manager options, the Presets, the recipes and the CLI contract with its exit and error codes, and serves the composed schema at `schema/config.json`, byte-identical to the package's `schema.json`.
+
+Every page is generated by `docs/site/generate.ts` from the repository and the built package, and rendered by mdBook from nixpkgs. The site is the flake check `docs`, so CI builds it on every change. A workflow publishes it to GitHub Pages from `main` only.
 
 ### npm publishing and the release pipeline
 
