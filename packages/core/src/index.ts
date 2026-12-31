@@ -6,6 +6,7 @@ export * from "./domain/candidates.ts";
 export * from "./domain/config.ts";
 export * from "./domain/deliverable.ts";
 export * from "./domain/effort.ts";
+export * from "./domain/failure-kind.ts";
 export * from "./domain/model.ts";
 export * from "./domain/prompt-cut.ts";
 export * from "./domain/route-decision.ts";

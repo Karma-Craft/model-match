@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { Data, Effect, Record, Schema, SchemaIssue } from "effect";
-import type { Backend } from "../domain/backend.ts";
+import type { Backend, LocalServer } from "../domain/backend.ts";
 import {
   type AdapterConfigs,
   type AdapterSchemas,
+  type BackendReferences,
   type Config,
   type ConfigFile,
   configFile,
@@ -121,6 +122,12 @@ const toIssues = (
     case "Composite":
       return issue.issues.flatMap((child) => toIssues(child, path));
     case "AnyOf": {
+      // No form takes the value: say which field tells the forms apart.
+      const discriminator = issue.ast.annotations?.discriminator;
+      if (issue.issues.length === 0 && typeof discriminator === "string") {
+        const field = formatField([...path, discriminator]);
+        return [{ field, message: `Expected a supported ${discriminator}` }];
+      }
       // Every form the value could take has its own issues. Report the form it is closest to.
       const [closest] = issue.issues
         .map((member) => toIssues(member, path))
@@ -134,12 +141,63 @@ const toIssues = (
   }));
 };
 
-const toBackends = (backends: ConfigFile["backends"]): readonly Backend[] =>
-  Object.entries(backends).map(([name, { location, families }]) => ({
+const toBackend = ([name, backend]: [string, ConfigFile["backends"][string]]): Backend => {
+  const { location, families, failureKinds } = backend;
+  return {
     name,
     location,
     families: Object.entries(families).map(([name, family]) => ({ name, ...family })),
-  }));
+    ...(backend.location === "local" ? { server: toServer(backend) } : {}),
+    ...(failureKinds === undefined
+      ? {}
+      : {
+          failureKinds: Object.entries(failureKinds).map(([name, kind]) => ({ name, ...kind })),
+        }),
+  };
+};
+
+const toServer = ({
+  api,
+  baseURL,
+  probe,
+}: Extract<ConfigFile["backends"][string], { location: "local" }>): LocalServer => ({
+  api,
+  baseURL,
+  ...(probe === undefined ? {} : { probe }),
+});
+
+/** The Resource ids that a live reader can read. */
+const liveResources: readonly string[] = ["ram", "vram", "unified", "cpu"];
+
+const unreadableRequirements = (backends: readonly Backend[]): readonly ConfigIssue[] =>
+  backends.flatMap((backend) =>
+    backend.families.flatMap((family) =>
+      Object.keys(family.requires ?? {})
+        .filter((id) => !liveResources.includes(id))
+        .map((id) => ({
+          field: formatField(["backends", backend.name, "families", family.name, "requires", id]),
+          message: "This Resource has no live reader, so it cannot be checked",
+        })),
+    ),
+  );
+
+const undeclaredBackends = (
+  adapters: AdapterSchemas,
+  sections: ConfigFile["adapters"],
+  declared: ConfigFile["backends"],
+): readonly ConfigIssue[] =>
+  Object.entries(adapters).flatMap(([name, schema]) => {
+    const read = Schema.resolveAnnotations(schema)?.backendReferences as
+      | BackendReferences<unknown>
+      | undefined;
+    if (!read || !Object.hasOwn(sections, name)) return [];
+    return read(sections[name])
+      .filter(({ backend }) => !Object.hasOwn(declared, backend))
+      .map(({ path }) => ({
+        field: formatField(["adapters", name, ...path]),
+        message: "Expected the name of a declared Backend",
+      }));
+  });
 
 /** Reads config.json from its path in `env`, and checks it strictly. */
 export const loadConfig = Effect.fn("loadConfig")(function* <
@@ -156,6 +214,9 @@ export const loadConfig = Effect.fn("loadConfig")(function* <
     json,
     decodeOptions,
   ).pipe(Effect.mapError((error) => new ConfigInvalid({ path, issues: toIssues(error.issue) })));
+  const undeclared = undeclaredBackends(options.adapters, file.adapters, file.backends);
+  if (undeclared.length > 0) return yield* new ConfigInvalid({ path, issues: undeclared });
+  const backends = Object.entries(file.backends).map(toBackend);
   const isInstalled = (name: string) => Object.hasOwn(options.adapters, name);
   const stateHome = baseDirectory(env, "XDG_STATE_HOME", ".local/state");
   const defaultKey = { file: join(stateHome, "model-match/classifier-key") };
@@ -163,19 +224,23 @@ export const loadConfig = Effect.fn("loadConfig")(function* <
     path,
     config: {
       routing: file.routing,
+      reserve: file.reserve,
       classifier: { key: defaultKey, ...file.classifier },
-      backends: toBackends(file.backends),
+      backends,
       // Each section was decoded by the sub-schema of the same name.
       adapters: Record.filter(file.adapters, (_section, name) =>
         isInstalled(name),
       ) as AdapterConfigs<Adapters>,
     },
-    warnings: Object.keys(file.adapters)
-      .filter((name) => !isInstalled(name))
-      .map((name) => ({
-        field: formatField(["adapters", name]),
-        message: "This adapter is not installed, so its section is ignored",
-      })),
+    warnings: [
+      ...unreadableRequirements(backends),
+      ...Object.keys(file.adapters)
+        .filter((name) => !isInstalled(name))
+        .map((name) => ({
+          field: formatField(["adapters", name]),
+          message: "This adapter is not installed, so its section is ignored",
+        })),
+    ],
   };
   return loaded;
 });

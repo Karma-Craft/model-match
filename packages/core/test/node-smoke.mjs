@@ -20,10 +20,13 @@ import {
   ConfigUnreadable,
   classifierClient,
   configFile,
+  configJsonSchema,
   cutPrompt,
+  defaultFailureKindNames,
   defaultTo,
   Effort,
   effortScale,
+  FailureKinds,
   Host,
   HostError,
   isSettled,
@@ -198,6 +201,9 @@ assert.equal(decode(Effort, "max"), "max");
 assert.deepEqual(decode(SecretRef, { env: "KEY" }), { env: "KEY" });
 assert.deepEqual(decode(Schema.Struct({ a: Effort.pipe(defaultTo("low")) }), {}), { a: "low" });
 assert.equal(decode(configFile({}), { backends: {} }).routing.bias, "balanced");
+assert.deepEqual(decode(FailureKinds, { other: {} }), { other: {} });
+assert.equal(defaultFailureKindNames.at(-1), "other");
+assert.equal(configJsonSchema({}).additionalProperties, false);
 
 const dir = await mkdtemp(join(tmpdir(), "model-match-smoke-"));
 try {
