@@ -310,21 +310,39 @@ class InputRejection(unittest.TestCase):
         with self.assertRaises(bench.BenchmarkError):
             bench.make_classifier("d3=http://example.com:18791", model="m", seed=0, api_key_file=None)
 
+    def test_a_missing_or_empty_key_stops_the_run_before_any_request(self):
+        empty = self.write([""])
+        for extra in ([], ["--api-key-file", str(empty)]):
+            errors = io.StringIO()
+            with mock.patch.dict(os.environ, {"DECISION_API_KEY": " "}), contextlib.redirect_stderr(errors):
+                with mock.patch.object(bench.D3Classifier, "ask") as ask:
+                    code = bench.main(["--labels", str(LABELS), "--questions", str(QUESTIONS),
+                                       "--classifier", "d3=http://127.0.0.1:18791", *extra])
+            self.assertEqual(code, 2)
+            self.assertIn("needs a key", errors.getvalue())
+            ask.assert_not_called()
+
 
 class D3Contract(unittest.TestCase):
     """The Wire protocol, against a local stub."""
 
-    def serve(self, reply):
+    def serve(self, reply, status=200, headers=None, raw=None):
         seen = {}
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 length = int(self.headers["Content-Length"])
                 seen["path"] = self.path
+                seen["requests"] = seen.get("requests", 0) + 1
                 seen["auth"] = self.headers.get("Authorization")
                 seen["body"] = json.loads(self.rfile.read(length))
+                if raw is not None:
+                    self.wfile.write(raw)
+                    return
                 payload = json.dumps(reply).encode()
-                self.send_response(200)
+                self.send_response(status)
+                for name, value in (headers or {}).items():
+                    self.send_header(name, value)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
@@ -338,6 +356,45 @@ class D3Contract(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         return f"http://127.0.0.1:{server.server_address[1]}", seen
+
+    def ask(self, url):
+        question = bench.load_questions(QUESTIONS)[0]
+        return bench.D3Classifier(url, model="m", api_key="k", timeout=5).ask("p", question, question.descriptions)
+
+    def good_reply(self, **extra):
+        return {"model": "m", "answers": {"route": {"type": "choice", "choice": "o1"}}, **extra}
+
+    def test_a_redirect_is_not_followed(self):
+        target, followed = self.serve(self.good_reply())
+        url, seen = self.serve({}, status=307, headers={"Location": f"{target}/v1/systemone"})
+        answer = self.ask(url)
+        self.assertIsNone(answer.index)
+        self.assertEqual(answer.error, "request failed: HTTPError")
+        self.assertEqual(seen["requests"], 1)
+        self.assertEqual(followed, {})
+
+    def test_a_status_other_than_200_is_no_answer(self):
+        for status in (203, 401, 500):
+            with self.subTest(status=status):
+                url, _ = self.serve(self.good_reply(), status=status)
+                self.assertIsNone(self.ask(url).index)
+
+    def test_an_oversize_reply_is_no_answer(self):
+        url, _ = self.serve(self.good_reply(padding="x" * bench.MAX_REPLY))
+        answer = self.ask(url)
+        self.assertIsNone(answer.index)
+        self.assertEqual(answer.error, "reply is too large")
+
+    def test_a_broken_http_reply_is_one_errored_case(self):
+        for raw, error in (
+            (b"not http\r\n\r\n", "BadStatusLine"),
+            (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n32\r\n{", "IncompleteRead"),
+        ):
+            with self.subTest(error=error):
+                url, _ = self.serve({}, raw=raw)
+                answer = self.ask(url)
+                self.assertIsNone(answer.index)
+                self.assertEqual(answer.error, f"request failed: {error}")
 
     def test_request_shape_and_choice_mapping(self):
         reply = {"model": "vllm-sr/d3-lite", "answers": {"route": {"type": "choice", "choice": "o2", "confidence": 0.25}}}

@@ -17,6 +17,7 @@ Prompts are sent only to the classifier named by SPEC and are never printed.
 from __future__ import annotations
 
 import argparse
+import http.client
 import ipaddress
 import json
 import math
@@ -283,7 +284,7 @@ class D3Classifier:
                 status = response.status
                 # A code point is at most 4 bytes, so a longer body is over MAX_REPLY anyway.
                 raw = response.read(MAX_REPLY * 4 + 1)
-        except (urllib.error.URLError, OSError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
             elapsed = (time.perf_counter() - start) * 1000
             return Answer(None, None, elapsed, f"request failed: {type(error).__name__}")
         elapsed = (time.perf_counter() - start) * 1000
@@ -337,7 +338,11 @@ def make_classifier(spec: str, *, model: str, seed: int, api_key_file: str | Non
         if host not in LOOPBACK and not _is_loopback_ip(host):
             # Prompts are labelled personal material; only loopback may receive them.
             raise BenchmarkError("d3= must point at loopback, so prompts stay on this machine")
-        return D3Classifier(url, model=model, api_key=read_key(api_key_file))
+        key = read_key(api_key_file)
+        if key is None:
+            # Every case would fail: the spec treats a missing key as Classifier unavailable.
+            raise BenchmarkError("d3= needs a key: set DECISION_API_KEY or pass --api-key-file")
+        return D3Classifier(url, model=model, api_key=key)
     raise BenchmarkError(f"unknown classifier {spec!r}; use d3=URL, fake-position or fake-random")
 
 

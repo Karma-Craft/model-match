@@ -529,9 +529,7 @@ class TestDefaults(unittest.TestCase):
                 os.environ["MODEL_ROUTER_DECISION_LOG"] = previous
 
     def test_the_log_lives_outside_the_repository(self):
-        # The flake check runs this directory alone from the store, outside any checkout.
-        here = pathlib.Path(__file__).resolve()
-        repository = next((parent for parent in here.parents if (parent / "flake.nix").exists()), here.parent)
+        repository = pathlib.Path(__file__).resolve().parent.parent
         os.environ["XDG_STATE_HOME"] = "/tmp/fixture-state"
         try:
             self.assertFalse(str(repository) in outcome_join.default_log())
