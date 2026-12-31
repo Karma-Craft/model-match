@@ -1930,7 +1930,7 @@
                           },
                           "timeoutMs": {
                             "type": "integer",
-                            "maximum": 9007199254740991,
+                            "maximum": 5000,
                             "exclusiveMinimum": 0
                           },
                           "bearer": {
