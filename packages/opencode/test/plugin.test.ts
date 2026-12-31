@@ -60,6 +60,25 @@ describe.skipIf(!binary)("the Router alias", () => {
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-opus-5" }]);
   }, 60_000);
 
+  // The requests above come after the model list, which has loaded the plugins. These don't, and
+  // OpenCode doesn't wait for the alias to be added again. Without a key, the Classifier gives the
+  // plugin no time to catch up.
+  test.each([
+    ["a synthetic turn", "synthetic"],
+    ["a prompt that falls back to it", "prompt"],
+  ] as const)(
+    "is up to date for %s that is the first request of a project",
+    async (_name, request) => {
+      const opencode = await startOpenCode({
+        providers: { "claude-agent": { ...claudeModels, "claude-sonnet-5": { disabled: true } } },
+        config: (url) => ({ ...config, classifier: { url, key: { env: "NO_SUCH_KEY" } } }),
+      });
+      const answered = await opencode[request](await opencode.session(alias), "Fix the typo");
+      expect(answered).toMatchObject([{ model: "claude-opus-5" }]);
+    },
+    60_000,
+  );
+
   const openai = { location: "cloud", families: { gpt: { tier: 4, match: "gpt-.*" } } };
   const empty = { location: "cloud", families: { gone: { tier: 4, match: "gone" } } };
   const providers = { "claude-agent": claudeModels, openai: { "gpt-6": [] } };

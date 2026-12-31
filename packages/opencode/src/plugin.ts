@@ -138,8 +138,15 @@ const noAliasHost: Notice = {
  * host again. `gone` is called when that leaves no alias, once until it is back. Before the plugins
  * have loaded, a Backend's provider may just not be there yet. The events of other directories
  * arrive too, and say nothing about this one.
+ *
+ * `addedAgain` is called each time the alias has been added after OpenCode loaded its plugins.
  */
-export const keepAlias = async (ctx: Plugin.Context, alias: Alias, gone: () => Promise<void>) => {
+export const keepAlias = async (
+  ctx: Plugin.Context,
+  alias: Alias,
+  gone: () => Promise<void>,
+  addedAgain: () => void = () => {},
+) => {
   let added = await ctx.model.transform(alias.add);
   return Effect.tryPromise(async (signal) => {
     let loaded = false;
@@ -153,6 +160,7 @@ export const keepAlias = async (ctx: Plugin.Context, alias: Alias, gone: () => P
         added = await ctx.model.transform(alias.add);
         await before.dispose();
         loaded = true;
+        addedAgain();
       }
       if (!loaded) continue;
       if (!alias.hosted && !told) await gone();
@@ -293,7 +301,13 @@ const setup = async (ctx: Plugin.Context) => {
     wasGone = true;
     return runtime.runPromise(notify(noAliasHost));
   };
-  runtime.runFork(contain(await keepAlias(ctx, alias, gone)));
+  // OpenCode runs a request without waiting for the alias to be added again, so the first ones of a
+  // project wait here. The limit, counted from now, is for an event that never comes.
+  const added = Promise.withResolvers<void>();
+  const upToDate = Effect.runPromise(
+    Effect.promise(() => added.promise).pipe(Effect.timeoutOption("10 seconds"), Effect.asVoid),
+  );
+  runtime.runFork(contain(await keepAlias(ctx, alias, gone, added.resolve)));
   const backends = config.backends.map(({ name }) => name);
   runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));
   runtime.runFork(contain(reportCompletions(ctx, backends, names.providerFor, alias, events)));
@@ -301,15 +315,18 @@ const setup = async (ctx: Plugin.Context) => {
     ? decisionLog({ classifier: classifier.model, promptText: opencode.decisionLog.promptText })
     : undefined;
   // Only a real user prompt runs this hook, and the prompt waits for it.
-  await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
-    runtime.runPromise(
+  await ctx.session.hook("prompt", async ({ sessionID, prompt }) => {
+    await upToDate;
+    await runtime.runPromise(
       contain(
         Router.use((router) =>
           router.route(sessionID, prompt.text, record?.(sessionID, prompt.text)),
         ),
       ),
-    ),
-  );
+    );
+  });
+  // Runs before each step of every turn, synthetic ones too, and before its model is resolved.
+  await ctx.session.hook("experimental.step", () => upToDate);
   const lastKind = await watchRequests(ctx, backends.map(names.providerFor));
   // Runs for a failed LLM request, before OpenCode decides whether to send it again.
   await ctx.session.hook("retry", async (event) => {
