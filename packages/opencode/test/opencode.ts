@@ -1,6 +1,6 @@
 import { onTestFinished } from "bun:test";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -116,6 +116,11 @@ export const startOpenCode = async (
      * OpenCode's plugins directory.
      */
     readonly installed?: string;
+    /**
+     * The folder of an installed package whose server plugin to link into OpenCode's plugins
+     * directory, as the Home Manager module does.
+     */
+    readonly linked?: string;
     /** More environment variables for OpenCode. */
     readonly env?: Readonly<Record<string, string>>;
   } = {},
@@ -133,7 +138,10 @@ export const startOpenCode = async (
   await mkdir(join(root, "config/model-match"), { recursive: true });
   await mkdir(join(root, "tmp"));
   await mkdir(plugins, { recursive: true });
-  if (!options.installed) {
+  if (options.linked) {
+    const file = join(options.linked, "dist/model-match.js");
+    await symlink(file, join(plugins, "model-match.js"));
+  } else if (!options.installed) {
     const bundle = await buildPlugin(join(root, "build"));
     await cp(bundle.path, join(plugins, "model-match.js"));
   }
