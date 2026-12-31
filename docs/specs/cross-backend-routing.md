@@ -653,7 +653,7 @@ GLOSSARY.md          Domain terms (Pocock format).
 - **CLI:** golden tests of every command's JSON envelope (using `--models`), plus conformance checks for exit codes, stdout/stderr separation and the absence of ANSI codes in JSON (MIT-112).
 - **Config:** every preset is validated, wrapped in a minimal config. A semantic-rule table covers each rejection.
 - **Nix:** `nix flake check` covers the Home Manager module eval, the freshness of `options.gen.nix`, preset validation and the `packages` build (MIT-109, MIT-116).
-- **Packaging:** in v1 the `packages` build in `nix flake check` is the packaging test. A smoke test that installs the `npm pack` tarball (MIT-123) is deferred with npm publishing (decided 2026-12-24, MIT-240).
+- **Packaging:** the `packages` build in `nix flake check`, and a smoke test that installs the `npm pack` tarball (MIT-123). The tarball test publishes nothing, so it is v1 work (decided 2026-12-31).
 - **Node guard** (decided 2026-12-24, MIT-213). Every test runs under `bun test`. The core must also run on Node, so `packages/core/test/node-smoke.mjs` runs the built core bundle under Node, `packages/core/src` type-checks without Bun types, and lint rejects `bun:` imports and the `Bun` global there. Running the whole suite under two runners would double test upkeep for little gain.
 - **Not in CI:** the Classifier benchmark runner on a hand-labelled set. It runs by hand, and its prompts and labels never enter this repo (MIT-140, MIT-170).
 
@@ -670,7 +670,7 @@ v1 must pass all of these against the installed plugin (decided 2026-12-24, deri
 7. **Decision log written.** The log has a `Routed` line with the classifier name, the chosen model and variant, a fingerprint matching `^sha256:[0-9a-f]{32}$`, no prompt text, and a `difficulty` reading with `index`, three `percentages`, `confidence` and `ms`. The invalid-answer case wrote a `Fallback` line.
 8. **Alias host failover.** Disconnect the alias host. The alias moves to the next host in [alias host order](#router-alias-mit-117), and moves back when the host reconnects (MIT-117).
 9. **Local Backend.** With a stub local Backend and a fake Resources reader: a Family that fits is routed to; one that doesn't is rejected with `insufficient-resource`; a stopped server causes a Divert; a passing Probe Recovers it.
-10. **Installed artifact.** Scenarios 1 and 2 pass with the plugin installed from the flake package. The same check against the `npm pack` tarball is deferred with npm publishing (decided 2026-12-24, MIT-240).
+10. **Installed artifact.** Scenarios 1 and 2 pass with the plugin installed from the flake package. The same check runs against the `npm pack` tarball, which publishes nothing (decided 2026-12-31).
 
 ## CI (MIT-123, MIT-125)
 
@@ -691,7 +691,7 @@ The repository is public (decided 2026-12-31), so this work is no longer deferre
 
 ### CI deferred with the release pipeline
 
-The `npm pack` smoke test in CI and an npm quick start in the README wait for npm publishing. `id-token: write` on the publish job only, and SHA pins for release-please and attest, come with the release pipeline (T17).
+An npm quick start in the README waits for npm publishing. `id-token: write` on the publish job only, and SHA pins for release-please and attest, come with the release pipeline (T17).
 
 ## Distribution (MIT-109, MIT-121, MIT-122, MIT-123)
 
