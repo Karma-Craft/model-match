@@ -1,6 +1,6 @@
 {
   "name": "model-match",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Routes each coding-agent session across local and cloud LLM Backends",
   "private": true,
   "license": "MIT",

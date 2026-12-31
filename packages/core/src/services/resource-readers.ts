@@ -153,5 +153,5 @@ export const readCpu: ResourceReader = async (system) => {
   return { cpu: { available, total, unit: "cores" } };
 };
 
-/** Every Resource that v1 can read. `disk` has no reader. */
+/** Every Resource that v0.1.0 can read. `disk` has no reader. */
 export const liveReaders: readonly ResourceReader[] = [readUnified, readLinuxMemory, readCpu];

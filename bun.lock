@@ -16,7 +16,7 @@
     },
     "packages/cli": {
       "name": "@model-match/cli",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "modelmatch": "./src/main.ts",
       },
@@ -31,7 +31,7 @@
     },
     "packages/core": {
       "name": "@model-match/core",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "effect": "4.1.0",
       },
@@ -41,7 +41,7 @@
     },
     "packages/opencode": {
       "name": "@model-match/opencode",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@model-match/core": "workspace:*",
         "effect": "4.1.0",
