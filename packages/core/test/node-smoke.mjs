@@ -74,7 +74,7 @@ const services = Layer.mergeAll(
     classify: () => Effect.succeed({ band: { choice: "routine", index: 0, ms: 1 } }),
   }),
   Layer.succeed(Selection, {
-    pool: Effect.succeed([{}, {}]),
+    pool: Effect.succeed({ band: [{}, {}], prose: [] }),
     select: () => chosen,
     isSettled: () => false,
     withEffort: (route) => route,
@@ -158,7 +158,11 @@ const family = {
 const claude = { name: "claude", location: "cloud", families: [{ name: "sonnet", ...family }] };
 const models = [{ providerID: "claude-agent", id: "claude-sonnet-5", variants: [] }];
 const catalog = { models, providerFor: (backend) => `${backend}-agent` };
-const routing = { bands: { routine: 2, ordinary: 4, hard: 5 }, disabledEfforts: [] };
+const routing = {
+  bias: "balanced",
+  bands: { routine: 2, ordinary: 4, hard: 5 },
+  disabledEfforts: [],
+};
 const { candidates } = bandPool(resolveCandidates([claude], catalog));
 const selected = selectForBand(candidates, routing, { band: "routine" });
 assert.deepEqual([selected.candidate.id, selected.effort], ["claude-sonnet-5", "low"]);

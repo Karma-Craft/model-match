@@ -24,13 +24,42 @@ const bandEfforts: Readonly<Record<Band, Effort>> = {
   hard: "high",
 };
 
+/** Local before cloud. `Arr.min` keeps the first of equals, so declaration order breaks the rest. */
+const localFirst = Order.mapInput(
+  Order.Boolean,
+  ({ backend }: Candidate) => backend.location !== "local",
+);
+
 /** Best first: at or above the target, then the nearest Tier, then local. */
-const balanced = (target: Tier) =>
+const balancedOrder = (target: Tier) =>
   Order.combineAll<Candidate>([
     Order.mapInput(Order.Boolean, ({ family }) => family.tier < target),
     Order.mapInput(Order.Number, ({ family }) => Math.abs(family.tier - target)),
-    Order.mapInput(Order.Boolean, ({ backend }) => backend.location !== "local"),
+    localFirst,
   ]);
+
+const byTier = Order.mapInput(Order.Number, ({ family }: Candidate) => family.tier);
+
+type Rule = (pool: Arr.NonEmptyReadonlyArray<Candidate>, target: Tier) => Candidate;
+
+const balanced: Rule = (pool, target) => Arr.min(pool, balancedOrder(target));
+
+/** The rule of each Bias. */
+const picks: Readonly<Record<RoutingConfig["bias"], Rule>> = {
+  balanced,
+  // A local Candidate from one Tier below the target, but never above what `balanced` picks.
+  "prefer-local": (pool, target) => {
+    const other = balanced(pool, target);
+    const inReach = pool.filter(
+      ({ backend, family }) =>
+        backend.location === "local" &&
+        family.tier >= target - 1 &&
+        family.tier <= other.family.tier,
+    );
+    return Arr.isReadonlyArrayNonEmpty(inReach) ? Arr.min(inReach, byTier) : other;
+  },
+  best: (pool) => Arr.min(pool, Order.combine(Order.flip(byTier), localFirst)),
+};
 
 /** The allowed level nearest to the requested one, and the higher of two equally near. */
 const clamp = (requested: Effort, allowed: readonly Effort[]): Effort => {
@@ -58,13 +87,13 @@ export const effortFor = (
   return effort === "none" ? undefined : effort;
 };
 
-/** Picks by the `balanced` rule. The pool is in declaration order, which breaks the last ties. */
+/** Picks by the rule of the Bias. The pool is in declaration order, which breaks the last ties. */
 export const selectForBand = (
   pool: Arr.NonEmptyReadonlyArray<Candidate>,
-  { bands, disabledEfforts }: Pick<RoutingConfig, "bands" | "disabledEfforts">,
+  { bias, bands, disabledEfforts }: Pick<RoutingConfig, "bias" | "bands" | "disabledEfforts">,
   { band, explicitEffort }: SelectionRequest,
 ): Selected => {
-  const candidate = Arr.min(pool, balanced(bands[band]));
+  const candidate = picks[bias](pool, bands[band]);
   const requested = explicitEffort ?? bandEfforts[band];
   const effort = effortFor(candidate.family, requested, disabledEfforts);
   return effort === undefined ? { candidate } : { candidate, effort };

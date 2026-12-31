@@ -1,12 +1,16 @@
 import { Array as Arr, Context, Effect, Layer, Option, RcMap, Semaphore } from "effect";
 import type { Band } from "../domain/band.ts";
-import { modelRef } from "../domain/model.ts";
+import type { Deliverable } from "../domain/deliverable.ts";
+import { type ModelRef, modelRef, type Route } from "../domain/model.ts";
 import { type FallbackCause, RouteDecision } from "../domain/route-decision.ts";
 import { Classifier, type ClassifierError } from "../ports/classifier.ts";
 import { Host, type HostError } from "../ports/host.ts";
 import { type AliasChoice, RouterAlias } from "./router-alias.ts";
 import { Selection } from "./selection.ts";
 import { SessionDecisions } from "./session-decisions.ts";
+
+const sameModel = (a: ModelRef, b: ModelRef) =>
+  a.providerID === b.providerID && a.id === b.id && a.variant === b.variant;
 
 const make = Effect.gen(function* () {
   const host = yield* Host;
@@ -29,12 +33,12 @@ const make = Effect.gen(function* () {
     });
   });
 
-  /** The decision keeps only the error's tag, so the log is where its message is found. */
-  const classifierFallback = (choice: AliasChoice, { _tag, message }: ClassifierError) =>
-    Effect.logWarning(message).pipe(
-      Effect.annotateLogs("cause", _tag),
-      Effect.andThen(fallback(choice, _tag)),
-    );
+  /** A decision keeps the error's tag at most, so the log is where its message is found. */
+  const logError = ({ _tag, message }: ClassifierError) =>
+    Effect.logWarning(message).pipe(Effect.annotateLogs("cause", _tag));
+
+  const classifierFallback = (choice: AliasChoice, error: ClassifierError) =>
+    Effect.andThen(logError(error), fallback(choice, error._tag));
 
   const decide = Effect.fnUntraced(function* (
     sessionID: string,
@@ -47,15 +51,32 @@ const make = Effect.gen(function* () {
     // There is nothing to classify, and the session still needs a Route.
     if (promptText.trim() === "") return yield* fallback(choice, "NoText");
     const pool = yield* selection.pool;
-    if (!Arr.isReadonlyArrayNonEmpty(pool)) return yield* fallback(choice, "NoCandidates");
-    const routed = (band: Band): RouteDecision =>
-      RouteDecision.Routed({ chosen: selection.select(pool, { band, ...choice }) });
+    const { band: candidates, prose } = pool;
+    if (!Arr.isReadonlyArrayNonEmpty(candidates)) return yield* fallback(choice, "NoCandidates");
+    const pick = (band: Band, deliverable?: Deliverable) =>
+      selection.select(
+        { band: candidates, prose },
+        { band, ...choice, ...(deliverable === undefined ? {} : { deliverable }) },
+      );
+    const routed = (chosen: Route) => RouteDecision.Routed({ chosen });
     // Any Band gives the same Route here.
-    if (selection.isSettled(pool, choice)) return routed("ordinary");
+    if (selection.isSettled(pool, choice)) return routed(pick("ordinary"));
     return yield* classifier.classify(promptText).pipe(
       Effect.matchEffect({
         onFailure: (error) => classifierFallback(choice, error),
-        onSuccess: ({ band }) => Effect.sync(() => routed(band.choice)),
+        onSuccess: ({ band, deliverable }) => {
+          const forBand = pick(band.choice);
+          if (prose.length === 0) return Effect.succeed(routed(forBand));
+          const forDocument = pick(band.choice, "document");
+          // The second question is only worth its time if the answer can change the Route.
+          if (sameModel(forBand, forDocument)) return Effect.succeed(routed(forBand));
+          return deliverable.pipe(
+            Effect.map((answer) => (answer.choice === "document" ? forDocument : forBand)),
+            // The Band was answered, so its pick stands.
+            Effect.catch((error) => Effect.as(logError(error), forBand)),
+            Effect.map(routed),
+          );
+        },
       }),
     );
   });

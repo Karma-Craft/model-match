@@ -3,7 +3,11 @@ import { Option } from "effect";
 import { type Backend, backingModel, type Effort, type Family } from "../src/index.ts";
 import { backend, catalog, fullCatalog } from "./pool.ts";
 
-const routing = { bands: { routine: 2, ordinary: 4, hard: 5 }, disabledEfforts: [] } as const;
+const routing = {
+  bias: "balanced",
+  bands: { routine: 2, ordinary: 4, hard: 5 },
+  disabledEfforts: [],
+} as const;
 
 const backing = (
   aliasHost: Backend,
@@ -45,6 +49,15 @@ describe("the Backing model", () => {
     const aliasHost = backend("claude", { haiku: { tier: 2 }, sonnet: { tier: 4 } });
     const bands = { routine: 4, ordinary: 2, hard: 4 } as const;
     expect(backing(aliasHost, undefined, { bands })?.[0]).toBe("haiku");
+  });
+
+  test.each(["prefer-local", "best"] as const)("is the balanced pick under %s", (bias) => {
+    const aliasHost = backend(
+      "mlx",
+      { small: { tier: 3 }, mid: { tier: 4 }, big: { tier: 5 } },
+      "local",
+    );
+    expect(backing(aliasHost, undefined, { bias })?.[0]).toBe("mid");
   });
 
   test("is none when the Alias host has no such Family", () => {
