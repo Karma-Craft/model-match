@@ -165,7 +165,7 @@ The log never leaves the machine and is never trimmed. `MODELMATCH_DECISION_LOG=
 | OpenCode | 2.6.7 | The version the plugin is built and tested against. |
 | Effect | 4.1.0 | Supplied by OpenCode to the plugin. |
 | Linux (x86_64) | Yes | CI runs the plugin in a real OpenCode. |
-| macOS (Apple silicon) | Partly tested | CI runs the tests, but skips those that need OpenCode. |
+| macOS (Apple silicon) | Yes | CI runs the plugin in a real OpenCode. |
 | Other agents | No | OpenCode is the only Agent adapter that routes. |
 
 ## Probes

@@ -36,10 +36,9 @@
             pkgs.typescript
             pkgs.zizmor
           ];
-          # The agent that the acceptance tests run. Only Linux: the binary cache has no macOS build,
-          # and building OpenCode takes too long for CI. Without it, those tests are skipped.
-          testAgent = nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            MODELMATCH_TEST_OPENCODE = nixpkgs.lib.getExe pkgs.opencode;
+          # The agent that the acceptance tests run.
+          testAgent = {
+            MODELMATCH_TEST_OPENCODE = nixpkgs.lib.getExe (pkgs.callPackage ./nix/test-opencode.nix { });
           };
         in
         {

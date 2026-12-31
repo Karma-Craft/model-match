@@ -79,4 +79,4 @@ OpenCode keeps no events, so the TUI plugin asks `state` when it starts, when th
 
 `build.ts` bundles `src/plugin.ts` into one file for OpenCode's `plugins` directory, and `src/tui.ts` into a `tui.js` for a folder of the TUI's list. A bundle must keep importing `effect`, `@opencode/plugin`, `@opentui` and `solid-js`, because OpenCode gives its plugins its own copies.
 
-The tests run that bundle in a real OpenCode, with its own home directory, a stub cloud provider and a fake Classifier. `MODELMATCH_TEST_OPENCODE` is the binary to use. The Linux dev shells set it. Where it is not set, those tests are skipped.
+The tests run that bundle in a real OpenCode, with its own home directory, a stub cloud provider and a fake Classifier. `MODELMATCH_TEST_OPENCODE` is the binary to use. The dev shells set it: on Linux to nixpkgs' OpenCode, on macOS to the official binary of the same version. Where it is not set, those tests are skipped.

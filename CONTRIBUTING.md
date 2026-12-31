@@ -43,7 +43,7 @@ nix develop -c sh -c 'bun build.ts && bun nix/generate-options.ts'
 - Every change in behaviour comes with a test that fails without it. A bug fix includes a test that reproduces the bug.
 - Every test runs under `bun test`.
 - The Router core also runs on Node: keep Bun APIs out of `packages/core/src`, and call each new core export in `packages/core/test/node-smoke.mjs`.
-- `packages/opencode/test` runs the built plugin in a real, isolated OpenCode. The Linux dev shells set `MODELMATCH_TEST_OPENCODE`; on macOS set it to an OpenCode binary yourself, or those tests are skipped.
+- `packages/opencode/test` runs the built plugin in a real, isolated OpenCode. The dev shells set `MODELMATCH_TEST_OPENCODE`; where it is not set, those tests are skipped.
 - Tests use stubs and synthetic data only. They never call a real LLM provider.
 - Never commit real prompts, labels, decision logs or secrets.
 

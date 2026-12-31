@@ -8,7 +8,7 @@ import { reply, send, startClassifier } from "../../core/test/fake-classifier.ts
 import { buildPlugin } from "../build.ts";
 import { startCloud } from "./stub-cloud.ts";
 
-/** The OpenCode to test against. The CI shell sets it where nixpkgs has a built one. */
+/** The OpenCode to test against. The dev shells set it. */
 export const binary = process.env.MODELMATCH_TEST_OPENCODE;
 
 /** Long enough for a slow CI machine, and only ever reached by a failure. */
