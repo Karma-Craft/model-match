@@ -44,9 +44,27 @@ describe("lint in packages/core/src", () => {
     expect(exitCode).not.toBe(0);
   });
 
-  test("accepts Node imports", async () => {
-    const { exitCode } = await lint(corePath, 'export { readFile } from "node:fs/promises";\n');
-    expect(exitCode).toBe(0);
+  test.each([
+    ["an agent's plugin package", 'export type { Plugin } from "@opencode-ai/plugin";\n'],
+    ["an agent's SDK", 'export { query } from "@anthropic-ai/claude-agent-sdk";\n'],
+    ["an agent named without a scope", 'export const agent = import("opencode-ai");\n'],
+    ["an Agent adapter by name", 'export { pluginID } from "@model-match/opencode";\n'],
+    ["the OpenCode adapter by path", 'export * from "../../opencode/src/index.ts";\n'],
+    ["the CLI by path", 'export * from "../../cli/src/index.ts";\n'],
+  ])("rejects %s", async (_name, source) => {
+    const { exitCode, output } = await lint(corePath, source);
+    expect(output).toContain("The Router core imports no agent package.");
+    expect(exitCode).not.toBe(0);
+  });
+
+  test.each([
+    ["Node", 'export { readFile } from "node:fs/promises";\n'],
+    ["Effect", 'export { Effect } from "effect";\n'],
+    ["an Effect submodule", 'export { TestClock } from "effect/testing";\n'],
+    ["a sibling file", 'export * from "./tier.ts";\n'],
+    ["a file in another core directory", 'export * from "../domain/tier.ts";\n'],
+  ])("accepts imports from %s", async (_name, source) => {
+    expect(await lint(corePath, source)).toMatchObject({ exitCode: 0 });
   });
 
   test("leaves Bun allowed outside the core", async () => {

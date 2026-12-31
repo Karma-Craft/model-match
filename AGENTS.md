@@ -10,3 +10,4 @@ Guidance for automated agents working on model-match.
 - Commands: every CI step is a script in `ci/scripts/`. Run one with `nix develop .#ci -c bun ci/scripts/<x>.ts` (`install` first, then `lint`, `typecheck`, `test`, `node-smoke`, `flake-check`). Format with `nix fmt`.
 - The Router core also runs on Node: keep Bun APIs out of `packages/core/src`, and call each new core export in `packages/core/test/node-smoke.mjs`.
 - Nix pins the tools (`flake.lock`); npm holds only libraries and types. Pin npm versions exactly, and keep `@types/bun` and the `biome.json` `$schema` on the versions the dev shell has.
+- OpenCode makes its plugins run on its own Effect, so pin `effect` to the version it ships (4.1.0 in OpenCode 2.6.7).

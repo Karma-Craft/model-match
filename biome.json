@@ -19,7 +19,23 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  { "group": ["bun", "bun:*"], "message": "The Router core also runs on Node." }
+                  { "group": ["bun", "bun:*"], "message": "The Router core also runs on Node." },
+                  {
+                    "group": [
+                      "**",
+                      "!bun",
+                      "!bun:*",
+                      "!node:*",
+                      "!node:*/**",
+                      "!effect",
+                      "!effect/**",
+                      "!./**",
+                      "!../**",
+                      "**/opencode/**",
+                      "**/cli/**"
+                    ],
+                    "message": "The Router core imports no agent package. Allow a new library here."
+                  }
                 ]
               }
             }

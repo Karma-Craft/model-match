@@ -1,0 +1,134 @@
+import { Effect, Layer, Option, Stream } from "effect";
+import {
+  type Backend,
+  type Candidate,
+  type Classification,
+  Classifier,
+  type ClassifierError,
+  type Family,
+  Host,
+  HostError,
+  type ModelRef,
+  type Route,
+  Router,
+  RouterAlias,
+  Selection,
+  type SelectionRequest,
+} from "../src/index.ts";
+
+export const alias: ModelRef = { providerID: "claude-agent", id: "auto" };
+export const haiku: Route = {
+  backend: "claude",
+  providerID: "claude-agent",
+  id: "claude-haiku-4-5",
+  variant: "low",
+};
+export const sonnet: Route = {
+  backend: "claude",
+  providerID: "claude-agent",
+  id: "claude-sonnet-5",
+  variant: "medium",
+};
+export const ownModel: ModelRef = { providerID: "openai", id: "gpt-6" };
+
+const family: Family = {
+  name: "haiku",
+  tier: 2,
+  match: "claude-haiku-.*",
+  efforts: ["low"],
+  prose: false,
+  enable: true,
+};
+const backend: Backend = { name: "claude", location: "cloud", families: [family] };
+const candidate: Candidate = { backend, family, providerID: haiku.providerID, id: haiku.id };
+
+/**
+ * An in-memory agent with a Router. The Classifier says `routine` and selection answers with Haiku,
+ * unless a test says otherwise.
+ */
+export class Agent {
+  readonly sessions = new Map<string, { model: ModelRef | undefined; prompts: number }>();
+  readonly classified: string[] = [];
+  readonly selections: SelectionRequest[] = [];
+  readonly switches: { sessionID: string; ref: ModelRef }[] = [];
+  classify: Effect.Effect<Classification, ClassifierError> = Effect.succeed({ band: "routine" });
+  pool: readonly Candidate[] = [candidate];
+  backing: Route | undefined = sonnet;
+  switchFails = false;
+
+  /** What the user does in the model picker. */
+  pick(sessionID: string, model: ModelRef | undefined) {
+    this.sessions.set(sessionID, { prompts: 0, ...this.sessions.get(sessionID), model });
+  }
+
+  model(sessionID: string) {
+    return this.sessions.get(sessionID)?.model;
+  }
+
+  /** A real user prompt: the adapter calls the Router, and then the agent admits the prompt. */
+  prompt(sessionID: string, text = "fix the typo") {
+    return Effect.gen({ self: this }, function* () {
+      const router = yield* Router;
+      const decision = yield* router.route(sessionID, text);
+      const session = this.sessions.get(sessionID);
+      if (session) session.prompts += 1;
+      return Option.getOrUndefined(decision);
+    });
+  }
+
+  run<A, E>(effect: Effect.Effect<A, E, Router>) {
+    return Effect.runPromise(Effect.provide(effect, this.#layer()));
+  }
+
+  #layer() {
+    const host = Layer.succeed(Host, {
+      listModels: Effect.succeed([]),
+      effectiveModel: (sessionID) =>
+        Effect.sync(() => Option.fromUndefinedOr(this.sessions.get(sessionID)?.model)),
+      hasUserHistory: (sessionID) =>
+        Effect.sync(() => (this.sessions.get(sessionID)?.prompts ?? 0) > 0),
+      switchModel: (sessionID, ref) =>
+        Effect.suspend(() => {
+          if (this.switchFails) {
+            return Effect.fail(new HostError({ operation: "switchModel", message: "offline" }));
+          }
+          this.switches.push({ sessionID, ref });
+          this.pick(sessionID, ref);
+          return Effect.void;
+        }),
+      notify: () => Effect.void,
+      activeConnection: () => Effect.succeed(Option.none()),
+      probe: () => Effect.succeed({ ok: true, status: 200 }),
+      report: Stream.empty,
+    });
+    const classifier = Layer.succeed(Classifier, {
+      classify: (text) =>
+        Effect.suspend(() => {
+          this.classified.push(text);
+          return this.classify;
+        }),
+    });
+    const selection = Layer.succeed(Selection, {
+      pool: Effect.sync(() => this.pool),
+      select: (_pool, request) => {
+        this.selections.push(request);
+        return haiku;
+      },
+    });
+    const routerAlias = Layer.succeed(RouterAlias, {
+      read: (ref) =>
+        ref.providerID === alias.providerID && ref.id === alias.id
+          ? Option.some(ref.variant === "max" ? { explicitEffort: "max" as const } : {})
+          : Option.none(),
+      backingModel: ({ explicitEffort }) =>
+        Effect.sync(() =>
+          Option.map(Option.fromUndefinedOr(this.backing), (route) =>
+            explicitEffort === undefined ? route : { ...route, variant: explicitEffort },
+          ),
+        ),
+    });
+    return Router.layer.pipe(
+      Layer.provide(Layer.mergeAll(host, classifier, selection, routerAlias)),
+    );
+  }
+}
