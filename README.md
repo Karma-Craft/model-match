@@ -4,7 +4,7 @@
 
 An OpenCode plugin that routes each session to an LLM model that suits the task. You pick one model, "Model Match", and its first prompt decides which model the session runs on.
 
-**Status: early, with no release.** The [spec](docs/specs/cross-backend-routing.md) describes v1. Terms are in [`GLOSSARY.md`](GLOSSARY.md).
+**Status: early, with no release.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v1. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md).
 
 | Works today | Planned for v1, not built |
 | --- | --- |
@@ -15,38 +15,31 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | Prose Families for document tasks | |
 | Fallback to the Backing model when there is no answer to route on | |
 | Failover, Divert and Recovery | |
-| The Router alias moving to another Backend when its [provider signs out](packages/opencode/README.md#alias-host) | |
+| The Router alias moving to another Backend when its [provider signs out](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#alias-host) | |
 | [Probes](#probes) of local servers in the plugin and the CLI | |
 | Strict validation of the whole config schema | |
-| [TUI plugin](packages/opencode/README.md#tui-plugin) with Notices and the Route | |
+| [TUI plugin](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#tui-plugin) with Notices and the Route | |
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
-| [Presets](presets/README.md) and [local server recipes](docs/recipes/README.md) | |
+| [Presets](presets/README.md) and [local server recipes](https://github.com/Karma-Craft/model-match/blob/main/docs/recipes/README.md) | |
 | Local [decision log](#decision-log) | |
 
 ## Home Manager quick start
 
-**Not available yet.** The flake exports `homeModules.default`, but it is an empty placeholder with no `programs.model-match` options, and there is no flake package. The [spec](docs/specs/cross-backend-routing.md#nix-module) shows the planned module. Until then, install the plugin by hand.
+**Not available yet.** The flake exports `homeModules.default`, but it is an empty placeholder with no `programs.model-match` options. The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#nix-module) shows the planned module. Until then, install the plugin by hand.
 
 ## Manual quick start
 
 You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set up, and a Classifier service (see below). model-match is not published to npm.
 
-1. Build the plugin from a checkout:
+1. Build the package:
 
    ```sh
-   git clone https://github.com/Karma-Craft/model-match
-   cd model-match
-   nix develop .#ci -c bun ci/scripts/install.ts
-   nix develop .#ci -c bun -e 'await (await import("./packages/opencode/build.ts")).buildPlugin("dist")'
+   nix build --out-link ~/.local/share/model-match/package github:Karma-Craft/model-match
    ```
 
-2. Copy it into OpenCode's plugins directory:
-
-   ```sh
-   mkdir -p ~/.config/opencode/plugins
-   cp dist/model-match.js ~/.config/opencode/plugins/
-   ```
+2. List that folder, as an absolute path, in `~/.config/opencode/opencode.json`. The entry is `"plugins": ["/absolute/path/to/.local/share/model-match/package"]`. It loads the server plugin and the [TUI plugin](https://github.com/Karma-Craft/model-match/blob/main/packages/opencode/README.md#tui-plugin). A TUI on another machine than its server needs the folder in its own `cli.json` too.
+   If you copied `model-match.js` into OpenCode's plugins directory before, remove it.
 
 3. Write `~/.config/model-match/config.json`. Set `providers` to your OpenCode provider ID, and each `match` to model IDs that provider lists (`opencode models`):
 
@@ -70,7 +63,7 @@ You need Nix with flakes, OpenCode 2.6.7 with at least one provider already set 
 
 4. Restart OpenCode and pick "Model Match".
 
-To add a local Backend, first declare its provider and model IDs in OpenCode, because model-match does not register models or start servers. Then add it under `backends`, and to `providers` if the provider ID differs from the Backend name. There are [Presets](presets/README.md) to copy and [recipes](docs/recipes/README.md) for the OpenCode side:
+To add a local Backend, first declare its provider and model IDs in OpenCode, because model-match does not register models or start servers. Then add it under `backends`, and to `providers` if the provider ID differs from the Backend name. There are [Presets](presets/README.md) to copy and [recipes](https://github.com/Karma-Craft/model-match/blob/main/docs/recipes/README.md) for the OpenCode side:
 
 ```json
 "mlx": {
@@ -82,14 +75,14 @@ To add a local Backend, first declare its provider and model IDs in OpenCode, be
 
 ### Classifier
 
-The Classifier is a local decision service that model-match does not ship or start. The plugin sends `POST /v1/systemone` to it with a bearer key, by default at `http://127.0.0.1:18791`, reading the key from `~/.local/state/model-match/classifier-key`. The [wire protocol](docs/specs/cross-backend-routing.md#wire-protocol) is in the spec. Without it, a session that needs classifying falls back to the Backing model.
+The Classifier is a local decision service that model-match does not ship or start. The plugin sends `POST /v1/systemone` to it with a bearer key, by default at `http://127.0.0.1:18791`, reading the key from `~/.local/state/model-match/classifier-key`. The [wire protocol](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#wire-protocol) is in the spec. Without it, a session that needs classifying falls back to the Backing model.
 
 ## CLI
 
-`modelmatch` shows what routing would do, without asking an LLM or changing a session. It is not packaged yet, so run it from a checkout:
+`modelmatch` shows what routing would do, without asking an LLM or changing a session. The package has it:
 
 ```sh
-nix develop .#ci -c bun packages/cli/src/main.ts resolve --band hard
+~/.local/share/model-match/package/bin/modelmatch resolve --band hard
 ```
 
 The commands are `resolve`, `backends`, `doctor`, `schema` and `config validate`, and `--help` lists their flags and exit codes. It prints JSON for agents, in CI and when piped; `--output text` or `--output json` decides. It reads models from `opencode models --standalone`, or from `--models <file>`. It checks [Admission](#admission) and runs each [Probe](#probes) on the machine it runs on. It sees none of the plugin's requests, so it never shows a Down Backend, a resident model or a Failover.
@@ -123,9 +116,9 @@ The cgroup limit is read from the router's own process, which runs inside OpenCo
 
 ## Decision log
 
-The plugin appends one JSON line for each routing decision to `$XDG_STATE_HOME/model-match/decisions.jsonl` (default `~/.local/state/model-match/decisions.jsonl`), readable only by you. It says which model was chosen and why, what the Classifier answered and how long it took. The prompt is stored as a fingerprint salted with `fingerprint-salt`, beside the log, and as its length. Its text is stored only with `decisionLog.promptText`. Failovers are not logged. The [line format](docs/specs/cross-backend-routing.md#line-format) is in the spec.
+The plugin appends one JSON line for each routing decision to `$XDG_STATE_HOME/model-match/decisions.jsonl` (default `~/.local/state/model-match/decisions.jsonl`), readable only by you. It says which model was chosen and why, what the Classifier answered and how long it took. The prompt is stored as a fingerprint salted with `fingerprint-salt`, beside the log, and as its length. Its text is stored only with `decisionLog.promptText`. Failovers are not logged. The [line format](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#line-format) is in the spec.
 
-The log never leaves the machine and is never trimmed. `MODELMATCH_DECISION_LOG=<file>` moves it, and its salt to `<file>.salt`. [`outcome_join.py`](tools/README.md#outcome-join) joins it to what happened in each session.
+The log never leaves the machine and is never trimmed. `MODELMATCH_DECISION_LOG=<file>` moves it, and its salt to `<file>.salt`. [`outcome_join.py`](https://github.com/Karma-Craft/model-match/blob/main/tools/README.md#outcome-join) joins it to what happened in each session.
 
 ## Compatibility
 
@@ -190,7 +183,7 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 
 ### Bias and Prose Families
 
-The [Selection rule](docs/specs/cross-backend-routing.md#selection-rule) picks a model for the Tier that `routing.bands` gives the task's Band:
+The [Selection rule](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#selection-rule) picks a model for the Tier that `routing.bands` gives the task's Band:
 
 - `balanced` picks the lowest Tier at or above that target, or else the highest Tier below it.
 - `best` picks the highest Tier, whatever the Band. The Band still sets the Effort.
@@ -202,7 +195,7 @@ A Prose Family serves only document tasks: those whose result is a document writ
 
 ## Contributing and security
 
-Questions, bugs and ideas go to [GitHub Discussions](https://github.com/Karma-Craft/model-match/discussions). See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
+Questions, bugs and ideas go to [GitHub Discussions](https://github.com/Karma-Craft/model-match/discussions). See [CONTRIBUTING.md](https://github.com/Karma-Craft/model-match/blob/main/CONTRIBUTING.md), [CODE_OF_CONDUCT.md](https://github.com/Karma-Craft/model-match/blob/main/CODE_OF_CONDUCT.md) and [SECURITY.md](https://github.com/Karma-Craft/model-match/blob/main/SECURITY.md).
 
 ## License
 

@@ -1,11 +1,11 @@
 # Presets
 
-A Preset is a ready-made Backend: the value of one `backends.<name>` key in [config.json](../docs/specs/cross-backend-routing.md#config-mit-116). Copy the file's content under `backends` with the name you want, and change what differs on your machine. No Preset is applied by default.
+A Preset is a ready-made Backend: the value of one `backends.<name>` key in [config.json](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md#config-mit-116). Copy the file's content under `backends` with the name you want, and change what differs on your machine. No Preset is applied by default.
 
 | Preset | Backend | Server recipe |
 | --- | --- | --- |
 | [`claude.json`](claude.json) | Cloud. Haiku, Sonnet, Opus and the Prose Family Fable | None: OpenCode has the models once you sign in |
-| [`mlx.json`](mlx.json) | Local [MLX LM](https://github.com/ml-explore/mlx-lm) with Qwen4-35B-A3B, which needs 35 GiB of `unified` memory at 32k context | [MLX LM](../docs/recipes/mlx-lm.md) |
+| [`mlx.json`](mlx.json) | Local [MLX LM](https://github.com/ml-explore/mlx-lm) with Qwen4-35B-A3B, which needs 35 GiB of `unified` memory at 32k context | [MLX LM](https://github.com/Karma-Craft/model-match/blob/main/docs/recipes/mlx-lm.md) |
 
 The Backend name is also the OpenCode provider ID, unless `adapters.opencode.providers` says otherwise. For `claude`, set it to the provider you use, such as `anthropic` or `claude-agent`.
 

@@ -40,8 +40,14 @@
 
       formatter = forAllSystems treefmtFor;
 
+      packages = forAllSystems (pkgs: {
+        default = pkgs.callPackage ./nix/package.nix { };
+      });
+
       checks = forAllSystems (pkgs: {
         formatting = (treefmtFor pkgs).check self;
+        # `nix flake check` only evaluates `packages`.
+        package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
         # The Classifier tools are Python, standard library only. Their tests read the spec and the
         # core's prompt-cut fixture, so they run from the whole tree.
         tools =

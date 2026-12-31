@@ -1,12 +1,37 @@
 {
   "name": "model-match",
   "version": "0.0.0",
+  "description": "Routes each coding-agent session across local and cloud LLM Backends",
   "private": true,
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Karma-Craft/model-match.git"
+  },
+  "exports": {
+    ".": "./dist/model-match.js",
+    "./tui": "./dist/tui.js",
+    "./schema.json": "./schema.json",
+    "./presets/*": "./presets/*",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "modelmatch": "./dist/modelmatch.js"
+  },
+  "files": [
+    "dist",
+    "presets",
+    "schema.json"
+  ],
   "workspaces": [
     "packages/*"
   ],
+  "peerDependencies": {
+    "@opentui/solid": "0.9.18",
+    "effect": "4.1.0",
+    "solid-js": "1.9.17"
+  },
   "devDependencies": {
     "@types/bun": "1.4.5",
     "@types/node": "26.6.12"

@@ -121,6 +121,6 @@ describe.each([
 
 test("each Preset for a server OpenCode doesn't discover links to its recipe", async () => {
   expect(await read("presets/README.md")).toMatch(
-    /\[`mlx\.json`\]\(mlx\.json\).*\(\.\.\/docs\/recipes\/mlx-lm\.md\)/,
+    /\[`mlx\.json`\]\(mlx\.json\).*\/blob\/main\/docs\/recipes\/mlx-lm\.md\)/,
   );
 });

@@ -111,6 +111,11 @@ export const startOpenCode = async (
     readonly urls?: Readonly<Record<string, string>>;
     /** The rest of opencode.json. */
     readonly settings?: object;
+    /**
+     * The folder of an installed package to list in `plugins`, instead of the built file in
+     * OpenCode's plugins directory.
+     */
+    readonly installed?: string;
     /** More environment variables for OpenCode. */
     readonly env?: Readonly<Record<string, string>>;
   } = {},
@@ -127,9 +132,11 @@ export const startOpenCode = async (
   await mkdir(directory, { recursive: true });
   await mkdir(join(root, "config/model-match"), { recursive: true });
   await mkdir(join(root, "tmp"));
-  const bundle = await buildPlugin(join(root, "build"));
   await mkdir(plugins, { recursive: true });
-  await cp(bundle.path, join(plugins, "model-match.js"));
+  if (!options.installed) {
+    const bundle = await buildPlugin(join(root, "build"));
+    await cp(bundle.path, join(plugins, "model-match.js"));
+  }
   if (options.accounts) {
     await writeFile(join(plugins, "accounts.js"), accountsPlugin(options.accounts, cloud.url));
   }
@@ -171,6 +178,7 @@ export const startOpenCode = async (
           ([name, models]) => [name, provider(name, models)],
         ),
       ),
+      ...(options.installed && { plugins: [options.installed] }),
       ...options.settings,
     }),
   );

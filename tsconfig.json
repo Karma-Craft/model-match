@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["ci/**/*.ts", "packages/**/*.ts"]
+  "include": ["build.ts", "ci/**/*.ts", "packages/**/*.ts"]
 }
