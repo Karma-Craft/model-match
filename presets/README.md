@@ -10,3 +10,7 @@ A Preset is a ready-made Backend: the value of one `backends.<name>` key in [con
 The Backend name is also the OpenCode provider ID, unless `adapters.opencode.providers` says otherwise. For `claude`, set it to the provider you use, such as `anthropic` or `claude-agent`.
 
 Each `claude` pattern ignores a date stamp when it compares versions, so `claude-sonnet-4-20250514` does not count as newer than `claude-sonnet-4-5`. It does not match suffixes such as `-fast` or `[1m]`.
+
+With only dated IDs and no undated one, two snapshots of a release tie, and the lower ID, which is the older one, wins. The patterns also match versioned IDs only, so check which your provider lists: some list the newest release only under an alias such as `sonnet`.
+
+The `mlx` pattern matches 4-bit releases only, which its memory need assumes.

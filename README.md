@@ -76,7 +76,7 @@ To add a local Backend, first declare its provider and model IDs in OpenCode, be
 "mlx": {
   "location": "local",
   "baseURL": "http://127.0.0.1:8080/v1",
-  "families": { "qwen": { "tier": 3, "match": "(?:[^/]+/)?Qwen.*" } }
+  "families": { "qwen": { "tier": 3, "match": "(?:[^/]+/)?Qwen4-35B-A3B(?:-MLX)?-4bit(?:-text)?" } }
 }
 ```
 

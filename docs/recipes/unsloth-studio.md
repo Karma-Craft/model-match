@@ -55,11 +55,13 @@ model-match [probes](../../README.md#probes) `GET /v1/models` before it routes t
         "bearer": { "file": "/absolute/path/to/unsloth-key" }
       },
       "families": {
-        "qwen": { "tier": 3, "match": "(?:[^/]+/)?Qwen4-35B-A3B.*" }
+        "qwen": { "tier": 3, "match": "unsloth/Qwen4-35B-A3B-GGUF" }
       }
     }
   }
 }
 ```
+
+Set `match` to your exact model ID. A wider pattern such as `.*` can pick a larger quantization, because its digits count as part of the version.
 
 To have local models picked only when they fit, add [`requires`](../../README.md#admission) for your quantization: `vram` on Linux with an AMD GPU, `unified` on Apple silicon.
