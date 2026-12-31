@@ -140,7 +140,7 @@ describe("a line", () => {
     await mkdir(env.MODELMATCH_DECISION_LOG);
     const warnings = await write(env, routed, true);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("The decision log was not written");
+    expect(warnings[0]).toContain("The decision log write failed or took over 1 s");
     expect(warnings[0]).not.toContain(text);
   });
 });

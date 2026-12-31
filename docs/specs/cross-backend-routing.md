@@ -442,8 +442,8 @@ Example:
 ### Writing
 
 - **Salt:** 32 random bytes, hex-encoded, in `fingerprint-salt` beside the log, mode 0600, created once. A new salt is written and synced to a private temporary file in the same directory, then hard-linked into place. If the link fails because another process won, the winner's salt is read. A salt file that exists but is empty is replaced. The same prompt therefore keeps one fingerprint across restarts and concurrent starts.
-- **File:** directory mode 0700, file mode 0600, created on first use. Each line is built whole and appended in one write. If the file doesn't end in a newline (a torn last line from a crash), the next write adds one first. Readers skip lines they can't parse.
-- **Failure:** a failed write is logged as a warning and never changes or delays the Route.
+- **File:** directory mode 0700, file mode 0600, applied when each is created on first use (an existing directory keeps its mode). Each line is built whole and appended in one write. If the file doesn't end in a newline (a torn last line from a crash), the next write adds one first. Readers skip lines they can't parse.
+- **Failure:** a failed write is logged as a warning and never changes the Route. A failed write doesn't delay it either; the Route waits at most 1 s for a write that hangs.
 - **Config** (decided 2026-12-24): `adapters.opencode.decisionLog.enable` (default `true`) and `adapters.opencode.decisionLog.promptText` (default `false`). Prompt text is stored only when `promptText` is `true`.
 - **Environment:** `MODELMATCH_DECISION_LOG=<file>` moves the log, and its salt to `<file>.salt` (decided 2026-12-24). Test runners set it so a test never writes to the user's own log.
 

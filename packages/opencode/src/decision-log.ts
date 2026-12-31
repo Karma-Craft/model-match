@@ -143,6 +143,8 @@ export const decisionLog = (
     }).pipe(
       // A file system that hangs must not hold up the prompt.
       Effect.timeout("1 second"),
-      Effect.catch((error) => Effect.logWarning(`The decision log was not written: ${error}`)),
+      Effect.catch((error) =>
+        Effect.logWarning(`The decision log write failed or took over 1 s: ${error}`),
+      ),
     );
 };
