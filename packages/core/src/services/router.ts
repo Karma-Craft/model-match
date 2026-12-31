@@ -183,8 +183,6 @@ const make = Effect.gen(function* () {
    * Backend that is no longer Down, with every move made after one of them.
    */
   const keptMoves = Effect.fnUntraced(function* (moves: SessionState["moves"]) {
-    // A Probe may Recover a Backend the session moved from, or find its server still stopped.
-    yield* health.probe(moves.filter(({ held }) => held).map(({ backend }) => backend));
     const released = yield* Effect.forEach(moves, ({ backend, held }) =>
       Effect.map(health.outageOf(backend), (outage) => !held || Option.isNone(outage)),
     );
@@ -198,6 +196,9 @@ const make = Effect.gen(function* () {
 
   /** A later prompt of a session that has a Route already. */
   const reroute = Effect.fnUntraced(function* (sessionID: string, state: SessionState) {
+    // A Probe may Recover a Backend the session moved from, or find its server still stopped. It
+    // takes a while, so it comes before the model is read: the user may pick another meanwhile.
+    yield* health.probe(state.moves.filter(({ held }) => held).map(({ backend }) => backend));
     const model = yield* host.effectiveModel(sessionID);
     const choice = Option.flatMap(model, alias.read);
     const before = currentRoute(state);

@@ -104,7 +104,7 @@ A Backend is pure data. It has a generic name such as `claude` or `mlx`, and eac
 | `location` | all, required | `local` or `cloud`. |
 | `api` | local only, optional | `openai-compatible`, the only value in v1 and the default (decided 2026-12-24). |
 | `baseURL` | local only, required | Server address, such as `http://127.0.0.1:8080/v1`. Used to derive the Probe (decided 2026-12-24: required). |
-| `probe` | local only | Omitted (derived), `false`, or `{ url, timeoutMs?, bearer?: SecretRef }` (MIT-115, MIT-116). `timeoutMs` defaults to 2000 (decided 2026-12-24). |
+| `probe` | local only | Omitted (derived), `false`, or `{ url, timeoutMs?, bearer?: SecretRef }` (MIT-115, MIT-116). `timeoutMs` defaults to 2000 (decided 2026-12-24) and is at most 5000 (decided 2026-12-31, MIT-227). |
 | `families.<name>` | all | Model Families, nested here because `match` only means something against this Backend's model list (MIT-116, decision 5). Declaration order matters for ties. |
 | `failureKinds.<name>` | all | Amendments to the default Failure kinds, or new kinds (MIT-112, MIT-116). |
 
@@ -193,7 +193,7 @@ Decided 2026-12-24, replacing open item 3:
 - **Target Tier** (decided 2026-12-31, MIT-225) is measured from the pinned Route, so that moves never add up.
 - **Prose Routes** (decided 2026-12-31, MIT-225) fail over among Prose Families first, then Band Families.
 - **`failover: true` with `down: "none"`** (decided 2026-12-31, MIT-225) has no Recovery to wait for, so it lasts one turn.
-- **Overlapping Downs** (decided 2026-12-31, MIT-225) of one Backend: the one that ends last wins, with its kind.
+- **Overlapping Downs** (decided 2026-12-31, MIT-225) of one Backend: the one that ends last wins, with its kind. A Recovery that releases only one of an `unreachable` Down and another leaves what is left of the other (decided 2026-12-31, MIT-227).
 - **Failover** goes to a healthy Backend at the same Tier first, else one Tier away (preferring the higher), never farther. A Down Backend is never a target. Ties between targets use the [selection tie-break](#selection-rule). There is at most one Failover per turn, and the Notice states any Tier change (MIT-113, decision 4). A Failover keeps the session's Effort, clamped to the target Family.
 
 ### Recovery

@@ -93,6 +93,15 @@ const make = (backends: readonly Backend[], env: Environment) =>
         return Option.fromUndefinedOr(outages.get(backend));
       });
 
+    /** Leaves an outage with what is still Down of it: the Down that ends last, or nothing. */
+    const settle = (backend: string, outage: Outage, now: number) => {
+      const [last] = [outage.unreachable, outage.other]
+        .flatMap((down) => (down && down.until > now ? [down] : []))
+        .sort((a, b) => b.until - a.until);
+      if (last) Object.assign(outage, last);
+      else outages.delete(backend);
+    };
+
     const takeDown = Effect.fnUntraced(function* (
       backend: string,
       { name, down, failover }: ResolvedFailureKind,
@@ -106,8 +115,14 @@ const make = (backends: readonly Backend[], env: Environment) =>
         outage = outages.get(backend) ?? { kind: name, until: until.value, connection };
         outages.set(backend, outage);
       }
-      // The Down that ends last wins, so that a short one never cuts an auth or quota Down short.
-      if (until.value > outage.until) Object.assign(outage, { kind: name, until: until.value });
+      // Kept apart, so that releasing one of the two leaves what is left of the other.
+      if (name === "unreachable") {
+        const end = Math.max(until.value, outage.unreachable?.until ?? 0);
+        outage.unreachable = { kind: name, until: end };
+      } else if (until.value > (outage.other?.until ?? 0)) {
+        outage.other = { kind: name, until: until.value };
+      }
+      settle(backend, outage, yield* Clock.currentTimeMillis);
       return { kind: name, failover, outage } satisfies Classified;
     });
 
@@ -130,12 +145,13 @@ const make = (backends: readonly Backend[], env: Environment) =>
       const { url, timeoutMs } = config;
       const bearer = config.bearer && (yield* bearerOf(config.bearer, env));
       // A request that fails while this Probe is out is the newer news.
-      const until = outage?.until;
+      const seen = outage?.unreachable;
       const result = yield* host.probe({ url, timeoutMs, ...(bearer ? { bearer } : {}) });
       config.at = yield* Clock.currentTimeMillis;
       if (result.ok) {
-        if (outage && outage.until === until && outages.get(backend) === outage) {
-          if (outage.kind === "unreachable") outages.delete(backend);
+        if (seen && outage?.unreachable === seen && outages.get(backend) === outage) {
+          delete outage.unreachable;
+          settle(backend, outage, config.at);
         }
         return;
       }
@@ -155,8 +171,9 @@ const make = (backends: readonly Backend[], env: Environment) =>
       const before = outage.connection;
       outage.connection = after;
       // Only a passing Probe or the end of its Cooldown Recovers a server that can't be reached.
-      if (outage.kind !== "unreachable" && before && loginFixed(before, after)) {
-        outages.delete(backend);
+      if (outage.other && before && loginFixed(before, after)) {
+        delete outage.other;
+        settle(backend, outage, yield* Clock.currentTimeMillis);
       }
     });
 

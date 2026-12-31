@@ -54,7 +54,9 @@ const familyFields = {
 
 const Probe = Schema.Struct({
   url: HttpUrl,
-  timeoutMs: PositiveInt.pipe(defaultTo(probeTimeoutMs)),
+  timeoutMs: PositiveInt.check(
+    Schema.isLessThanOrEqualTo(5000, { expected: "a whole number from 1 to 5000" }),
+  ).pipe(defaultTo(probeTimeoutMs)),
   bearer: Schema.optionalKey(SecretRef),
 });
 

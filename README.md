@@ -153,12 +153,12 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 | `backends.<name>.baseURL` | required if local | Local only. HTTP(S) URL without a username, password, query, fragment or space. |
 | `backends.<name>.probe` | derived from `baseURL` | Local only. See [Probes](#probes). `false`, or an object with `url`, and optionally `timeoutMs` and `bearer`. |
 | `….probe.url` | required in the object | HTTP(S) URL without a username or password. |
-| `….probe.timeoutMs` | `2000` | Whole number above 0. |
+| `….probe.timeoutMs` | `2000` | Whole number from 1 to 5000. |
 | `….probe.bearer` | none | `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. |
-| `backends.<name>.failureKinds` | none | _Unused._ Changes to the kinds `auth`, `quota`, `rate-limit`, `overloaded`, `unreachable` and `other`, and new kinds, by name. |
-| `….failureKinds.<kind>.match` | required in a new kind | _Unused._ At least one of `status` (list of integers), `message` (regular expression) and `connection` (`["refused"]`). Lists can't be empty. `other` takes no `match`. |
-| `….failureKinds.<kind>.down` | required in a new kind | _Unused._ `"none"`, `"untilRecovered"` or `{ "cooldownSeconds": <whole number above 0> }`. |
-| `….failureKinds.<kind>.failover` | required in a new kind | _Unused._ `true`, `false` or `"once"`. |
+| `backends.<name>.failureKinds` | none | Changes to the kinds `auth`, `quota`, `rate-limit`, `overloaded`, `unreachable` and `other`, and new kinds, by name. |
+| `….failureKinds.<kind>.match` | required in a new kind | At least one of `status` (list of integers), `message` (regular expression) and `connection` (`["refused"]`). Lists can't be empty. `other` takes no `match`. |
+| `….failureKinds.<kind>.down` | required in a new kind | `"none"`, `"untilRecovered"` or `{ "cooldownSeconds": <whole number above 0> }`. |
+| `….failureKinds.<kind>.failover` | required in a new kind | `true`, `false` or `"once"`. |
 | `adapters.opencode.enable` | required in the section | Turns the plugin on. Without the section, the plugin is off. |
 | `adapters.opencode.providers` | Backend name | OpenCode provider ID of each Backend. |
 | `adapters.opencode.efforts` | Effort name | OpenCode variant name of an Effort, by Backend. |

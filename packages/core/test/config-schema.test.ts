@@ -316,6 +316,7 @@ describe("a local Backend", () => {
     ["a probe without a url", { probe: {} }, "probe.url"],
     ["a probe url that is not a URL", { probe: { url: "/health" } }, "probe.url"],
     ["a probe timeout of 0", { probe: { url, timeoutMs: 0 } }, "probe.timeoutMs"],
+    ["a probe timeout over 5000", { probe: { url, timeoutMs: 5001 } }, "probe.timeoutMs"],
     ["an unknown probe key", { probe: { url, timeout: 1 } }, "probe.timeout"],
     ["a probe bearer as text", { probe: { url, bearer: "sk-pasted" } }, "probe.bearer"],
     ["a secret outside probe.bearer", { key: { env: "KEY" } }, "key"],
