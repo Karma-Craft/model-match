@@ -28,7 +28,13 @@ import { agentNames, aliasHostOrder, OpenCodeConfig } from "./config.ts";
 import { hostLayer } from "./host.ts";
 import { pluginID } from "./index.ts";
 import { noticeRpc } from "./notice.ts";
-import { compactionMark, type FailedRequest, failedRequest, type RequestKind } from "./report.ts";
+import {
+  compactionMark,
+  completedRequests,
+  type FailedRequest,
+  failedRequest,
+  type RequestKind,
+} from "./report.ts";
 
 const adapters = { opencode: OpenCodeConfig };
 
@@ -169,6 +175,33 @@ const reportLogins = (
     }
   });
 
+/** Reports each request of the agent loop that succeeded, which shows that its model is loaded. */
+const reportCompletions = (
+  ctx: Plugin.Context,
+  backends: readonly string[],
+  providerFor: (backend: string) => string,
+  alias: Alias,
+  events: Queue.Queue<HostEvent>,
+) => {
+  const completed = completedRequests((model) => {
+    const backend = backends.find((name) => providerFor(name) === model.providerID);
+    if (backend === undefined) return;
+    // A request on the alias is answered by the model that the alias copies.
+    const behind = Option.flatMap(alias.read(model), alias.backingModel);
+    return {
+      backend,
+      model: Option.match(behind, { onNone: () => model.id, onSome: (b) => b.id }),
+    };
+  });
+  return Effect.tryPromise(async (signal) => {
+    const types = ["session.step.started", "session.step.ended", "session.step.failed"] as const;
+    for await (const event of ctx.event.subscribe({ types: [...types], signal })) {
+      const request = completed(event);
+      if (request) Queue.offerUnsafe(events, request);
+    }
+  });
+};
+
 const setup = async (ctx: Plugin.Context) => {
   const notify = await openNotices(ctx);
   const loaded = await loadConfig({ adapters }).pipe(
@@ -194,6 +227,7 @@ const setup = async (ctx: Plugin.Context) => {
   runtime.runFork(contain(await keepAlias(ctx, alias)));
   const backends = config.backends.map(({ name }) => name);
   runtime.runFork(contain(reportLogins(ctx, backends, names.providerFor, events)));
+  runtime.runFork(contain(reportCompletions(ctx, backends, names.providerFor, alias, events)));
   // Only a real user prompt runs this hook, and the prompt waits for it.
   await ctx.session.hook("prompt", ({ sessionID, prompt }) =>
     runtime.runPromise(contain(Router.use((router) => router.route(sessionID, prompt.text)))),

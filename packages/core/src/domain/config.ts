@@ -2,6 +2,7 @@ import { Effect, Record, Schema } from "effect";
 import type { Backend } from "./backend.ts";
 import { Effort } from "./effort.ts";
 import { FailureKinds } from "./failure-kind.ts";
+import { probeTimeoutMs } from "./probe.ts";
 import { Amounts, byName, HttpBaseUrl, HttpUrl, Pattern, PositiveInt } from "./scalar.ts";
 import { SecretRef } from "./secret-ref.ts";
 import { Tier } from "./tier.ts";
@@ -53,7 +54,7 @@ const familyFields = {
 
 const Probe = Schema.Struct({
   url: HttpUrl,
-  timeoutMs: PositiveInt.pipe(defaultTo(2000)),
+  timeoutMs: PositiveInt.pipe(defaultTo(probeTimeoutMs)),
   bearer: Schema.optionalKey(SecretRef),
 });
 

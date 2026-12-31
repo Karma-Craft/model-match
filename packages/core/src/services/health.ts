@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { validateHeaderValue } from "node:http";
 import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect";
 import type { Backend } from "../domain/backend.ts";
 import {
@@ -5,9 +7,16 @@ import {
   type Failover,
   type Failure,
   failureKindsOf,
+  type ResolvedFailureKind,
 } from "../domain/failure-kind.ts";
 import { downUntil, loginFixed, type Outage } from "../domain/health.ts";
-import { Host } from "../ports/host.ts";
+import { maskedUrl, probeOf } from "../domain/probe.ts";
+import type { SecretRef } from "../domain/secret-ref.ts";
+import { Host, type ProbeResult } from "../ports/host.ts";
+import type { Environment } from "./config-loader.ts";
+
+/** How long a Probe's result stands before routing asks again. */
+const probeFreshMs = 5000;
 
 /** A failed request, classified. */
 export interface Classified {
@@ -17,12 +26,53 @@ export interface Classified {
   readonly outage?: Outage;
 }
 
-const make = (backends: readonly Backend[]) =>
+/**
+ * The bearer of a Probe, read each time so that a new one is used. None if it can't be read or
+ * sent, which is logged by its source alone.
+ */
+const bearerOf = (ref: SecretRef, env: Environment) => {
+  const source = "env" in ref ? `the environment variable ${ref.env}` : ref.file;
+  return Effect.tryPromise(async () => {
+    const value = "env" in ref ? (env[ref.env] ?? "") : await readFile(ref.file, "utf8");
+    const bearer = value.trim();
+    if (bearer === "") throw new Error("empty");
+    validateHeaderValue("Authorization", `Bearer ${bearer}`);
+    return bearer;
+  }).pipe(
+    Effect.catch(() =>
+      Effect.as(
+        Effect.logWarning(`Probing without a bearer: none can be sent from ${source}`),
+        undefined,
+      ),
+    ),
+  );
+};
+
+/** What a failed Probe is logged as. An agent's error may quote the request. */
+const probeFailure = (url: string, { status, error }: ProbeResult, bearer?: string) => {
+  const shown = maskedUrl(url);
+  const said = (error ?? "no reply").replaceAll(url, shown);
+  const reason = status === undefined ? said : `status ${status}`;
+  return `GET ${shown}: ${bearer ? reason.replaceAll(bearer, "***") : reason}`;
+};
+
+const make = (backends: readonly Backend[], env: Environment) =>
   Effect.gen(function* () {
     const host = yield* Host;
     const kinds = new Map(backends.map((b) => [b.name, failureKindsOf(b.failureKinds)]));
     const outages = new Map<string, Outage>();
     const locks = new Map(backends.map((b) => [b.name, Semaphore.makeUnsafe(1)]));
+
+    const probes = new Map(
+      backends.flatMap((backend) =>
+        Option.toArray(
+          Option.map(probeOf(backend), (probe) => {
+            const config = { ...probe, lock: Semaphore.makeUnsafe(1), at: -Infinity };
+            return [backend.name, config] as const;
+          }),
+        ),
+      ),
+    );
 
     /** One at a time per Backend, so that no login change is read halfway into a failure. */
     const serialized =
@@ -43,12 +93,12 @@ const make = (backends: readonly Backend[]) =>
         return Option.fromUndefinedOr(outages.get(backend));
       });
 
-    const failed = Effect.fn("Health.failed")(function* (backend: string, failure: Failure) {
-      const declared = kinds.get(backend);
-      if (!declared) return Option.none<Classified>();
-      const { name, down, failover } = classifyFailure(declared, failure);
+    const takeDown = Effect.fnUntraced(function* (
+      backend: string,
+      { name, down, failover }: ResolvedFailureKind,
+    ) {
       const until = downUntil(down, yield* Clock.currentTimeMillis);
-      if (Option.isNone(until)) return Option.some<Classified>({ kind: name, failover });
+      if (Option.isNone(until)) return { kind: name, failover } satisfies Classified;
       let outage = Option.getOrUndefined(yield* outageOf(backend));
       if (!outage) {
         const connection = yield* login(backend);
@@ -58,7 +108,42 @@ const make = (backends: readonly Backend[]) =>
       }
       // The Down that ends last wins, so that a short one never cuts an auth or quota Down short.
       if (until.value > outage.until) Object.assign(outage, { kind: name, until: until.value });
-      return Option.some<Classified>({ kind: name, failover, outage });
+      return { kind: name, failover, outage } satisfies Classified;
+    });
+
+    const failed = Effect.fn("Health.failed")(function* (backend: string, failure: Failure) {
+      const declared = kinds.get(backend);
+      if (!declared) return Option.none<Classified>();
+      return Option.some<Classified>(yield* takeDown(backend, classifyFailure(declared, failure)));
+    });
+
+    /**
+     * Probes a Backend whose last result is no longer fresh. A failure is an `unreachable` one,
+     * whatever the reply, and a pass Recovers it from that kind only, so nothing else is asked.
+     */
+    const probe = Effect.fnUntraced(function* (backend: string) {
+      const config = probes.get(backend);
+      if (!config) return;
+      const outage = Option.getOrUndefined(yield* outageOf(backend));
+      if (outage && outage.kind !== "unreachable") return;
+      if ((yield* Clock.currentTimeMillis) - config.at <= probeFreshMs) return;
+      const { url, timeoutMs } = config;
+      const bearer = config.bearer && (yield* bearerOf(config.bearer, env));
+      // A request that fails while this Probe is out is the newer news.
+      const until = outage?.until;
+      const result = yield* host.probe({ url, timeoutMs, ...(bearer ? { bearer } : {}) });
+      config.at = yield* Clock.currentTimeMillis;
+      if (result.ok) {
+        if (outage && outage.until === until && outages.get(backend) === outage) {
+          if (outage.kind === "unreachable") outages.delete(backend);
+        }
+        return;
+      }
+      yield* Effect.logWarning(
+        `The Probe of Backend ${backend} failed: ${probeFailure(url, result, bearer)}`,
+      );
+      const unreachable = kinds.get(backend)?.find(({ name }) => name === "unreachable");
+      if (unreachable) yield* takeDown(backend, unreachable).pipe(serialized(backend));
     });
 
     /** The agent's login may have changed, which Recovers a Backend if it was fixed. */
@@ -79,13 +164,22 @@ const make = (backends: readonly Backend[]) =>
       failed: (backend: string, failure: Failure) =>
         failed(backend, failure).pipe(serialized(backend)),
       outageOf,
+      /** Probes those of these Backends that have a Probe, when their state is needed. */
+      probe: (names: Iterable<string>) =>
+        Effect.forEach(
+          new Set(names),
+          (name) => probes.get(name)?.lock.withPermit(probe(name)) ?? Effect.void,
+          { concurrency: "unbounded", discard: true },
+        ),
       loginChanged: (backend: string) => loginChanged(backend).pipe(serialized(backend)),
     };
   });
 
-/** Which Backends are Down, from the outcomes of requests and from logins. */
+/** Which Backends are Down, from the outcomes of requests, from Probes and from logins. */
 export class Health extends Context.Service<Health, Effect.Success<ReturnType<typeof make>>>()(
   "@model-match/core/Health",
 ) {
-  static readonly layer = (backends: readonly Backend[]) => Layer.effect(this, make(backends));
+  /** `env` holds the variables that a Probe's bearer may be in. */
+  static readonly layer = (backends: readonly Backend[], env: Environment = process.env) =>
+    Layer.effect(this, make(backends, env));
 }

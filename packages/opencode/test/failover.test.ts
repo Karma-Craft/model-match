@@ -108,6 +108,8 @@ describe.skipIf(!binary)("a failed request in the real OpenCode", () => {
           location: "local",
           // The discard port, where nothing listens.
           baseURL: "http://127.0.0.1:9/v1",
+          // A Probe would divert the session before its request.
+          probe: false,
           families: { small: { tier: 2, match: "local-small", efforts: ["low"] } },
         },
       },

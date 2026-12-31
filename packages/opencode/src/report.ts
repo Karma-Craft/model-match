@@ -1,4 +1,4 @@
-import type { HostEvent } from "@model-match/core";
+import type { HostEvent, ModelRef } from "@model-match/core";
 
 /** What this needs of the payload of OpenCode's retry hook. */
 interface Retry {
@@ -13,6 +13,52 @@ interface Retry {
 }
 
 export type FailedRequest = Omit<Extract<HostEvent, { type: "request.failed" }>, "answer">;
+
+export type CompletedRequest = Extract<HostEvent, { type: "request.completed" }>;
+
+/** What this needs of OpenCode's events of a step, which is one request of the agent loop. */
+export type StepEvent =
+  | {
+      readonly type: "session.step.started";
+      readonly data: {
+        readonly sessionID: string;
+        readonly assistantMessageID: string;
+        readonly model: ModelRef;
+      };
+    }
+  | {
+      readonly type: "session.step.ended";
+      readonly data: { readonly assistantMessageID: string; readonly finish: string };
+    }
+  | {
+      readonly type: "session.step.failed";
+      readonly data: { readonly assistantMessageID: string };
+    };
+
+/**
+ * Tells from the step events which requests succeeded. Only the start of a step names its model, so
+ * that is kept until the step is over. `served` names the Backend and model that answered it, or
+ * none for a model of no Backend.
+ */
+export const completedRequests = (
+  served: (model: ModelRef) => { backend: string; model: string } | undefined,
+) => {
+  const steps = new Map<string, Omit<CompletedRequest, "type">>();
+  return (event: StepEvent): CompletedRequest | undefined => {
+    const id = event.data.assistantMessageID;
+    if (event.type === "session.step.started") {
+      const by = served(event.data.model);
+      if (by) steps.set(id, { sessionID: event.data.sessionID, ...by });
+      const [oldest] = steps.keys();
+      if (steps.size > 256 && oldest !== undefined) steps.delete(oldest);
+      return;
+    }
+    const step = steps.get(id);
+    steps.delete(id);
+    if (!step || event.type === "session.step.failed" || event.data.finish === "error") return;
+    return { type: "request.completed", ...step };
+  };
+};
 
 /** The kinds of request whose failure OpenCode 2.6.7 asks the retry hook about. */
 export type RequestKind = "primary" | "compaction";

@@ -8,17 +8,19 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Keeping a loaded local model admitted in the plugin |
-| Routing across local and cloud Backends by difficulty Band and Tier | Probes of local servers |
-| Effort per Band, or the one you pick on the alias | Failover, Divert and Recovery |
-| `bias`: `prefer-local`, `balanced` and `best` | Decision log, TUI plugin and `modelmatch doctor` |
-| Prose Families for document tasks | Home Manager module, flake package and presets |
+| Server plugin with the Router alias | Decision log, TUI plugin and `modelmatch doctor` |
+| Routing across local and cloud Backends by difficulty Band and Tier | Probes in the CLI |
+| Effort per Band, or the one you pick on the alias | Home Manager module, flake package and presets |
+| `bias`: `prefer-local`, `balanced` and `best` | |
+| Prose Families for document tasks | |
 | Fallback to the Backing model when there is no answer to route on | |
+| Failover, Divert and Recovery | |
+| [Probes](#probes) of local servers in the plugin | |
 | Strict validation of the whole config schema | |
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
 
-**Local Backends are routed to with no health check**: model-match can pick a model whose server is stopped. A model that is already loaded counts against free memory, so one that needs most of it can be rejected while it is loaded.
+**The CLI runs no Probe**: it can show a local model whose server is stopped.
 
 ## Home Manager quick start
 
@@ -94,6 +96,8 @@ The commands are `resolve`, `backends`, `schema` and `config validate`, and `--h
 
 A local Family that sets `requires` is picked only while, for each Resource it names, what is free less `reserve` covers the need. A Family that doesn't fit is reported by `modelmatch resolve` and `backends` as `insufficient-resource`, and one that names a Resource the machine can't read as `resource-unreadable`. It is checked at a session's first prompt and at each Failover or Divert, so a running session keeps its model.
 
+A loaded model already counts against free memory, so the plugin skips this check for a model that served a request of the agent in the last 10 minutes. The CLI always checks.
+
 | Resource | Unit | Read on |
 | --- | --- | --- |
 | `unified` | GiB | macOS, capped at what the GPU may wire |
@@ -112,6 +116,12 @@ A local Family that sets `requires` is picked only while, for each Resource it n
 | Linux (x86_64) | Yes | CI runs the plugin in a real OpenCode. |
 | macOS (Apple silicon) | Partly tested | CI runs the tests, but skips those that need OpenCode. |
 | Other agents | No | OpenCode is the only Agent adapter that routes. |
+
+## Probes
+
+Before it routes to a local Backend, the plugin asks its server for `GET <baseURL>/models`, unless a result from the last 5 seconds stands. A reply that is not a 2xx within 2000 ms takes the Backend Down as `unreachable`, for 30 seconds by default, and a new session is diverted from it. A Probe that passes ends such a Down early. There are no timers, so an idle plugin sends nothing.
+
+`probe` replaces the URL, the timeout or adds a bearer, and `"probe": false` turns it off. A Probe goes straight to the server, never through a proxy. A bearer that can't be read is left out with a warning.
 
 ## Config reference
 
@@ -140,11 +150,11 @@ Fields marked _unused_ are validated, but nothing reads them yet.
 | `….families.<family>.enable` | `true` | `false` removes the Family. |
 | `….families.<family>.requires` | none | Local only. Amount of each Resource the Family needs, by id. See [Admission](#admission). An id other than `ram`, `vram`, `unified` or `cpu` logs a warning. |
 | `backends.<name>.api` | `"openai-compatible"` | _Unused._ Local only. No other value is accepted. |
-| `backends.<name>.baseURL` | required if local | _Unused._ Local only. HTTP(S) URL without a username, password, query, fragment or space. |
-| `backends.<name>.probe` | none | _Unused._ Local only. `false`, or an object with `url`, and optionally `timeoutMs` and `bearer`. |
-| `….probe.url` | required in the object | _Unused._ HTTP(S) URL without a username or password. |
-| `….probe.timeoutMs` | `2000` | _Unused._ Whole number above 0. |
-| `….probe.bearer` | none | _Unused._ `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. |
+| `backends.<name>.baseURL` | required if local | Local only. HTTP(S) URL without a username, password, query, fragment or space. |
+| `backends.<name>.probe` | derived from `baseURL` | Local only. See [Probes](#probes). `false`, or an object with `url`, and optionally `timeoutMs` and `bearer`. |
+| `….probe.url` | required in the object | HTTP(S) URL without a username or password. |
+| `….probe.timeoutMs` | `2000` | Whole number above 0. |
+| `….probe.bearer` | none | `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. |
 | `backends.<name>.failureKinds` | none | _Unused._ Changes to the kinds `auth`, `quota`, `rate-limit`, `overloaded`, `unreachable` and `other`, and new kinds, by name. |
 | `….failureKinds.<kind>.match` | required in a new kind | _Unused._ At least one of `status` (list of integers), `message` (regular expression) and `connection` (`["refused"]`). Lists can't be empty. `other` takes no `match`. |
 | `….failureKinds.<kind>.down` | required in a new kind | _Unused._ `"none"`, `"untilRecovered"` or `{ "cooldownSeconds": <whole number above 0> }`. |
