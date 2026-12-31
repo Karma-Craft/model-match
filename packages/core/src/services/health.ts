@@ -93,11 +93,17 @@ const make = (backends: readonly Backend[], env: Environment) =>
         return Option.fromUndefinedOr(outages.get(backend));
       });
 
-    /** Leaves an outage with what is still Down of it: the Down that ends last, or nothing. */
+    /**
+     * Leaves an outage with what is still Down of it: the Down that ends last, or nothing. Of two
+     * that end together, the one it is already Down with came first and stays.
+     */
     const settle = (backend: string, outage: Outage, now: number) => {
-      const [last] = [outage.unreachable, outage.other]
-        .flatMap((down) => (down && down.until > now ? [down] : []))
-        .sort((a, b) => b.until - a.until);
+      const live = [outage.unreachable, outage.other].flatMap((down) =>
+        down && down.until > now ? [down] : [],
+      );
+      const end = Math.max(...live.map(({ until }) => until));
+      const tied = live.filter(({ until }) => until === end);
+      const last = tied.find(({ kind }) => kind === outage.kind) ?? tied[0];
       if (last) Object.assign(outage, last);
       else outages.delete(backend);
     };
