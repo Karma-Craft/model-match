@@ -10,8 +10,8 @@
   "nix": { "enabled": true },
   "lockFileMaintenance": { "enabled": true },
   "vulnerabilityAlerts": {
-    "commitMessageTopic": "vulnerable dependency",
-    "commitMessageExtra": "",
+    "commitMessageTopic": "vulnerable dep",
+    "commitMessageExtra": "to v{{{newVersion}}}",
     "commitMessageSuffix": ""
   },
   "packageRules": [
