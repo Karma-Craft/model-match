@@ -31,6 +31,7 @@ export const hostLayer = (
   alias: Alias,
   { providerFor }: AgentNames,
   notify: (notice: Notice) => Effect.Effect<void>,
+  routed: (sessionID: string, route: ModelRef) => Effect.Effect<void>,
   report: Stream.Stream<HostEvent>,
 ) => {
   const agentModel = (agentID: string) =>
@@ -76,7 +77,7 @@ export const hostLayer = (
     switchModel: (sessionID, ref) =>
       ask("session.switchModel", () =>
         ctx.session.switchModel({ sessionID, model: ref } as SwitchModel),
-      ).pipe(Effect.asVoid),
+      ).pipe(Effect.andThen(routed(sessionID, ref))),
     notify,
     // An integration has the ID of its provider. OpenCode 2.6.7 lists the active connection first.
     activeConnection: (backend) =>

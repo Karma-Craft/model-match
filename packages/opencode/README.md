@@ -53,10 +53,30 @@ The Alias host is the first Backend in that order that is connected and has a Ba
 - **No Backend can be the Alias host:** there is no Router alias, and one Notice says so, once until the alias is back. OpenCode runs the plugin once per directory it has open, so each shows its own.
 - **The config is invalid or missing:** there is no Router alias, and one Notice names the file and the field. OpenCode works as it does without the plugin.
 
-A server plugin can't show a Notice itself. It sends the event `rpc.model-match.notice`, and logs it.
+## TUI plugin
+
+The server plugin can't show anything itself. The TUI plugin shows each Notice as a toast, and shows the session's Route in the sidebar, under "Model Match". It is a second plugin, which OpenCode's TUI loads from its own list. Add the path of this folder to `plugins` in `~/.config/opencode/cli.json`, after `bun install` in the checkout:
+
+```json
+{ "plugins": ["/path/to/model-match/packages/opencode"] }
+```
+
+The entry must be a folder or a package, as the TUI ignores a single file. The sidebar shows the Route only while the session runs on it: a model that you pick yourself is no Route. OpenCode hides the sidebar in a narrow terminal.
+
+### Channel
+
+The two plugins talk over OpenCode's plugin RPC, as `src/rpc.ts` declares it. It goes through OpenCode's own server API, so it needs no file or port of its own.
+
+| Name | Kind | Carries |
+| --- | --- | --- |
+| `rpc.model-match.notice` | event | A Notice: `{ level, title, message }`. It is logged too. |
+| `rpc.model-match.route` | event | `{ sessionID, route }`, each time the plugin switches a session: the first-prompt pin, a Failover, a Divert or a move back. |
+| `state` | method | `{ sessionID? }` in, `{ notices, route? }` out. |
+
+OpenCode keeps no events, so the TUI plugin asks `state` when it starts, when the plugins are loaded again, when it reconnects to the server and when a session is opened. After a reload or a reconnect it asks again for the session in the sidebar. `notices` are those that still hold: an invalid config, or no Alias host. A Failover or Divert Notice that was sent while no TUI was open is only in OpenCode's log. `route` is kept in memory, for the 256 sessions that were last switched or asked about.
 
 ## Development
 
-`build.ts` bundles `src/plugin.ts` into one file for OpenCode's `plugins` directory. The bundle must keep importing `effect`, because OpenCode gives its plugins its own copy.
+`build.ts` bundles `src/plugin.ts` into one file for OpenCode's `plugins` directory, and `src/tui.ts` into a `tui.js` for a folder of the TUI's list. A bundle must keep importing `effect`, `@opencode/plugin`, `@opentui` and `solid-js`, because OpenCode gives its plugins its own copies.
 
 The tests run that bundle in a real OpenCode, with its own home directory, a stub cloud provider and a fake Classifier. `MODELMATCH_TEST_OPENCODE` is the binary to use. The Linux dev shells set it. Where it is not set, those tests are skipped.

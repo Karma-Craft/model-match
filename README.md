@@ -8,7 +8,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 
 | Works today | Planned for v1, not built |
 | --- | --- |
-| Server plugin with the Router alias | Decision log and TUI plugin |
+| Server plugin with the Router alias | Decision log |
 | Routing across local and cloud Backends by difficulty Band and Tier | Home Manager module and flake package |
 | Effort per Band, or the one you pick on the alias | |
 | `bias`: `prefer-local`, `balanced` and `best` | |
@@ -18,6 +18,7 @@ An OpenCode plugin that routes each session to an LLM model that suits the task.
 | The Router alias moving to another Backend when its [provider signs out](packages/opencode/README.md#alias-host) | |
 | [Probes](#probes) of local servers in the plugin and the CLI | |
 | Strict validation of the whole config schema | |
+| [TUI plugin](packages/opencode/README.md#tui-plugin) with Notices and the Route | |
 | Read-only [`modelmatch` CLI](#cli) | |
 | [Admission](#admission) of local models by free Resources | |
 | [Presets](presets/README.md) and [local server recipes](docs/recipes/README.md) | |

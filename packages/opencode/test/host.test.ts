@@ -26,7 +26,14 @@ const withHost = <A, E>(use: Effect.Effect<A, E, Host>, connections: Connections
   };
   const ctx = { integration } as unknown as Plugin.Context;
   const alias = new Alias([], routing, names);
-  const layer = hostLayer(ctx, alias, names, () => Effect.void, Stream.empty);
+  const layer = hostLayer(
+    ctx,
+    alias,
+    names,
+    () => Effect.void,
+    () => Effect.void,
+    Stream.empty,
+  );
   return Effect.runPromise(Effect.provide(use, layer));
 };
 
