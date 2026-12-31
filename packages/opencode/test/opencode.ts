@@ -1,6 +1,6 @@
 import { onTestFinished } from "bun:test";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -130,7 +130,9 @@ export const startOpenCode = async (
   const classifier = await startClassifier(
     send(reply({ choice: "o1", probabilities: { o1: 0.8, o2: 0.1, o3: 0.1 }, confidence: 0.8 })),
   );
-  const root = await mkdtemp(join(tmpdir(), "model-match-opencode-"));
+  // The real path, as OpenCode sees its own directory: macOS reaches the temporary one by a link,
+  // and OpenCode would take the two paths of the project for two locations.
+  const root = await realpath(await mkdtemp(join(tmpdir(), "model-match-opencode-")));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, "project");
   const plugins = join(root, "config/opencode/plugins");
