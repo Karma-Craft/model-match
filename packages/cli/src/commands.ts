@@ -1,5 +1,7 @@
 import {
+  Admission,
   type AgentCatalog,
+  type Backend,
   type Band,
   backingModel,
   bandPool,
@@ -163,6 +165,16 @@ const candidateRow = ({ backend, family, providerID, id }: Candidate) => ({
   prose: family.prose,
 });
 
+/** The Families' Candidates, as far as Admission lets them through, as Selection has them. */
+const resolveAdmitted = Effect.fnUntraced(function* (
+  backends: readonly Backend[],
+  catalog: AgentCatalog,
+) {
+  const { candidates, rejected } = resolveCandidates(backends, catalog);
+  const admit = yield* Admission;
+  return { candidates: yield* admit(candidates), rejected } satisfies Resolution;
+});
+
 export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
   const { config, names, catalog, warnings, reasonOf } = yield* loadCatalog(options.models);
   const { band = "ordinary", deliverable = "change", effort } = options;
@@ -170,7 +182,7 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
   const tier = options.tier ?? config.routing.bands[band];
   const routing = { ...config.routing, bias, bands: { ...config.routing.bands, [band]: tier } };
 
-  const resolution = resolveCandidates(config.backends, catalog);
+  const resolution = yield* resolveAdmitted(config.backends, catalog);
   const forBands = bandPool(resolution);
   const prose = resolution.candidates.filter(({ family }) => family.prose);
   // The pool is empty without a Band Candidate, even for a document.
@@ -217,7 +229,7 @@ export const resolve = Effect.fnUntraced(function* (options: ResolveOptions) {
 
 export const backends = Effect.fnUntraced(function* (options: { models: string | undefined }) {
   const { config, names, catalog, warnings, reasonOf } = yield* loadCatalog(options.models);
-  const { candidates, rejected } = resolveCandidates(config.backends, catalog);
+  const { candidates, rejected } = yield* resolveAdmitted(config.backends, catalog);
   const data: BackendsData = {
     backends: config.backends.map((backend) => {
       const backing = backingModel(backend, catalog, config.routing, {});
