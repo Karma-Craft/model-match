@@ -101,15 +101,18 @@ const noAliasHost: Notice = {
  *
  * OpenCode builds its models again when a provider connects or disconnects, which chooses the Alias
  * host again. `gone` is called when that leaves no alias, once until it is back. Before the plugins
- * have loaded, a Backend's provider may just not be there yet.
+ * have loaded, a Backend's provider may just not be there yet. The events of other directories
+ * arrive too, and say nothing about this one.
  */
-const keepAlias = async (ctx: Plugin.Context, alias: Alias, gone: () => Promise<void>) => {
+export const keepAlias = async (ctx: Plugin.Context, alias: Alias, gone: () => Promise<void>) => {
   let added = await ctx.model.transform(alias.add);
   return Effect.tryPromise(async (signal) => {
     let loaded = false;
     let told = false;
     const types = ["plugin.updated", "model.updated"] as const;
-    for await (const { type } of ctx.event.subscribe({ types: [...types], signal })) {
+    for await (const event of ctx.event.subscribe({ types: [...types], signal })) {
+      const { type, location } = event;
+      if (location && location.directory !== ctx.location.directory) continue;
       if (type === "plugin.updated") {
         const before = added;
         added = await ctx.model.transform(alias.add);
