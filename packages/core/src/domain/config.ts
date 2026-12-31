@@ -2,7 +2,7 @@ import { Effect, Record, Schema } from "effect";
 import type { Backend } from "./backend.ts";
 import { Effort } from "./effort.ts";
 import { FailureKinds } from "./failure-kind.ts";
-import { Amounts, HttpBaseUrl, HttpUrl, Pattern, PositiveInt } from "./scalar.ts";
+import { Amounts, byName, HttpBaseUrl, HttpUrl, Pattern, PositiveInt } from "./scalar.ts";
 import { SecretRef } from "./secret-ref.ts";
 import { Tier } from "./tier.ts";
 
@@ -59,7 +59,7 @@ const Probe = Schema.Struct({
 
 const CloudBackend = Schema.Struct({
   location: Schema.Literal("cloud"),
-  families: Schema.Record(Schema.String, Schema.Struct(familyFields)),
+  families: byName(Schema.Struct(familyFields)),
   failureKinds: Schema.optionalKey(FailureKinds),
 });
 
@@ -69,10 +69,7 @@ const LocalBackend = Schema.Struct({
   baseURL: HttpBaseUrl,
   /** Left out, the Probe is derived from `baseURL`. */
   probe: Schema.optionalKey(Schema.Union([Schema.Literal(false), Probe])),
-  families: Schema.Record(
-    Schema.String,
-    Schema.Struct({ ...familyFields, requires: Schema.optionalKey(Amounts) }),
-  ),
+  families: byName(Schema.Struct({ ...familyFields, requires: Schema.optionalKey(Amounts) })),
   failureKinds: Schema.optionalKey(FailureKinds),
 });
 
@@ -110,7 +107,7 @@ export const configFile = (adapters: AdapterSchemas) =>
     /** What each Resource keeps free for the rest of the machine. */
     reserve: Amounts.pipe(defaultTo({})),
     classifier: Classifier.pipe(defaultTo({})),
-    backends: Schema.Record(Schema.String, BackendSchema),
+    backends: byName(BackendSchema),
     adapters: Schema.StructWithRest(
       Schema.Struct(Record.map(adapters, (schema) => Schema.optionalKey(schema))),
       [Schema.Record(Schema.String, Schema.Unknown)],

@@ -79,6 +79,43 @@ test.each([[5], ["local"], [null], [true], [[]]])(
   },
 );
 
+// JavaScript would list such a name before the others, whatever the declaration order.
+test.each([
+  ["a Backend", { backends: { "429": cloud({}) } }, "backends.429"],
+  [
+    "a cloud Family",
+    { backends: { claude: cloud({ "429": haiku }) } },
+    "backends.claude.families.429",
+  ],
+  [
+    "a local Family",
+    {
+      backends: {
+        mlx: {
+          location: "local",
+          baseURL: "http://127.0.0.1:8080/v1",
+          families: { "429": haiku },
+        },
+      },
+    },
+    "backends.mlx.families.429",
+  ],
+  [
+    "a Failure kind",
+    {
+      backends: {
+        claude: {
+          ...cloud({}),
+          failureKinds: { "429": { match: { status: [429] }, down: "none", failover: true } },
+        },
+      },
+    },
+    "backends.claude.failureKinds.429",
+  ],
+])("%s cannot have an all-digit name", async (_name, config, field) => {
+  expect(await issuesOf(config)).toEqual([`${field}: A name cannot be all digits`]);
+});
+
 describe("routing", () => {
   test("keeps the defaults of the Bands it does not set", async () => {
     const { config } = await loadJson(
@@ -404,7 +441,6 @@ describe("failureKinds", () => {
     ],
     ["an unknown failover", { auth: { failover: "twice" } }, "auth.failover"],
     ["an unknown key", { auth: { retries: 1 } }, "auth.retries"],
-    ["a new kind with an all-digit name", { "429": complete }, "429"],
   ])("rejects %s", async (_name, failureKinds, field) => {
     const issues = await issuesOf(withKinds(failureKinds));
     expect(issues).toEqual([expect.stringContaining(`backends.claude.failureKinds.${field}: `)]);

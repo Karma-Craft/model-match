@@ -17,6 +17,24 @@ export const PositiveInt = Schema.Int.check(
   Schema.isGreaterThan(0, { expected: "a whole number above 0" }),
 );
 
+// JavaScript lists all-digit keys first, which would break the declaration order.
+const notAllDigits = "(?!\\d+$)";
+
+/** A name the user gives to a Backend, a Family or a Failure kind, other than the `reserved` ones. */
+export const nameExcept = (reserved: readonly string[]) =>
+  Schema.String.check(
+    Schema.isPattern(
+      new RegExp(`^${notAllDigits}${reserved.length ? `(?!(?:${reserved.join("|")})$)` : ""}`),
+    ),
+  );
+
+/** A key that is not a name counts as an unknown key, so this says what is wrong with it. */
+export const nameMessage = { messageUnexpectedKey: "A name cannot be all digits" };
+
+/** A record by Backend or Family name. */
+export const byName = <S extends Schema.Constraint>(value: S) =>
+  Schema.Record(nameExcept([]), value).annotate(nameMessage);
+
 /** An amount of one Resource, in that Resource's unit. */
 export const Amounts = Schema.Record(
   Schema.String,
