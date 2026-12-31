@@ -1,8 +1,19 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import type { ModelRef, Notice } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin/tui";
+import { createRoot } from "solid-js";
+import { createStore, produce } from "solid-js/store";
 import type { PluginState } from "../src/rpc.ts";
 import { followServer, routeText } from "../src/tui.ts";
+
+// Bun resolves Solid to its server build, where effects don't run. The TUI has the reactive one.
+const clientBuild = (specifier: string, file: string) => {
+  const path = new URL(file, import.meta.resolve(specifier)).pathname;
+  const build = require(path);
+  mock.module(specifier, () => build);
+};
+clientBuild("solid-js", "./solid.js");
+clientBuild("solid-js/store", "./store.js");
 
 type Handler = (event: { location?: { directory: string }; data: unknown }) => void;
 
@@ -18,15 +29,18 @@ const fakeTui = (state: (sessionID?: string) => Promise<PluginState>) => {
   const asked: (string | undefined)[] = [];
   const context = {
     storage: {
-      memory: (_key: string, { initial }: { initial: object }) => [
-        initial,
-        (mutate: (draft: object) => void) => mutate(initial),
-      ],
+      // A reactive store, as OpenCode's is.
+      memory: (_key: string, { initial }: { initial: object }) => {
+        const [store, setStore] = createStore(initial);
+        return [store, (mutate: (draft: object) => void) => setStore(produce(mutate))];
+      },
     },
     client: {
       rpc: () => ({
         state: ({ sessionID }: { sessionID?: string }) => {
           asked.push(sessionID);
+          // A loop of requests would starve the timers. Unanswered, it stops and the test fails.
+          if (asked.length > 20) return new Promise<never>(() => {});
           return state(sessionID);
         },
       }),
@@ -126,6 +140,57 @@ describe("the TUI plugin", () => {
     answer.resolve({ notices: [], route: sonnet });
     await synced;
     expect(server.routeOf("ses_1")).toBe("openai/gpt-6");
+  });
+
+  test("asks once for a session in the sidebar, though the answer is stored", async () => {
+    const tui = fakeTui(async () => ({ notices: [], route: { ...sonnet } }));
+    const server = followServer(tui.context);
+    const dispose = createRoot((dispose) => {
+      server.watch({ sessionID: "ses_1" });
+      return dispose;
+    });
+    await Bun.sleep(10);
+    dispose();
+    expect(tui.asked).toEqual([undefined, "ses_1"]);
+  });
+
+  test.each(["server.connected", "plugin.updated"])(
+    "asks again for the session in the sidebar on %s",
+    async (type) => {
+      let route: ModelRef | undefined;
+      const tui = fakeTui(async () => ({ notices: [], ...(route && { route }) }));
+      tui.models.set("ses_1", sonnet);
+      const server = followServer(tui.context);
+      const dispose = createRoot((dispose) => {
+        server.watch({ sessionID: "ses_1" });
+        return dispose;
+      });
+      await Bun.sleep(0);
+      // The session was switched while its event could not arrive.
+      route = sonnet;
+      tui.emit(type, {});
+      await Bun.sleep(0);
+      expect(server.routeOf("ses_1")).toBe("claude-agent/claude-sonnet-5 (low)");
+      dispose();
+      tui.asked.length = 0;
+      tui.emit(type, {});
+      expect(tui.asked).toEqual([undefined]);
+    },
+  );
+
+  test("shows a Notice again that went away and came back", async () => {
+    const [off] = kinds.slice(2);
+    if (!off) throw new Error("no Notice");
+    let notices = [off];
+    const tui = fakeTui(async () => ({ notices }));
+    const server = followServer(tui.context);
+    await server.sync(location);
+    notices = [];
+    await server.sync(location);
+    notices = [off];
+    await server.sync(location);
+    await server.sync(location);
+    expect(tui.toasts).toHaveLength(2);
   });
 
   test("carries on without a server plugin", async () => {

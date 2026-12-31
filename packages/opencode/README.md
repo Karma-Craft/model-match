@@ -73,7 +73,7 @@ The two plugins talk over OpenCode's plugin RPC, as `src/rpc.ts` declares it. It
 | `rpc.model-match.route` | event | `{ sessionID, route }`, each time the plugin switches a session: the first-prompt pin, a Failover, a Divert or a move back. |
 | `state` | method | `{ sessionID? }` in, `{ notices, route? }` out. |
 
-OpenCode keeps no events, so the TUI plugin asks `state` when it starts, when the plugins are loaded again and when a session is opened. `notices` are those that still hold: an invalid config, or no Alias host. A Failover or Divert Notice that was sent while no TUI was open is only in OpenCode's log. `route` is kept in memory, as long as the Router keeps the session's Route.
+OpenCode keeps no events, so the TUI plugin asks `state` when it starts, when the plugins are loaded again, when it reconnects to the server and when a session is opened. After a reload or a reconnect it asks again for the session in the sidebar. `notices` are those that still hold: an invalid config, or no Alias host. A Failover or Divert Notice that was sent while no TUI was open is only in OpenCode's log. `route` is kept in memory, for the 256 sessions that were last switched or asked about.
 
 ## Development
 

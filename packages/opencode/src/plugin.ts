@@ -53,13 +53,21 @@ const contain = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
  * Opens the way to the TUI plugin and OpenCode's other clients. Each Notice is logged too. What
  * still holds is kept, for a client that starts listening later.
  */
-const openChannel = async (ctx: Plugin.Context) => {
+export const openChannel = async (ctx: Plugin.Context) => {
+  // The least recently switched or asked about is dropped first, at the Router's limit of sessions.
   const routes = new Map<string, ModelRef>();
+  const keep = (sessionID: string, route: ModelRef) => {
+    routes.delete(sessionID);
+    routes.set(sessionID, route);
+    const [oldest] = routes.keys();
+    if (routes.size > 256 && oldest !== undefined) routes.delete(oldest);
+  };
   const standing: (() => Notice | undefined)[] = [];
   const { events } = await ctx.rpc.register(pluginRpc, {
     state: async (input) => {
       const { sessionID } = input as { sessionID?: string };
       const route = sessionID === undefined ? undefined : routes.get(sessionID);
+      if (sessionID !== undefined && route) keep(sessionID, route);
       const notices = standing.flatMap((read) => {
         const notice = read();
         return notice ? [{ ...notice }] : [];
@@ -80,7 +88,7 @@ const openChannel = async (ctx: Plugin.Context) => {
       ),
     routed: (sessionID: string, route: ModelRef) =>
       Effect.suspend(() => {
-        routes.set(sessionID, route);
+        keep(sessionID, route);
         return emit(() => events.emit("route", { sessionID, route: { ...route } }));
       }),
   };

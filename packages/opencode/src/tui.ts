@@ -1,7 +1,7 @@
 import type { ModelRef, Notice } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin/tui";
 import { createElement, insert, insertNode, setProp } from "@opentui/solid";
-import { createEffect, createMemo } from "solid-js";
+import { createEffect, createMemo, on, onCleanup } from "solid-js";
 import { type PluginState, pluginID, pluginRpc } from "./rpc.ts";
 
 type LocationRef = Parameters<Plugin.Context["data"]["location"]["sync"]>[0];
@@ -30,33 +30,44 @@ export const followServer = (context: Plugin.Context) => {
   const [store, update] = context.storage.memory("state", {
     initial: {
       routes: {} as Record<string, ModelRef | undefined>,
-      shown: {} as Record<string, boolean | undefined>,
+      // By directory, then by Notice.
+      shown: {} as Record<string, Record<string, boolean | undefined> | undefined>,
     },
   });
   const rpc = context.client.rpc(pluginRpc);
 
-  const keyOf = (location: LocationRef, { title, message }: Notice) =>
-    JSON.stringify([location?.directory, title, message]);
+  const placeOf = (location: LocationRef) => location?.directory ?? "";
+  const keyOf = ({ title, message }: Notice) => JSON.stringify([title, message]);
   const show = (location: LocationRef, notice: Notice) => {
     const { level, title, message } = notice;
     update((draft) => {
-      draft.shown[keyOf(location, notice)] = true;
+      const place = placeOf(location);
+      draft.shown[place] = { ...draft.shown[place], [keyOf(notice)]: true };
     });
     context.ui.toast.show({ variant: level, title, message, duration: duration[level] });
   };
 
   /**
-   * Asks for what was said while this wasn't listening. Each Notice that still holds is shown once.
+   * Asks for what was said while this wasn't listening. Each Notice that still holds is shown once,
+   * and once more if it comes back after an answer that didn't have it.
    * The server plugin may not be there, or not be loaded yet, so a failure is left alone.
    */
   const sync = async (location: LocationRef, sessionID?: string) => {
     const before = sessionID === undefined ? undefined : store.routes[sessionID];
+    const place = placeOf(location);
+    const held = Object.keys(store.shown[place] ?? {});
     const state = (await rpc
       .state(sessionID === undefined ? {} : { sessionID }, location && { location })
       .catch(() => undefined)) as PluginState | undefined;
     if (!state) return;
+    const holding = new Set(state.notices.map(keyOf));
+    update((draft) => {
+      for (const key of held) {
+        if (!holding.has(key)) delete draft.shown[place]?.[key];
+      }
+    });
     for (const notice of state.notices) {
-      if (!store.shown[keyOf(location, notice)]) show(location, notice);
+      if (!store.shown[place]?.[keyOf(notice)]) show(location, notice);
     }
     // A Route that arrived meanwhile is newer than the answer.
     if (sessionID !== undefined && store.routes[sessionID] === before) {
@@ -66,7 +77,12 @@ export const followServer = (context: Plugin.Context) => {
     }
   };
 
-  const again = () => void sync(context.data.location.default());
+  // One for each session that the sidebar shows.
+  const watched = new Set<() => void>();
+  const again = () => {
+    void sync(context.data.location.default());
+    for (const ask of watched) ask();
+  };
   const stop = [
     context.data.on(`rpc.${pluginID}.notice`, ({ location, data }) =>
       show(location, data as unknown as Notice),
@@ -84,6 +100,19 @@ export const followServer = (context: Plugin.Context) => {
 
   return {
     sync,
+    /**
+     * Keeps a shown session up to date: asks now, again once its directory is known, and again
+     * whenever events may have been missed. Stops with the Solid owner that called it.
+     */
+    watch: (input: { readonly sessionID: string }) => {
+      const session = () => context.data.session.get(input.sessionID);
+      const directory = createMemo(() => session()?.location.directory);
+      const ask = () => void sync(session()?.location, input.sessionID);
+      // `on` runs `ask` untracked. `sync` reads the store, which each of its answers writes.
+      createEffect(on([() => input.sessionID, directory], ask));
+      watched.add(ask);
+      onCleanup(() => watched.delete(ask));
+    },
     /** Reactive in a Solid computation. */
     routeOf: (sessionID: string) =>
       routeText(store.routes[sessionID], context.data.session.get(sessionID)?.model),
@@ -106,13 +135,7 @@ const routeBlock = (
   server: ReturnType<typeof followServer>,
   input: { readonly sessionID: string },
 ) => {
-  // Asks again once the session is known, as only then is its directory.
-  const directory = createMemo(() => context.data.session.get(input.sessionID)?.location.directory);
-  createEffect(() => {
-    const { sessionID } = input;
-    directory();
-    void server.sync(context.data.session.get(sessionID)?.location, sessionID);
-  });
+  server.watch(input);
   const route = createMemo(() => server.routeOf(input.sessionID));
   const block = createElement("box");
   const title = text(
