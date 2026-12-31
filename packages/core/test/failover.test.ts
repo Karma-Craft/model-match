@@ -475,3 +475,25 @@ test("a shorter Down never cuts a longer one short", async () => {
   );
   expect(decision).toMatchObject({ _tag: "Diverted", cause: "auth" });
 });
+
+test.each([
+  ["auth", [{ status: 401 }, { connection: "refused" }]],
+  ["unreachable", [{ connection: "refused" }, { status: 401 }]],
+] as const)(
+  "of two Downs that only a Recovery ends, the %s one that came first is the cause",
+  async (cause, failures) => {
+    const forever = (name: string) => ({ name, down: "untilRecovered" }) as const;
+    const failureKinds = [forever("auth"), forever("unreachable")];
+    const agent = new OutageAgent([{ ...claude, failureKinds }, other]);
+    const decision = await agent.run(
+      Effect.gen(function* () {
+        yield* agent.prompt("first");
+        for (const failure of failures) {
+          yield* agent.fail("nobody", failure, { backend: "claude", id: "sonnet" });
+        }
+        return yield* agent.prompt("s");
+      }),
+    );
+    expect(decision).toMatchObject({ _tag: "Diverted", cause });
+  },
+);
