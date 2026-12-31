@@ -1,7 +1,7 @@
 // The folder that `modelmatch` runs in may be a cloned repository, so the `opencode` that lists the
 // models must neither load that folder's config nor run in it.
 import { describe, expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, symlink } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { makeHome } from "./modelmatch.ts";
 
@@ -21,8 +21,17 @@ test("lists models outside the current folder, with project config off", async (
     0o755,
   );
   // OpenCode reads the second variable before the first.
-  const env = { PWD: home, OPENCODE_CONFIG_PROJECT_DISABLE: "false" };
-  const { envelope } = await json(["resolve"], { env });
+  // The temporary directory is reached by a link, as on macOS.
+  await mkdir(join(home, "real-tmp"));
+  await symlink(join(home, "real-tmp"), join(home, "tmp"));
+  const project = join(home, "project");
+  await mkdir(project);
+  const env = {
+    PWD: project,
+    TMPDIR: join(home, "tmp"),
+    OPENCODE_CONFIG_PROJECT_DISABLE: "false",
+  };
+  const { envelope } = await json(["resolve"], { env, cwd: project });
   expect(envelope.data.route).toMatchObject({ id: "claude-sonnet-5" });
   const child = JSON.parse(await readFile(seen, "utf8"));
   expect(child).toMatchObject({
@@ -31,7 +40,7 @@ test("lists models outside the current folder, with project config off", async (
     OPENCODE_DISABLE_PROJECT_CONFIG: "true",
     OPENCODE_CONFIG_PROJECT_DISABLE: "true",
   });
-  expect(child.cwd.startsWith(home)).toBe(false);
+  expect(child.cwd.startsWith(join(home, "real-tmp"))).toBe(true);
   // It is removed once the listing ends.
   expect(await readdir(child.cwd).catch(({ code }) => code)).toBe("ENOENT");
 });

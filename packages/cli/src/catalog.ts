@@ -1,5 +1,5 @@
 import { type ExecFileException, execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -60,7 +60,8 @@ const list = (cwd: string): Promise<ListedModel[]> =>
  * user's own MCP servers would start in it.
  */
 export const listModels = async (): Promise<ListedModel[]> => {
-  const empty = await mkdtemp(join(tmpdir(), "model-match-list-"));
+  // The real path, so that `PWD` is what the child sees as its directory.
+  const empty = await realpath(await mkdtemp(join(tmpdir(), "model-match-list-")));
   try {
     return await list(empty);
   } finally {
