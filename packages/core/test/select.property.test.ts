@@ -1,15 +1,18 @@
 import { describe, test } from "bun:test";
 import assert from "node:assert/strict";
-import { Array as Arr } from "effect";
+import { Array as Arr, Effect, Layer } from "effect";
 import * as fc from "fast-check";
 import {
   type Backend,
   type Band,
   type Candidate,
+  type Deliverable,
   type RoutingConfig,
+  Selection,
   selectForBand,
   type Tier,
 } from "../src/index.ts";
+import { fullCatalog, lister } from "./pool.ts";
 
 const biases = ["prefer-local", "balanced", "best"] as const;
 const tier = fc.constantFrom<Tier>(1, 2, 3, 4, 5);
@@ -105,6 +108,54 @@ describe("for any pool, target and Bias", () => {
         const tied = pool.filter(({ family }) => family.tier === picked.family.tier);
         assert.equal(picked, tied.find(isLocal) ?? tied[0]);
       }),
+    );
+  });
+});
+
+/** Backends where any Family may be a Prose Family, and at least one is not. */
+const withProse = fc
+  .tuple(backends, fc.array(fc.boolean(), { minLength: 16, maxLength: 16 }))
+  .map(([declared, prose]) =>
+    declared.map((backend, index) => ({
+      ...backend,
+      families: backend.families.map((family, at) => ({
+        ...family,
+        match: family.name,
+        prose: prose[index * 4 + at] === true,
+      })),
+    })),
+  )
+  .filter((declared) => declared.some(({ families }) => families.some(({ prose }) => !prose)));
+
+describe("with Prose Families", () => {
+  test("only a document with Prose Candidates picks a Prose Family, and it always does", () => {
+    fc.assert(
+      fc.property(
+        withProse,
+        scenario,
+        fc.constantFrom(...biases),
+        fc.constantFrom<Deliverable | undefined>("change", "answer", "document", undefined),
+        (declared, { bands, band }, bias, deliverable) => {
+          const config = { routing: { bias, bands, disabledEfforts: [] }, backends: declared };
+          const names = { providerFor: fullCatalog(declared).providerFor, variantFor: String };
+          const picked = Effect.gen(function* () {
+            const selection = yield* Selection;
+            const { band: candidates, prose } = yield* selection.pool;
+            assert.ok(Arr.isReadonlyArrayNonEmpty(candidates));
+            const request = { band, ...(deliverable === undefined ? {} : { deliverable }) };
+            const route = selection.select({ band: candidates, prose }, request);
+            return { route, hasProse: prose.length > 0 };
+          });
+          const host = lister(fullCatalog(declared).models);
+          const { route, hasProse } = Effect.runSync(
+            Effect.provide(picked, Selection.layer(config, names).pipe(Layer.provide(host))),
+          );
+          const family = declared
+            .find(({ name }) => name === route.backend)
+            ?.families.find(({ name }) => name === route.family);
+          assert.equal(family?.prose, deliverable === "document" && hasProse);
+        },
+      ),
     );
   });
 });
