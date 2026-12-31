@@ -35,6 +35,8 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Install dependencies
         run: nix develop .#ci -c bun ci/scripts/install.ts
+      - name: Check for private data
+        run: nix develop .#ci -c bun ci/scripts/private-data.ts
       - name: Lint
         run: nix develop .#ci -c bun ci/scripts/lint.ts
       - name: Type-check

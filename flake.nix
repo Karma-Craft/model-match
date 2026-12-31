@@ -42,6 +42,20 @@
 
       checks = forAllSystems (pkgs: {
         formatting = (treefmtFor pkgs).check self;
+        # The Classifier tools are Python, standard library only. Their tests read the spec and the
+        # core's prompt-cut fixture, so they run from the whole tree.
+        tools =
+          pkgs.runCommand "model-match-tools-tests"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              # The tests serve a stub Classifier on loopback.
+              __darwinAllowLocalNetworking = true;
+            }
+            ''
+              cd ${self}
+              python3 -B -m unittest discover -s tools
+              touch "$out"
+            '';
       });
 
       homeModules.default = ./nix/module.nix;
