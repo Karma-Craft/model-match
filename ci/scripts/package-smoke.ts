@@ -2,19 +2,74 @@
 // which publishes nothing, and the flake package. Each is imported, runs `modelmatch schema` and,
 // where the shell has an OpenCode, is loaded by it. The flake also runs the remaining OpenCode
 // Acceptance scenarios. Each `modelmatch` also runs in a folder that tries to take it over.
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { $ } from "bun";
 import { validateInHostileFolder } from "../../packages/cli/test/hostile.ts";
 
 const project = await mkdtemp(join(tmpdir(), "model-match-package-"));
 const installed = join(project, "node_modules/model-match");
 
-const testOpenCode = async (folder: string, cases: string, ...args: string[]) => {
+type Outcome = "passed" | "skipped" | "failed";
+
+const xmlUnescape = (text: string) =>
+  text
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&");
+
+/** The name and outcome of each `<testcase>` of a JUnit report written by `bun test --reporter=junit`. */
+const testcases = (xml: string): { readonly name: string; readonly outcome: Outcome }[] =>
+  [...xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map(
+    ([, attrs, body]) => ({
+      name: xmlUnescape(attrs?.match(/\sname="([^"]*)"/)?.[1] ?? ""),
+      outcome: /<(?:failure|error)\b/.test(body ?? "")
+        ? "failed"
+        : /<skipped\b/.test(body ?? "")
+          ? "skipped"
+          : "passed",
+    }),
+  );
+
+/**
+ * Runs `bun test`, and fails unless every one of `scenarios` (the number a test's title starts
+ * with, such as "3") has a test that passed. A scenario whose title was renamed or removed, or
+ * whose test only got skipped, has no passing match, so this fails the check explicitly instead of
+ * letting the run report success for a scenario it never actually proved.
+ */
+const testOpenCode = async (
+  folder: string,
+  description: string,
+  scenarios: readonly string[],
+  args: readonly string[],
+) => {
   if (!process.env.MODELMATCH_TEST_OPENCODE) return;
-  console.log(`Testing ${cases} in OpenCode with ${folder}`);
-  await $`bun test ${args}`.env({ ...process.env, MODELMATCH_TEST_PACKAGE: folder });
+  console.log(`Testing ${description} in OpenCode with ${folder}`);
+  const report = join(await mkdtemp(join(tmpdir(), "model-match-junit-")), "report.xml");
+  try {
+    await $`bun test ${args} --reporter=junit --reporter-outfile ${report}`.env({
+      ...process.env,
+      MODELMATCH_TEST_PACKAGE: folder,
+    });
+    const cases = testcases(await readFile(report, "utf8"));
+    for (const scenario of scenarios) {
+      const matching = cases.filter(({ name }) => new RegExp(`^${scenario}\\. `).test(name));
+      const failed = matching.find(({ outcome }) => outcome !== "passed");
+      if (matching.length === 0) {
+        throw new Error(`scenario ${scenario} has no matching test in ${description}`);
+      }
+      if (failed) {
+        throw new Error(
+          `scenario ${scenario}'s "${failed.name}" was ${failed.outcome}, not passed`,
+        );
+      }
+    }
+  } finally {
+    await rm(dirname(report), { recursive: true, force: true });
+  }
 };
 
 /**
@@ -46,7 +101,8 @@ const check = async (folder: string, bin: string) => {
   await testOpenCode(
     folder,
     "scenarios 1–2 and TUI loading",
-    "./packages/opencode/test/installed.test.ts",
+    ["1", "2"],
+    ["./packages/opencode/test/installed.test.ts"],
   );
 };
 
@@ -70,12 +126,15 @@ try {
   await testOpenCode(
     flake,
     "scenarios 3–9",
-    "./packages/opencode/test/acceptance.test.ts",
-    "./packages/opencode/test/failover.test.ts",
-    "./packages/opencode/test/alias-host.test.ts",
-    "./packages/opencode/test/local.test.ts",
-    "--test-name-pattern",
-    String.raw`\b[3-9]\. `,
+    ["3", "4", "5", "6", "7", "8", "9"],
+    [
+      "./packages/opencode/test/acceptance.test.ts",
+      "./packages/opencode/test/failover.test.ts",
+      "./packages/opencode/test/alias-host.test.ts",
+      "./packages/opencode/test/local.test.ts",
+      "--test-name-pattern",
+      String.raw`\b[3-9]\. `,
+    ],
   );
 } finally {
   // The copy of the store path is read-only.
