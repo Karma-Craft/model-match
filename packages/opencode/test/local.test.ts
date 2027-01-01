@@ -37,6 +37,7 @@ const probeTarget = async () => {
  */
 const startWithLocal = async (baseURL: string, requires: Record<string, number>) =>
   startOpenCode({
+    resources: { cpu: { available: 2, total: 2, unit: "cores" } },
     config: {
       backends: {
         claude: claudeBackend,
@@ -63,7 +64,7 @@ const titles = ({ events }: OpenCode) =>
 describe.skipIf(!binary)("a local Backend in the real OpenCode", () => {
   test("9. a stopped server causes a Divert, and a passing Probe Recovers it", async () => {
     const target = await probeTarget();
-    const opencode = await startWithLocal(target.baseURL, { cpu: 0 });
+    const opencode = await startWithLocal(target.baseURL, { cpu: 1 });
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-haiku-4-5" }]);
     expect(titles(opencode)).toEqual(["Model Match Divert"]);
 
@@ -77,8 +78,9 @@ describe.skipIf(!binary)("a local Backend in the real OpenCode", () => {
   test("9. a Family that doesn't fit is not routed to, until it is resident", async () => {
     const target = await probeTarget();
     target.up();
-    const opencode = await startWithLocal(target.baseURL, { cpu: 100_000 });
+    const opencode = await startWithLocal(target.baseURL, { cpu: 3 });
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-haiku-4-5" }]);
+    expect(opencode.log()).toContain("backends.mlx.families.small: insufficient-resource");
     expect(target.probes).toEqual([]);
 
     // A request of the model that the user picked shows that it is loaded.

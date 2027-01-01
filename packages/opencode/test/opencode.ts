@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { Snapshot } from "../../core/src/ports/resources.ts";
 import { reply, send, startClassifier } from "../../core/test/fake-classifier.ts";
 import { buildPlugin } from "../build.ts";
 import { startCloud } from "./stub-cloud.ts";
@@ -122,6 +123,8 @@ export const startOpenCode = async (
      * directory, as the Home Manager module does.
      */
     readonly linked?: string;
+    /** Supplies fixed Resources to the real server plugin in place of the machine's readers. */
+    readonly resources?: Snapshot;
     /** More environment variables for OpenCode. */
     readonly env?: Readonly<Record<string, string>>;
   } = {},
@@ -146,7 +149,26 @@ export const startOpenCode = async (
   await mkdir(join(root, "config/model-match"), { recursive: true });
   await mkdir(join(root, "tmp"));
   await mkdir(plugins, { recursive: true });
-  if (options.linked) {
+  if (options.resources !== undefined) {
+    const artifact = installed
+      ? join(installed, "dist/model-match.js")
+      : (await buildPlugin(join(root, "build"))).path;
+    const fixture = join(root, "with-resources.js");
+    await writeFile(
+      fixture,
+      `import { createPlugin } from ${JSON.stringify(artifact)};
+export default createPlugin(async () => (${JSON.stringify(options.resources)}));`,
+    );
+    // OpenCode provides its own Effect to the plugin's entry file. Keep the fixture and the
+    // already-built adapter in one file so the adapter gets that same Effect instance.
+    await Bun.build({
+      entrypoints: [fixture],
+      outdir: plugins,
+      naming: "model-match.js",
+      external: ["effect", "effect/*"],
+      target: "node",
+    });
+  } else if (options.linked) {
     const file = join(options.linked, "dist/model-match.js");
     await symlink(file, join(plugins, "model-match.js"));
   } else if (installed === undefined) {
@@ -195,7 +217,7 @@ export const startOpenCode = async (
         ),
       ),
       ...options.settings,
-      ...(installed !== undefined && { plugins: [installed] }),
+      ...(installed !== undefined && options.resources === undefined && { plugins: [installed] }),
     }),
   );
 
