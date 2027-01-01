@@ -27,11 +27,13 @@ const fakeTui = (state: (sessionID?: string) => Promise<PluginState>) => {
   const models = new Map<string, ModelRef>();
   const toasts: object[] = [];
   const asked: (string | undefined)[] = [];
+  const stores: Record<string, unknown>[] = [];
   const context = {
     storage: {
       // A reactive store, as OpenCode's is.
       memory: (_key: string, { initial }: { initial: object }) => {
         const [store, setStore] = createStore(initial);
+        stores.push(store as Record<string, unknown>);
         return [store, (mutate: (draft: object) => void) => setStore(produce(mutate))];
       },
     },
@@ -64,6 +66,7 @@ const fakeTui = (state: (sessionID?: string) => Promise<PluginState>) => {
     models,
     toasts,
     asked,
+    stores,
     emit,
     notice: (notice: Notice) => emit("rpc.model-match.notice", notice),
     /** A session is switched: OpenCode stores its model, and the server plugin says so. */
@@ -192,6 +195,28 @@ describe("the TUI plugin", () => {
     await server.sync(location);
     expect(tui.toasts).toHaveLength(2);
   });
+
+  test.each(["__proto__", "constructor", "prototype"])(
+    "keeps a session and a directory named %s out of the prototype",
+    async (name) => {
+      const [off] = kinds.slice(2);
+      if (!off) throw new Error("no Notice");
+      let notices = [off];
+      const tui = fakeTui(async () => ({ notices, route: gpt }));
+      const server = followServer(tui.context);
+      const place = { directory: name };
+      tui.route(name, gpt);
+      tui.notice(off);
+      await server.sync(place, name);
+      notices = [];
+      await server.sync(place, name);
+      for (const table of tui.stores.flatMap((store) => Object.values(store))) {
+        expect(Object.getPrototypeOf(table)).toBe(Object.prototype);
+      }
+      expect(server.routeOf(name)).toBe("openai/gpt-6");
+      expect(tui.toasts).toHaveLength(2);
+    },
+  );
 
   test("carries on without a server plugin", async () => {
     const tui = fakeTui(() => Promise.reject(new Error("rpc.unavailable")));

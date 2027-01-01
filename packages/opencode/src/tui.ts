@@ -24,6 +24,12 @@ export const routeText = (route: ModelRef | undefined, model: ModelRef | undefin
   return `${route.providerID}/${route.id}${variant === undefined ? "" : ` (${variant})`}`;
 };
 
+/**
+ * The key of a name that comes from outside. The name alone is never a key, since `__proto__` would
+ * reach the prototype of the record.
+ */
+const slot = (name: string) => `:${name}`;
+
 /** Shows each Notice of the server plugin, and keeps the Route of each session. */
 export const followServer = (context: Plugin.Context) => {
   // In memory, so that a reload of the plugin keeps what it has heard.
@@ -36,7 +42,7 @@ export const followServer = (context: Plugin.Context) => {
   });
   const rpc = context.client.rpc(pluginRpc);
 
-  const placeOf = (location: LocationRef) => location?.directory ?? "";
+  const placeOf = (location: LocationRef) => slot(location?.directory ?? "");
   const keyOf = ({ title, message }: Notice) => JSON.stringify([title, message]);
   const show = (location: LocationRef, notice: Notice) => {
     const { level, title, message } = notice;
@@ -53,7 +59,7 @@ export const followServer = (context: Plugin.Context) => {
    * The server plugin may not be there, or not be loaded yet, so a failure is left alone.
    */
   const sync = async (location: LocationRef, sessionID?: string) => {
-    const before = sessionID === undefined ? undefined : store.routes[sessionID];
+    const before = sessionID === undefined ? undefined : store.routes[slot(sessionID)];
     const place = placeOf(location);
     const held = Object.keys(store.shown[place] ?? {});
     const state = (await rpc
@@ -70,9 +76,9 @@ export const followServer = (context: Plugin.Context) => {
       if (!store.shown[place]?.[keyOf(notice)]) show(location, notice);
     }
     // A Route that arrived meanwhile is newer than the answer.
-    if (sessionID !== undefined && store.routes[sessionID] === before) {
+    if (sessionID !== undefined && store.routes[slot(sessionID)] === before) {
       update((draft) => {
-        draft.routes[sessionID] = state.route;
+        draft.routes[slot(sessionID)] = state.route;
       });
     }
   };
@@ -90,7 +96,7 @@ export const followServer = (context: Plugin.Context) => {
     context.data.on(`rpc.${pluginID}.route`, ({ data }) => {
       const { sessionID, route } = data as { sessionID: string; route: ModelRef };
       update((draft) => {
-        draft.routes[sessionID] = route;
+        draft.routes[slot(sessionID)] = route;
       });
     }),
     context.data.on("plugin.updated", again),
@@ -115,7 +121,7 @@ export const followServer = (context: Plugin.Context) => {
     },
     /** Reactive in a Solid computation. */
     routeOf: (sessionID: string) =>
-      routeText(store.routes[sessionID], context.data.session.get(sessionID)?.model),
+      routeText(store.routes[slot(sessionID)], context.data.session.get(sessionID)?.model),
     dispose: () => {
       for (const unsubscribe of stop) unsubscribe();
     },
