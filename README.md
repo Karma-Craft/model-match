@@ -236,9 +236,9 @@ A Prose Family serves only document tasks: those whose result is a document writ
 - Give a secret only as a SecretRef, `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. Only `classifier.key` and `probe.bearer` take one, and a secret written into the config itself is a config error. Don't put one in a URL either: `baseURL` and a Probe `url` with a username or password are rejected.
 - Keep a SecretRef file out of the Nix store, which every user can read. The [Home Manager module](#home-manager-quick-start) refuses such a path, and `modelmatch doctor` warns about one.
 - The [Classifier](#classifier) receives the text of each session's first prompt, cut to its head and tail. `classifier.url` must be a loopback origin, so run only a Classifier you trust on that port. The Classifier key is never logged: an error names where the key comes from, not the key.
-- Backend credentials stay with OpenCode. model-match makes no LLM requests itself.
+- Backend credentials stay with OpenCode. model-match makes no LLM requests itself. The one secret it sends is a Probe `bearer`, which goes to the Probe `url`: use `https` for a server that isn't on this machine.
 - The [decision log](#decision-log) stores a salted fingerprint of each prompt, and its text only with `decisionLog.promptText`. Leave that off for prompts you wouldn't keep in a plain file, and don't share the log or `fingerprint-salt`: with the salt, a guess at a prompt can be checked against its fingerprint.
-- The log and the salt are created readable only by you, in a directory that is created the same way. A directory that already exists keeps its mode, so point `MODELMATCH_DECISION_LOG` only at a directory that others can't read.
+- The log and the salt are created readable only by you, in a directory that is created the same way. A directory that already exists keeps its mode, so check that `~/.local/state/model-match`, or the directory you point `MODELMATCH_DECISION_LOG` at, is one that others can't read.
 - Report a vulnerability privately, as [SECURITY.md](https://github.com/Karma-Craft/model-match/blob/main/SECURITY.md) says, and remove real keys and prompts from the report.
 
 ## Contributing and security
