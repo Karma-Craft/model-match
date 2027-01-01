@@ -4,7 +4,7 @@
 
 An OpenCode plugin that routes each session to an LLM model that suits the task. You pick one model, "Model Match", and its first prompt decides which model the session runs on.
 
-**Status: early, with no release.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v0.1.0. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md). The [docs site](https://karma-craft.github.io/model-match/) has the config, Home Manager and CLI references.
+**Status: early development.** The [spec](https://github.com/Karma-Craft/model-match/blob/main/docs/specs/cross-backend-routing.md) describes v0.1.0. Terms are in [`GLOSSARY.md`](https://github.com/Karma-Craft/model-match/blob/main/GLOSSARY.md). The [docs site](https://karma-craft.github.io/model-match/) has the config, Home Manager and CLI references.
 
 | Works today |
 | --- |
