@@ -27,9 +27,9 @@ type OpenCode = Awaited<ReturnType<typeof startOpenCode>>;
 const notices = ({ events }: OpenCode) =>
   events.flatMap(({ type, data }) => (type === "rpc.model-match.notice" ? [data] : []));
 
-// The numbers are those of the spec's Acceptance scenarios.
+// Test titles with an Acceptance case ID also run against the installed flake package.
 describe.skipIf(!binary)("a failed request in the real OpenCode", () => {
-  test("6. an expired login marks the Backend Down", async () => {
+  test("6.expired-login: an expired login marks the Backend Down", async () => {
     const opencode = await startOpenCode({ config });
     const session = await opencode.session(alias);
     opencode.cloud.rejected.set("claude-haiku-4-5", 401);

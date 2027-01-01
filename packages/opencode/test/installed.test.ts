@@ -8,11 +8,11 @@ import { startTui } from "./tui-terminal.ts";
 const installed = process.env.MODELMATCH_TEST_PACKAGE;
 const alias = { providerID: "claude-agent", id: "auto" };
 
-// The numbers are those of the spec's Acceptance scenarios.
+// The title prefixes are the required case IDs in package-smoke.ts.
 describe.skipIf(!binary || !installed)("the installed package in the real OpenCode", () => {
   const start = () => startOpenCode({ installed: installed ?? "" });
 
-  test("1. a prompt on the Router alias is answered by the Band's Candidate", async () => {
+  test("1.catalog-dispatch: a prompt on the Router alias is answered by the Band's Candidate", async () => {
     const opencode = await start();
     await opencode.models();
     const session = await opencode.session(alias);
@@ -28,7 +28,7 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
     expect(answered).toMatchObject([{ model: "claude-haiku-4-5", effort: "low" }]);
   }, 60_000);
 
-  test("2. an invalid Classifier answer falls back to the Backing model", async () => {
+  test("2.fallback: an invalid Classifier answer falls back to the Backing model", async () => {
     const opencode = await start();
     await opencode.models();
     opencode.classifier.respond = send(reply({ choice: "o9" }));
@@ -38,7 +38,7 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
   }, 60_000);
 
   // With no list in cli.json, the TUI has the plugin only from the server's list.
-  test("loads its TUI plugin with the server plugin", async () => {
+  test("10.tui-server-list: loads its TUI plugin with the server plugin", async () => {
     const opencode = await start();
     await opencode.models();
     const sessionID = await opencode.session(alias);
@@ -49,7 +49,7 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
 
   // What the Home Manager module wires: the server file in the plugins directory, and the package
   // folder in cli.json. A server plugin that was loaded twice would ask the Classifier twice.
-  test("loads once as a linked file, with its TUI plugin from the folder", async () => {
+  test("10.linked-server: loads once as a linked file, with its TUI plugin from the folder", async () => {
     const folder = installed ?? "";
     const opencode = await startOpenCode({ linked: folder });
     await opencode.models();
@@ -66,7 +66,7 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
   }, 90_000);
 
   // The server plugin is a single file here, so only cli.json names the package.
-  test("loads its TUI plugin from the folder in cli.json", async () => {
+  test("10.tui-cli-list: loads its TUI plugin from the folder in cli.json", async () => {
     const opencode = await startOpenCode({ config: "{", linked: installed ?? "" });
     await opencode.models();
     const tui = await startTui(opencode, undefined, installed ?? "");
