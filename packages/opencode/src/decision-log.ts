@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { link, mkdir, open, readFile, rm } from "node:fs/promises";
+import { link, mkdir, open, readdir, readFile, rename, rm, rmdir, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { type DecisionReport, modelRef } from "@model-match/core";
 import { Effect } from "effect";
 
@@ -35,23 +35,79 @@ const readSalt = async (path: string) => {
   }
 };
 
-/** Writes a salt aside and links it into place, so that the file is never seen half written. */
-const createSalt = async (path: string) => {
-  const temporary = `${path}.${process.pid}.${randomBytes(8).toString("hex")}`;
+const temporarySalt = (path: string) => `${path}.${process.pid}.${randomBytes(8).toString("hex")}`;
+
+const writeSalt = async (path: string) => {
+  const file = await open(path, "wx", 0o600);
   try {
-    const file = await open(temporary, "wx", 0o600);
-    try {
-      await file.writeFile(randomBytes(32).toString("hex"));
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    // Fails if another process was first, whose salt is then the one.
-    await link(temporary, path).catch((error) => {
-      if (!hasCode(error, "EEXIST")) throw error;
-    });
+    await file.writeFile(randomBytes(32).toString("hex"));
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+};
+
+/** Publishes a complete salt without replacing anything already at the destination. */
+const createSalt = async (path: string) => {
+  const temporary = temporarySalt(path);
+  try {
+    await writeSalt(temporary);
+    await link(temporary, path);
+  } catch (error) {
+    if (!hasCode(error, "EEXIST")) throw error;
   } finally {
     await rm(temporary, { force: true });
+  }
+};
+
+const directoryNotEmpty = (error: unknown) =>
+  hasCode(error, "ENOTEMPTY") || hasCode(error, "EEXIST");
+
+/** A complete stage atomically replaces an absent or empty stage, never a live one. */
+const stageSalt = async (path: string, repair: string) => {
+  const temporary = temporarySalt(path);
+  await mkdir(temporary, { mode: 0o700 });
+  try {
+    await writeSalt(join(temporary, basename(temporary)));
+    try {
+      await rename(temporary, repair);
+    } catch (error) {
+      if (!directoryNotEmpty(error)) throw error;
+    }
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+};
+
+/** Any contender can finish the staged repair, even if the process that staged it exited. */
+const repairSalt = async (path: string) => {
+  // Keep directory stages separate from any leftover symlink from the old protocol.
+  const repair = `${path}.repair-dir`;
+  await stageSalt(path, repair);
+  try {
+    const [name, extra] = await readdir(repair);
+    if (!name) return; // Another process just consumed the staged candidate.
+    const prefix = `${basename(path)}.`;
+    if (
+      extra ||
+      !name.startsWith(prefix) ||
+      !/^\d+\.[0-9a-f]{16}$/.test(name.slice(prefix.length))
+    ) {
+      throw new Error(`Invalid staged salt at ${repair}`);
+    }
+    const candidate = join(repair, name);
+    // Check the salt after reading the stage. A paused contender can only move the
+    // uniquely named candidate it saw, never a later one staged after a successful repair.
+    if ((await readSalt(path)) === "") await rename(candidate, path);
+    else await unlink(candidate);
+  } catch (error) {
+    if (!hasCode(error, "ENOENT")) throw error;
+  }
+  // Cleanup is atomic and cannot remove a new stage that still contains its candidate.
+  try {
+    await rmdir(repair);
+  } catch (error) {
+    if (!hasCode(error, "ENOENT") && !directoryNotEmpty(error)) throw error;
   }
 };
 
@@ -60,8 +116,8 @@ export const fingerprintSalt = async (path: string) => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const salt = await readSalt(path);
     if (salt) return salt;
-    if (salt === "") await rm(path, { force: true });
-    await createSalt(path);
+    if (salt === "") await repairSalt(path);
+    else await createSalt(path);
   }
   throw new Error(`Cannot make a salt at ${path}`);
 };

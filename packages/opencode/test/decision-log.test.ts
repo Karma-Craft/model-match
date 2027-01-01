@@ -1,6 +1,7 @@
-import { describe, expect, onTestFinished, test } from "bun:test";
+import { describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type DecisionReport, RouteDecision } from "@model-match/core";
@@ -159,6 +160,160 @@ describe("the salt", () => {
     await writeFile(path, "");
     const salt = await fingerprintSalt(path);
     expect(salt).toMatch(/^[0-9a-f]{64}$/);
+    expect(await mode(path)).toBe(0o600);
     expect(await fingerprintSalt(path)).toBe(salt);
+  });
+
+  test("a concurrent repair keeps the salt another process already used", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const saltFs: { readFile(path: string, encoding: "utf8"): Promise<string> } = fs;
+    const realRead = saltFs.readFile;
+    const observedEmpty = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const pause = spyOn(saltFs, "readFile").mockImplementationOnce(async (file, encoding) => {
+      const empty = await realRead(file, encoding);
+      observedEmpty.resolve();
+      await resume.promise;
+      return empty;
+    });
+    const slower = fingerprintSalt(path);
+    let winner: string;
+    try {
+      await Promise.race([
+        observedEmpty.promise,
+        slower.then(() => {
+          throw new Error("The repair did not pause after reading the empty salt");
+        }),
+      ]);
+      const faster = Bun.spawnSync([
+        process.execPath,
+        "-e",
+        `import { fingerprintSalt } from ${JSON.stringify(import.meta.resolve("../src/decision-log.ts"))};
+         process.stdout.write(await fingerprintSalt(process.argv[1]));`,
+        path,
+      ]);
+      expect(faster.exitCode).toBe(0);
+      winner = faster.stdout.toString();
+      expect(winner).toMatch(/^[0-9a-f]{64}$/);
+    } finally {
+      pause.mockRestore();
+      resume.resolve();
+      await slower;
+    }
+    expect(await slower).toBe(winner);
+    expect(await readFile(path, "utf8")).toBe(winner);
+    expect(await readdir(dir)).toEqual(["salt"]);
+  });
+
+  test("another start can finish an interrupted repair", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const rename = fs.rename;
+    const interrupt = spyOn(fs, "rename").mockImplementation(async (from, to) => {
+      if (to === path) throw new Error("interrupted");
+      await rename(from, to);
+    });
+    try {
+      await expect(fingerprintSalt(path)).rejects.toThrow("interrupted");
+    } finally {
+      interrupt.mockRestore();
+    }
+    expect(await readFile(path, "utf8")).toBe("");
+    const recovered = await fingerprintSalt(path);
+    expect(recovered).toMatch(/^[0-9a-f]{64}$/);
+    expect(await readFile(path, "utf8")).toBe(recovered);
+    expect(await readdir(dir)).toEqual(["salt"]);
+  });
+
+  test("another process can repair an empty salt after a crash following publish", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const crashed = Bun.spawnSync([
+      process.execPath,
+      "-e",
+      `import { spyOn } from "bun:test";
+       import * as fs from "node:fs/promises";
+       import { fingerprintSalt } from ${JSON.stringify(import.meta.resolve("../src/decision-log.ts"))};
+       const path = process.argv[1];
+       const rename = fs.rename;
+       spyOn(fs, "rename").mockImplementation(async (from, to) => {
+         await rename(from, to);
+         if (to === path) process.exit(42);
+       });
+       await fingerprintSalt(path);`,
+      path,
+    ]);
+    expect(crashed.exitCode).toBe(42);
+    const published = await readFile(path, "utf8");
+    expect(published).toMatch(/^[0-9a-f]{64}$/);
+    expect(await fingerprintSalt(path)).toBe(published);
+
+    await writeFile(path, "");
+    const recovered = await fingerprintSalt(path);
+    expect(recovered).toMatch(/^[0-9a-f]{64}$/);
+    expect(await readFile(path, "utf8")).toBe(recovered);
+    expect(await readdir(dir)).toEqual(["salt"]);
+  });
+
+  test("late cleanup leaves another process's staged repair intact", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const ready = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const rmdir = fs.rmdir;
+    const pause = spyOn(fs, "rmdir").mockImplementationOnce(async (directory) => {
+      ready.resolve();
+      await resume.promise;
+      await rmdir(directory);
+    });
+    const slower = fingerprintSalt(path);
+    let staged: string;
+    try {
+      await Promise.race([
+        ready.promise,
+        slower.then(() => {
+          throw new Error("The first repair did not pause before cleanup");
+        }),
+      ]);
+      await writeFile(path, "");
+      const crashed = Bun.spawnSync([
+        process.execPath,
+        "-e",
+        `import { spyOn } from "bun:test";
+         import * as fs from "node:fs/promises";
+         import { fingerprintSalt } from ${JSON.stringify(import.meta.resolve("../src/decision-log.ts"))};
+         const path = process.argv[1];
+         const rename = fs.rename;
+         spyOn(fs, "rename").mockImplementation(async (from, to) => {
+           if (to === path) {
+             const { writeSync } = await import("node:fs");
+             writeSync(1, await fs.readFile(from, "utf8"));
+             process.exit(42);
+           }
+           await rename(from, to);
+         });
+         await fingerprintSalt(path);`,
+        path,
+      ]);
+      expect(crashed.exitCode).toBe(42);
+      staged = crashed.stdout.toString();
+      expect(staged).toMatch(/^[0-9a-f]{64}$/);
+    } finally {
+      pause.mockRestore();
+      resume.resolve();
+      await slower;
+    }
+    expect(await slower).toBe(staged);
+    expect(await readFile(path, "utf8")).toBe(staged);
+    expect(await readdir(dir)).toEqual(["salt"]);
   });
 });
