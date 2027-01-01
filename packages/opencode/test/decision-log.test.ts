@@ -1,6 +1,7 @@
-import { describe, expect, onTestFinished, test } from "bun:test";
+import { describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type DecisionReport, RouteDecision } from "@model-match/core";
@@ -159,6 +160,69 @@ describe("the salt", () => {
     await writeFile(path, "");
     const salt = await fingerprintSalt(path);
     expect(salt).toMatch(/^[0-9a-f]{64}$/);
+    expect(await mode(path)).toBe(0o600);
     expect(await fingerprintSalt(path)).toBe(salt);
+  });
+
+  test("a concurrent repair keeps the salt another process already used", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const saltFs: { readFile(path: string, encoding: "utf8"): Promise<string> } = fs;
+    const realRead = saltFs.readFile;
+    const observedEmpty = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const pause = spyOn(saltFs, "readFile").mockImplementationOnce(async (file, encoding) => {
+      const empty = await realRead(file, encoding);
+      observedEmpty.resolve();
+      await resume.promise;
+      return empty;
+    });
+    const slower = fingerprintSalt(path);
+    let winner: string;
+    try {
+      await Promise.race([
+        observedEmpty.promise,
+        slower.then(() => {
+          throw new Error("The repair did not pause after reading the empty salt");
+        }),
+      ]);
+      const faster = Bun.spawnSync([
+        process.execPath,
+        "-e",
+        `import { fingerprintSalt } from ${JSON.stringify(import.meta.resolve("../src/decision-log.ts"))};
+         process.stdout.write(await fingerprintSalt(process.argv[1]));`,
+        path,
+      ]);
+      expect(faster.exitCode).toBe(0);
+      winner = faster.stdout.toString();
+      expect(winner).toMatch(/^[0-9a-f]{64}$/);
+    } finally {
+      pause.mockRestore();
+      resume.resolve();
+      await slower;
+    }
+    expect(await slower).toBe(winner);
+    expect(await readFile(path, "utf8")).toBe(winner);
+    expect(await readdir(dir)).toEqual(["salt"]);
+  });
+
+  test("another start can finish an interrupted repair", async () => {
+    const dir = await temporary();
+    const path = join(dir, "salt");
+    await writeFile(path, "");
+
+    const interrupt = spyOn(fs, "rename").mockRejectedValueOnce(new Error("interrupted"));
+    try {
+      await expect(fingerprintSalt(path)).rejects.toThrow("interrupted");
+    } finally {
+      interrupt.mockRestore();
+    }
+    expect(await readFile(path, "utf8")).toBe("");
+    const recovered = await fingerprintSalt(path);
+    expect(recovered).toMatch(/^[0-9a-f]{64}$/);
+    expect(await readFile(path, "utf8")).toBe(recovered);
+    expect(await readdir(dir)).toEqual(["salt"]);
   });
 });

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { link, mkdir, open, readFile, rm } from "node:fs/promises";
+import { link, mkdir, open, readFile, readlink, rename, rm, symlink, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { type DecisionReport, modelRef } from "@model-match/core";
 import { Effect } from "effect";
 
@@ -35,9 +35,10 @@ const readSalt = async (path: string) => {
   }
 };
 
-/** Writes a salt aside and links it into place, so that the file is never seen half written. */
-const createSalt = async (path: string) => {
+/** Writes a complete salt, then publishes it or stages it for an empty-file repair. */
+const createSalt = async (path: string, repair?: string) => {
   const temporary = `${path}.${process.pid}.${randomBytes(8).toString("hex")}`;
+  let staged = false;
   try {
     const file = await open(temporary, "wx", 0o600);
     try {
@@ -46,13 +47,43 @@ const createSalt = async (path: string) => {
     } finally {
       await file.close();
     }
-    // Fails if another process was first, whose salt is then the one.
-    await link(temporary, path).catch((error) => {
+    try {
+      if (repair) {
+        await symlink(basename(temporary), repair);
+        staged = true;
+      } else {
+        await link(temporary, path);
+      }
+    } catch (error) {
+      // Another process published its candidate first.
       if (!hasCode(error, "EEXIST")) throw error;
-    });
+    }
   } finally {
-    await rm(temporary, { force: true });
+    if (!staged) await rm(temporary, { force: true });
   }
+};
+
+/** Any contender can finish the staged repair, even if the process that staged it exited. */
+const repairSalt = async (path: string) => {
+  const repair = `${path}.repair`;
+  await createSalt(path, repair);
+  try {
+    const name = await readlink(repair);
+    const prefix = `${basename(path)}.`;
+    if (!name.startsWith(prefix) || !/^\d+\.[0-9a-f]{16}$/.test(name.slice(prefix.length))) {
+      throw new Error(`Invalid staged salt at ${repair}`);
+    }
+    const candidate = join(dirname(path), name);
+    // Check the salt after reading the pointer. A paused contender can only move the
+    // uniquely named candidate it saw, never a later one staged after a successful repair.
+    if ((await readSalt(path)) === "") await rename(candidate, path);
+    else await unlink(candidate);
+  } catch (error) {
+    if (hasCode(error, "ENOENT")) return;
+    throw error;
+  }
+  // Only the process that consumed this candidate can remove its pointer.
+  await rm(repair, { force: true });
 };
 
 /** The salt of the fingerprints, made on first use. */
@@ -60,8 +91,8 @@ export const fingerprintSalt = async (path: string) => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const salt = await readSalt(path);
     if (salt) return salt;
-    if (salt === "") await rm(path, { force: true });
-    await createSalt(path);
+    if (salt === "") await repairSalt(path);
+    else await createSalt(path);
   }
   throw new Error(`Cannot make a salt at ${path}`);
 };
