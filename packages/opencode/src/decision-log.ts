@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { link, mkdir, open, readFile, readlink, rename, rm, symlink, unlink } from "node:fs/promises";
+import { link, mkdir, open, readdir, readFile, rename, rm, rmdir, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { type DecisionReport, modelRef } from "@model-match/core";
@@ -35,55 +35,80 @@ const readSalt = async (path: string) => {
   }
 };
 
-/** Writes a complete salt, then publishes it or stages it for an empty-file repair. */
-const createSalt = async (path: string, repair?: string) => {
-  const temporary = `${path}.${process.pid}.${randomBytes(8).toString("hex")}`;
-  let staged = false;
+const temporarySalt = (path: string) => `${path}.${process.pid}.${randomBytes(8).toString("hex")}`;
+
+const writeSalt = async (path: string) => {
+  const file = await open(path, "wx", 0o600);
   try {
-    const file = await open(temporary, "wx", 0o600);
+    await file.writeFile(randomBytes(32).toString("hex"));
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+};
+
+/** Publishes a complete salt without replacing anything already at the destination. */
+const createSalt = async (path: string) => {
+  const temporary = temporarySalt(path);
+  try {
+    await writeSalt(temporary);
+    await link(temporary, path);
+  } catch (error) {
+    if (!hasCode(error, "EEXIST")) throw error;
+  } finally {
+    await rm(temporary, { force: true });
+  }
+};
+
+const directoryNotEmpty = (error: unknown) =>
+  hasCode(error, "ENOTEMPTY") || hasCode(error, "EEXIST");
+
+/** A complete stage atomically replaces an absent or empty stage, never a live one. */
+const stageSalt = async (path: string, repair: string) => {
+  const temporary = temporarySalt(path);
+  await mkdir(temporary, { mode: 0o700 });
+  try {
+    await writeSalt(join(temporary, basename(temporary)));
     try {
-      await file.writeFile(randomBytes(32).toString("hex"));
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    try {
-      if (repair) {
-        await symlink(basename(temporary), repair);
-        staged = true;
-      } else {
-        await link(temporary, path);
-      }
+      await rename(temporary, repair);
     } catch (error) {
-      // Another process published its candidate first.
-      if (!hasCode(error, "EEXIST")) throw error;
+      if (!directoryNotEmpty(error)) throw error;
     }
   } finally {
-    if (!staged) await rm(temporary, { force: true });
+    await rm(temporary, { recursive: true, force: true });
   }
 };
 
 /** Any contender can finish the staged repair, even if the process that staged it exited. */
 const repairSalt = async (path: string) => {
-  const repair = `${path}.repair`;
-  await createSalt(path, repair);
+  // Keep directory stages separate from any leftover symlink from the old protocol.
+  const repair = `${path}.repair-dir`;
+  await stageSalt(path, repair);
   try {
-    const name = await readlink(repair);
+    const [name, extra] = await readdir(repair);
+    if (!name) return; // Another process just consumed the staged candidate.
     const prefix = `${basename(path)}.`;
-    if (!name.startsWith(prefix) || !/^\d+\.[0-9a-f]{16}$/.test(name.slice(prefix.length))) {
+    if (
+      extra ||
+      !name.startsWith(prefix) ||
+      !/^\d+\.[0-9a-f]{16}$/.test(name.slice(prefix.length))
+    ) {
       throw new Error(`Invalid staged salt at ${repair}`);
     }
-    const candidate = join(dirname(path), name);
-    // Check the salt after reading the pointer. A paused contender can only move the
+    const candidate = join(repair, name);
+    // Check the salt after reading the stage. A paused contender can only move the
     // uniquely named candidate it saw, never a later one staged after a successful repair.
     if ((await readSalt(path)) === "") await rename(candidate, path);
     else await unlink(candidate);
   } catch (error) {
-    if (hasCode(error, "ENOENT")) return;
-    throw error;
+    if (!hasCode(error, "ENOENT")) throw error;
   }
-  // Only the process that consumed this candidate can remove its pointer.
-  await rm(repair, { force: true });
+  // Cleanup is atomic and cannot remove a new stage that still contains its candidate.
+  try {
+    await rmdir(repair);
+  } catch (error) {
+    if (!hasCode(error, "ENOENT") && !directoryNotEmpty(error)) throw error;
+  }
 };
 
 /** The salt of the fingerprints, made on first use. */
