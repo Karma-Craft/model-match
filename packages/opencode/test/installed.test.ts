@@ -67,7 +67,7 @@ describe.skipIf(!binary || !installed)("the installed package in the real OpenCo
 
   // The server plugin is a single file here, so only cli.json names the package.
   test("loads its TUI plugin from the folder in cli.json", async () => {
-    const opencode = await startOpenCode({ config: "{" });
+    const opencode = await startOpenCode({ config: "{", linked: installed ?? "" });
     await opencode.models();
     const tui = await startTui(opencode, undefined, installed ?? "");
     await tui.shows("Model Match is off");

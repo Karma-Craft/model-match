@@ -97,8 +97,9 @@ const poll = async <A>(what: string, read: () => Promise<A | undefined>, log: ()
 };
 
 /**
- * Runs the real OpenCode with the built plugin in its plugins directory. It has its own home, only
- * stub providers, and a dead proxy in the way of any request that is not to this machine.
+ * Runs the real OpenCode with the installed package, or with a local build when none was requested.
+ * It has its own home, only stub providers, and a dead proxy in the way of any request that is not
+ * to this machine.
  */
 export const startOpenCode = async (
   options: {
@@ -112,8 +113,8 @@ export const startOpenCode = async (
     /** The rest of opencode.json. */
     readonly settings?: object;
     /**
-     * The folder of an installed package to list in `plugins`, instead of the built file in
-     * OpenCode's plugins directory.
+     * The folder of an installed package to list in `plugins`. Defaults to MODELMATCH_TEST_PACKAGE
+     * in the package smoke run, or to a locally built file in OpenCode's plugins directory.
      */
     readonly installed?: string;
     /**
@@ -126,6 +127,11 @@ export const startOpenCode = async (
   } = {},
 ) => {
   if (!binary) throw new Error("MODELMATCH_TEST_OPENCODE is not set");
+  const folder = options.linked
+    ? undefined
+    : (options.installed ?? process.env.MODELMATCH_TEST_PACKAGE);
+  // A missing package must fail the test, not fall back to building from source.
+  const installed = folder === undefined ? undefined : await realpath(folder);
   const cloud = await startCloud();
   const classifier = await startClassifier(
     send(reply({ choice: "o1", probabilities: { o1: 0.8, o2: 0.1, o3: 0.1 }, confidence: 0.8 })),
@@ -143,7 +149,7 @@ export const startOpenCode = async (
   if (options.linked) {
     const file = join(options.linked, "dist/model-match.js");
     await symlink(file, join(plugins, "model-match.js"));
-  } else if (!options.installed) {
+  } else if (installed === undefined) {
     const bundle = await buildPlugin(join(root, "build"));
     await cp(bundle.path, join(plugins, "model-match.js"));
   }
@@ -188,8 +194,8 @@ export const startOpenCode = async (
           ([name, models]) => [name, provider(name, models)],
         ),
       ),
-      ...(options.installed && { plugins: [options.installed] }),
       ...options.settings,
+      ...(installed !== undefined && { plugins: [installed] }),
     }),
   );
 

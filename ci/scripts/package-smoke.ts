@@ -1,7 +1,7 @@
 // Checks the two ways to install model-match, each in a folder of its own: the tarball of `npm pack`,
 // which publishes nothing, and the flake package. Each is imported, runs `modelmatch schema` and,
-// where the shell has an OpenCode, is loaded by it. Each `modelmatch` also runs in a folder that
-// tries to take it over.
+// where the shell has an OpenCode, is loaded by it. The flake also runs the remaining OpenCode
+// Acceptance scenarios. Each `modelmatch` also runs in a folder that tries to take it over.
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,12 @@ import { validateInHostileFolder } from "../../packages/cli/test/hostile.ts";
 
 const project = await mkdtemp(join(tmpdir(), "model-match-package-"));
 const installed = join(project, "node_modules/model-match");
+
+const testOpenCode = async (folder: string, cases: string, ...args: string[]) => {
+  if (!process.env.MODELMATCH_TEST_OPENCODE) return;
+  console.log(`Testing ${cases} in OpenCode with ${folder}`);
+  await $`bun test ${args}`.env({ ...process.env, MODELMATCH_TEST_PACKAGE: folder });
+};
 
 /**
  * Fails unless the package in the project imports, and the CLI of the package in `folder` prints the
@@ -37,12 +43,11 @@ const check = async (folder: string, bin: string) => {
   if (!(await Bun.file(join(folder, "presets/claude.json")).exists())) {
     throw new Error(`no presets in ${folder}`);
   }
-  if (process.env.MODELMATCH_TEST_OPENCODE) {
-    await $`bun test packages/opencode/test/installed.test.ts`.env({
-      ...process.env,
-      MODELMATCH_TEST_PACKAGE: folder,
-    });
-  }
+  await testOpenCode(
+    folder,
+    "scenarios 1–2 and TUI loading",
+    "./packages/opencode/test/installed.test.ts",
+  );
 };
 
 try {
@@ -60,6 +65,18 @@ try {
   await rm(installed, { recursive: true });
   await cp(flake, installed, { recursive: true });
   await check(flake, join(flake, "bin/modelmatch"));
+  // The installed test already covers scenarios 1 and 2. Run only the numbered cases from these
+  // files so the other OpenCode integration tests don't run twice in each CI job.
+  await testOpenCode(
+    flake,
+    "scenarios 3–9",
+    "./packages/opencode/test/acceptance.test.ts",
+    "./packages/opencode/test/failover.test.ts",
+    "./packages/opencode/test/alias-host.test.ts",
+    "./packages/opencode/test/local.test.ts",
+    "--test-name-pattern",
+    String.raw`\b[3-9]\. `,
+  );
 } finally {
   // The copy of the store path is read-only.
   await $`chmod -R u+w ${project}`;
