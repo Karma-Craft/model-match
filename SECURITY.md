@@ -20,4 +20,4 @@ For questions, bugs that aren't security problems and ideas, use [GitHub Discuss
 
 ## Supported versions
 
-There is no release yet. Fixes go to the `main` branch.
+Security fixes go to the `main` branch. Older release tags are not maintained separately.
