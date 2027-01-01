@@ -1,6 +1,6 @@
 # model-match
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karma-Craft/model-match/badge)](https://scorecard.dev/viewer/?uri=github.com/Karma-Craft/model-match)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karma-Craft/model-match/badge)](https://scorecard.dev/viewer/?uri=github.com/Karma-Craft/model-match) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19144/badge)](https://www.bestpractices.dev/projects/19144)
 
 An OpenCode plugin that routes each session to an LLM model that suits the task. You pick one model, "Model Match", and its first prompt decides which model the session runs on.
 
@@ -230,6 +230,16 @@ The [Selection rule](https://github.com/Karma-Craft/model-match/blob/main/docs/s
 At the same Tier a local model wins over a cloud one, then declaration order decides.
 
 A Prose Family serves only document tasks: those whose result is a document written for people, such as a README or guide. `bias` applies among the Prose Families as it does elsewhere. Other tasks skip them, and with no Prose Family available, documents route like other tasks. If the Classifier gives a Band but can't say whether the task is a document, the session routes like other tasks. The Backing model is never a Prose Family: it is the `balanced` pick for an ordinary task among the Alias host's models, whatever `bias` is.
+
+## Using it securely
+
+- Give a secret only as a SecretRef, `{ "env": "NAME" }` or `{ "file": "/abs/path" }`. Only `classifier.key` and `probe.bearer` take one, and a secret written into the config itself is a config error. Don't put one in a URL either: `baseURL` and a Probe `url` with a username or password are rejected.
+- Keep a SecretRef file out of the Nix store, which every user can read. The [Home Manager module](#home-manager-quick-start) refuses such a path, and `modelmatch doctor` warns about one.
+- The [Classifier](#classifier) receives the text of each session's first prompt, cut to its head and tail. `classifier.url` must be a loopback origin, so run only a Classifier you trust on that port. The Classifier key is never logged: an error names where the key comes from, not the key.
+- Backend credentials stay with OpenCode. model-match makes no LLM requests itself.
+- The [decision log](#decision-log) stores a salted fingerprint of each prompt, and its text only with `decisionLog.promptText`. Leave that off for prompts you wouldn't keep in a plain file, and don't share the log or `fingerprint-salt`: with the salt, a guess at a prompt can be checked against its fingerprint.
+- The log and the salt are created readable only by you, in a directory that is created the same way. A directory that already exists keeps its mode, so point `MODELMATCH_DECISION_LOG` only at a directory that others can't read.
+- Report a vulnerability privately, as [SECURITY.md](https://github.com/Karma-Craft/model-match/blob/main/SECURITY.md) says, and remove real keys and prompts from the report.
 
 ## Contributing and security
 
