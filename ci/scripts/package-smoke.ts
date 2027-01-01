@@ -1,15 +1,96 @@
-// Checks the two ways to install model-match, each in a folder of its own: the tarball of `npm pack`,
-// which publishes nothing, and the flake package. Each is imported, runs `modelmatch schema` and,
-// where the shell has an OpenCode, is loaded by it. Each `modelmatch` also runs in a folder that
-// tries to take it over.
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+// Checks the two ways to install model-match: the tarball of `npm pack`, which publishes nothing,
+// and the flake package. Each is imported, runs `modelmatch schema` and is loaded by OpenCode.
+// The flake also runs the remaining Acceptance scenarios. Each `modelmatch` also runs in a folder
+// that tries to take it over.
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { $ } from "bun";
 import { validateInHostileFolder } from "../../packages/cli/test/hostile.ts";
 
+if (!process.env.MODELMATCH_TEST_OPENCODE) {
+  throw new Error("MODELMATCH_TEST_OPENCODE is required for package acceptance");
+}
+
+// Each ID must prefix exactly one test title as "<id>: <description>". Keep these lists
+// independent of the test files so a missing or skipped subcase cannot pass unnoticed.
+const packageCases = [
+  "1.catalog-dispatch",
+  "2.fallback",
+  "10.tui-server-list",
+  "10.linked-server",
+  "10.tui-cli-list",
+] as const;
+const flakeOnlyCases = [
+  "3.bypass",
+  "4.user-history",
+  "4.compacted-history",
+  "5.first-route",
+  "6.expired-login",
+  "7.decision-log",
+  "8.alias-host",
+  "9.divert-recovery",
+  "9.insufficient-resource",
+  "9.live-cpu",
+] as const;
+
 const project = await mkdtemp(join(tmpdir(), "model-match-package-"));
 const installed = join(project, "node_modules/model-match");
+
+type Outcome = "passed" | "skipped" | "failed";
+
+const xmlUnescape = (text: string) =>
+  text
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&");
+
+/** The name and outcome of each `<testcase>` of a JUnit report written by `bun test --reporter=junit`. */
+const testcases = (xml: string): { readonly name: string; readonly outcome: Outcome }[] =>
+  [...xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map(
+    ([, attrs, body]) => ({
+      name: xmlUnescape(attrs?.match(/\sname="([^"]*)"/)?.[1] ?? ""),
+      outcome: /<(?:failure|error)\b/.test(body ?? "")
+        ? "failed"
+        : /<skipped\b/.test(body ?? "")
+          ? "skipped"
+          : "passed",
+    }),
+  );
+
+/** Runs `bun test`, then requires exactly one passing test per required ID. */
+const testOpenCode = async (
+  folder: string,
+  description: string,
+  required: readonly string[],
+  args: readonly string[],
+) => {
+  console.log(`Testing ${description} in OpenCode with ${folder}`);
+  const report = join(await mkdtemp(join(tmpdir(), "model-match-junit-")), "report.xml");
+  try {
+    await $`bun test ${args} --reporter=junit --reporter-outfile ${report}`.env({
+      ...process.env,
+      MODELMATCH_TEST_PACKAGE: folder,
+    });
+    const cases = testcases(await readFile(report, "utf8"));
+    for (const id of required) {
+      const matching = cases.filter(({ name }) => name.startsWith(`${id}: `));
+      const [result] = matching;
+      if (matching.length !== 1 || !result) {
+        throw new Error(
+          `required case ${id}: expected one test in ${description}, found ${matching.length}`,
+        );
+      }
+      if (result.outcome !== "passed") {
+        throw new Error(`required case ${id}: "${result.name}" was ${result.outcome}, not passed`);
+      }
+    }
+  } finally {
+    await rm(dirname(report), { recursive: true, force: true });
+  }
+};
 
 /**
  * Fails unless the package in the project imports, and the CLI of the package in `folder` prints the
@@ -37,12 +118,9 @@ const check = async (folder: string, bin: string) => {
   if (!(await Bun.file(join(folder, "presets/claude.json")).exists())) {
     throw new Error(`no presets in ${folder}`);
   }
-  if (process.env.MODELMATCH_TEST_OPENCODE) {
-    await $`bun test packages/opencode/test/installed.test.ts`.env({
-      ...process.env,
-      MODELMATCH_TEST_PACKAGE: folder,
-    });
-  }
+  await testOpenCode(folder, "scenarios 1–2 and TUI loading", packageCases, [
+    "./packages/opencode/test/installed.test.ts",
+  ]);
 };
 
 try {
@@ -60,6 +138,16 @@ try {
   await rm(installed, { recursive: true });
   await cp(flake, installed, { recursive: true });
   await check(flake, join(flake, "bin/modelmatch"));
+  // The installed test already covers scenarios 1 and 2. Run only the numbered cases from these
+  // files so the other OpenCode integration tests don't run twice in each CI job.
+  await testOpenCode(flake, "scenarios 3–9", flakeOnlyCases, [
+    "./packages/opencode/test/acceptance.test.ts",
+    "./packages/opencode/test/failover.test.ts",
+    "./packages/opencode/test/alias-host.test.ts",
+    "./packages/opencode/test/local.test.ts",
+    "--test-name-pattern",
+    String.raw`\b[3-9]\.[a-z-]+: `,
+  ]);
 } finally {
   // The copy of the store path is read-only.
   await $`chmod -R u+w ${project}`;

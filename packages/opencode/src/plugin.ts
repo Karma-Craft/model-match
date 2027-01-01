@@ -8,9 +8,11 @@ import {
   loadConfig,
   type ModelRef,
   type Notice,
+  Resources,
   Router,
   RouterAlias,
   Selection,
+  type Snapshot,
 } from "@model-match/core";
 import type { Plugin } from "@opencode/plugin";
 import {
@@ -102,6 +104,7 @@ const routerLayer = (
   alias: Alias,
   { notify, routed }: Awaited<ReturnType<typeof openChannel>>,
   events: Queue.Queue<HostEvent>,
+  resources: Layer.Layer<Resources>,
 ) => {
   const names = agentNames(opencode);
   const routerAlias = Layer.succeed(RouterAlias, {
@@ -117,7 +120,7 @@ const routerLayer = (
     ]),
     // After the services that use it, so that the Router and Selection share what is resident.
     Layer.provide(Admission.layer(reserve)),
-    Layer.provide(liveResources),
+    Layer.provide(resources),
     Layer.provide(hostLayer(ctx, alias, names, notify, routed, Stream.fromQueue(events))),
     Layer.merge(logger),
   );
@@ -267,7 +270,7 @@ const reportCompletions = (
   });
 };
 
-const setup = async (ctx: Plugin.Context) => {
+const setup = async (ctx: Plugin.Context, resources: Layer.Layer<Resources>) => {
   const channel = await openChannel(ctx);
   const { notify } = channel;
   const loaded = await loadConfig({ adapters }).pipe(
@@ -294,7 +297,9 @@ const setup = async (ctx: Plugin.Context) => {
   const names = agentNames(opencode);
   const alias = new Alias(aliasHostOrder(opencode, config.backends), config.routing, names);
   const events = Effect.runSync(Queue.unbounded<HostEvent>());
-  const runtime = ManagedRuntime.make(routerLayer(ctx, config, opencode, alias, channel, events));
+  const runtime = ManagedRuntime.make(
+    routerLayer(ctx, config, opencode, alias, channel, events, resources),
+  );
   let wasGone = false;
   channel.standing(() => (wasGone && !alias.hosted ? noAliasHost : undefined));
   const gone = () => {
@@ -341,4 +346,12 @@ const setup = async (ctx: Plugin.Context) => {
   return () => runtime.dispose();
 };
 
-export default { id: pluginID, setup } satisfies Plugin.Plugin;
+/** Builds an adapter with a caller-supplied Resources reader, or the live machine by default. */
+export const createPlugin = (readResources?: () => Promise<Snapshot>) => {
+  const resources = readResources
+    ? Layer.succeed(Resources, { read: Effect.promise(readResources) })
+    : liveResources;
+  return { id: pluginID, setup: (ctx) => setup(ctx, resources) } satisfies Plugin.Plugin;
+};
+
+export default createPlugin();

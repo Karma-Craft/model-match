@@ -7,9 +7,9 @@ import { binary, startOpenCode } from "./opencode.ts";
 const alias = { providerID: "claude-agent", id: "auto" };
 const opus = { providerID: "claude-agent", id: "claude-opus-5" };
 
-// The numbers are those of the spec's Acceptance scenarios.
+// Test titles with an Acceptance case ID also run against the installed flake package.
 describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
-  test("1. a prompt on the Router alias is answered by the Band's Candidate", async () => {
+  test("a prompt on the Router alias is answered by the Band's Candidate", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(alias);
     const answered = await opencode.prompt(session, "Fix the typo in the README");
@@ -25,7 +25,7 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     expect(answered[0]?.text).toContain("Fix the typo in the README");
   }, 60_000);
 
-  test("2. an invalid Classifier answer falls back to the Backing model", async () => {
+  test("an invalid Classifier answer falls back to the Backing model", async () => {
     const opencode = await startOpenCode();
     opencode.classifier.respond = send(reply({ choice: "o9" }));
     const answered = await opencode.prompt(await opencode.session(alias), "Fix the typo");
@@ -34,14 +34,14 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     expect(opencode.log()).toContain("ClassifierInvalidAnswer");
   }, 60_000);
 
-  test("3. a session on another model is not routed", async () => {
+  test("3.bypass: a session on another model is not routed", async () => {
     const opencode = await startOpenCode();
     const answered = await opencode.prompt(await opencode.session(opus), "Fix the typo");
     expect(opencode.classifier.requests).toEqual([]);
     expect(answered).toMatchObject([{ model: "claude-opus-5" }]);
   }, 60_000);
 
-  test("4. a session with user history is not classified on the alias", async () => {
+  test("4.user-history: a session with user history is not classified on the alias", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(opus);
     await opencode.prompt(session, "An earlier prompt");
@@ -56,7 +56,7 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
   }, 60_000);
 
   // OpenCode's context for a compacted session no longer holds the earlier prompts.
-  test("4. a compacted session still has user history", async () => {
+  test("4.compacted-history: a compacted session still has user history", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(opus);
     await opencode.prompt(session, "An earlier prompt");
@@ -71,7 +71,7 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     expect(switches.at(-1)?.model).toMatchObject(alias);
   }, 60_000);
 
-  test("5. the first prompt pins the session to its Route before it is answered", async () => {
+  test("5.first-route: the first prompt pins the session to its Route before it is answered", async () => {
     const opencode = await startOpenCode();
     const session = await opencode.session(alias);
     await opencode.prompt(session, "The first prompt");
@@ -90,7 +90,7 @@ describe.skipIf(!binary)("the plugin in the real OpenCode", () => {
     expect(opencode.classifier.requests).toHaveLength(1);
   }, 60_000);
 
-  test("7. the decision log is written", async () => {
+  test("7.decision-log: the decision log is written", async () => {
     const opencode = await startOpenCode();
     await opencode.prompt(await opencode.session(alias), "Fix the typo in the README");
     opencode.classifier.respond = send(reply({ choice: "o9" }));

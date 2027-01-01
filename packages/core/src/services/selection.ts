@@ -85,7 +85,10 @@ export class Selection extends Context.Service<
               models: yield* listModels,
               providerFor: names.providerFor,
             });
-            const { candidates } = yield* admit(resolution.candidates);
+            const { candidates, rejected } = yield* admit(resolution.candidates);
+            for (const { backend, family, reason } of rejected) {
+              yield* Effect.logInfo(`backends.${backend}.families.${family}: ${reason}`);
+            }
             // A local server's models are declared in the agent, so this is likely a mistake.
             for (const { backend, family, reason } of resolution.rejected) {
               const local = backends.some(

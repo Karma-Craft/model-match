@@ -30,9 +30,9 @@ const notices = ({ events, directory }: OpenCode) =>
       : [],
   );
 
-// The number is that of the spec's Acceptance scenarios.
+// Test titles with an Acceptance case ID also run against the installed flake package.
 describe.skipIf(!binary)("the Alias host in the real OpenCode", () => {
-  test("8. disconnect it and the alias moves on, reconnect it and the alias moves back", async () => {
+  test("8.alias-host: disconnect it and the alias moves on, reconnect it and the alias moves back", async () => {
     const opencode = await startOpenCode({
       config: twoHosts,
       accounts,

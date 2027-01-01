@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { Snapshot } from "../../core/src/ports/resources.ts";
 import { reply, send, startClassifier } from "../../core/test/fake-classifier.ts";
 import { buildPlugin } from "../build.ts";
 import { startCloud } from "./stub-cloud.ts";
@@ -97,8 +98,9 @@ const poll = async <A>(what: string, read: () => Promise<A | undefined>, log: ()
 };
 
 /**
- * Runs the real OpenCode with the built plugin in its plugins directory. It has its own home, only
- * stub providers, and a dead proxy in the way of any request that is not to this machine.
+ * Runs the real OpenCode with the installed package, or with a local build when none was requested.
+ * It has its own home, only stub providers, and a dead proxy in the way of any request that is not
+ * to this machine.
  */
 export const startOpenCode = async (
   options: {
@@ -112,8 +114,8 @@ export const startOpenCode = async (
     /** The rest of opencode.json. */
     readonly settings?: object;
     /**
-     * The folder of an installed package to list in `plugins`, instead of the built file in
-     * OpenCode's plugins directory.
+     * The folder of an installed package to list in `plugins`. Defaults to MODELMATCH_TEST_PACKAGE
+     * in the package smoke run, or to a locally built file in OpenCode's plugins directory.
      */
     readonly installed?: string;
     /**
@@ -121,11 +123,18 @@ export const startOpenCode = async (
      * directory, as the Home Manager module does.
      */
     readonly linked?: string;
+    /** Supplies fixed Resources to the real server plugin in place of the machine's readers. */
+    readonly resources?: Snapshot;
     /** More environment variables for OpenCode. */
     readonly env?: Readonly<Record<string, string>>;
   } = {},
 ) => {
   if (!binary) throw new Error("MODELMATCH_TEST_OPENCODE is not set");
+  const folder = options.linked
+    ? undefined
+    : (options.installed ?? process.env.MODELMATCH_TEST_PACKAGE);
+  // A missing package must fail the test, not fall back to building from source.
+  const installed = folder === undefined ? undefined : await realpath(folder);
   const cloud = await startCloud();
   const classifier = await startClassifier(
     send(reply({ choice: "o1", probabilities: { o1: 0.8, o2: 0.1, o3: 0.1 }, confidence: 0.8 })),
@@ -140,10 +149,29 @@ export const startOpenCode = async (
   await mkdir(join(root, "config/model-match"), { recursive: true });
   await mkdir(join(root, "tmp"));
   await mkdir(plugins, { recursive: true });
-  if (options.linked) {
+  if (options.resources !== undefined) {
+    const artifact = installed
+      ? join(installed, "dist/model-match.js")
+      : (await buildPlugin(join(root, "build"))).path;
+    const fixture = join(root, "with-resources.js");
+    await writeFile(
+      fixture,
+      `import { createPlugin } from ${JSON.stringify(artifact)};
+export default createPlugin(async () => (${JSON.stringify(options.resources)}));`,
+    );
+    // OpenCode provides its own Effect to the plugin's entry file. Keep the fixture and the
+    // already-built adapter in one file so the adapter gets that same Effect instance.
+    await Bun.build({
+      entrypoints: [fixture],
+      outdir: plugins,
+      naming: "model-match.js",
+      external: ["effect", "effect/*"],
+      target: "node",
+    });
+  } else if (options.linked) {
     const file = join(options.linked, "dist/model-match.js");
     await symlink(file, join(plugins, "model-match.js"));
-  } else if (!options.installed) {
+  } else if (installed === undefined) {
     const bundle = await buildPlugin(join(root, "build"));
     await cp(bundle.path, join(plugins, "model-match.js"));
   }
@@ -188,8 +216,8 @@ export const startOpenCode = async (
           ([name, models]) => [name, provider(name, models)],
         ),
       ),
-      ...(options.installed && { plugins: [options.installed] }),
       ...options.settings,
+      ...(installed !== undefined && options.resources === undefined && { plugins: [installed] }),
     }),
   );
 

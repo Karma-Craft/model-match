@@ -1,8 +1,10 @@
 import { describe, expect, onTestFinished, test } from "bun:test";
+import type { Snapshot } from "../../core/src/ports/resources.ts";
 import { binary, claudeBackend, claudeModels, startOpenCode } from "./opencode.ts";
 
 const alias = { providerID: "claude-agent", id: "auto" };
 const small = { providerID: "mlx", id: "local-small" };
+const fixedResources = { cpu: { available: 2, total: 2, unit: "cores" } } satisfies Snapshot;
 
 /** The port of a server, and the server itself once it is started. */
 const probeTarget = async () => {
@@ -35,8 +37,13 @@ const probeTarget = async () => {
  * OpenCode with a cloud Backend and a local one that wins at its Tier. Only the Probe goes to the
  * local server's `baseURL`: the stub cloud answers the LLM requests of both.
  */
-const startWithLocal = async (baseURL: string, requires: Record<string, number>) =>
+const startWithLocal = async (
+  baseURL: string,
+  requires: Record<string, number>,
+  resources?: Snapshot,
+) =>
   startOpenCode({
+    ...(resources === undefined ? {} : { resources }),
     config: {
       backends: {
         claude: claudeBackend,
@@ -59,11 +66,11 @@ const titles = ({ events }: OpenCode) =>
     type === "rpc.model-match.notice" ? [(data as { title: string }).title] : [],
   );
 
-// The number is that of the spec's Acceptance scenarios.
+// Test titles with an Acceptance case ID also run against the installed flake package.
 describe.skipIf(!binary)("a local Backend in the real OpenCode", () => {
-  test("9. a stopped server causes a Divert, and a passing Probe Recovers it", async () => {
+  test("9.divert-recovery: a stopped server causes a Divert, and a passing Probe Recovers it", async () => {
     const target = await probeTarget();
-    const opencode = await startWithLocal(target.baseURL, { cpu: 0 });
+    const opencode = await startWithLocal(target.baseURL, { cpu: 1 }, fixedResources);
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-haiku-4-5" }]);
     expect(titles(opencode)).toEqual(["Model Match Divert"]);
 
@@ -74,11 +81,12 @@ describe.skipIf(!binary)("a local Backend in the real OpenCode", () => {
     expect(target.probes).toEqual(["/v1/models"]);
   }, 60_000);
 
-  test("9. a Family that doesn't fit is not routed to, until it is resident", async () => {
+  test("9.insufficient-resource: a Family that doesn't fit is not routed to, until it is resident", async () => {
     const target = await probeTarget();
     target.up();
-    const opencode = await startWithLocal(target.baseURL, { cpu: 100_000 });
+    const opencode = await startWithLocal(target.baseURL, { cpu: 3 }, fixedResources);
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "claude-haiku-4-5" }]);
+    expect(opencode.log()).toContain("backends.mlx.families.small: insufficient-resource");
     expect(target.probes).toEqual([]);
 
     // A request of the model that the user picked shows that it is loaded.
@@ -86,5 +94,14 @@ describe.skipIf(!binary)("a local Backend in the real OpenCode", () => {
     // The core hears of it through an event, so give it until it has.
     await Bun.sleep(1000);
     expect(await firstPrompt(opencode)).toMatchObject([{ model: "local-small" }]);
+  }, 60_000);
+
+  test("9.live-cpu: the default plugin admits a local Family using live CPU", async () => {
+    const target = await probeTarget();
+    target.up();
+    // Zero fits even under load, but an unreadable Resource still rejects the Family.
+    const opencode = await startWithLocal(target.baseURL, { cpu: 0 });
+    expect(await firstPrompt(opencode)).toMatchObject([{ model: "local-small" }]);
+    expect(target.probes).toEqual(["/v1/models"]);
   }, 60_000);
 });
